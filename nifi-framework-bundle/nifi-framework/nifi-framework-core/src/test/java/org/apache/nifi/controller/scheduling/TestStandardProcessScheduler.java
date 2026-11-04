@@ -57,6 +57,7 @@ import org.apache.nifi.controller.service.StandardConfigurationContext;
 import org.apache.nifi.controller.service.StandardControllerServiceProvider;
 import org.apache.nifi.controller.service.mock.MockProcessGroup;
 import org.apache.nifi.engine.FlowEngine;
+import org.apache.nifi.flow.ExecutionEngine;
 import org.apache.nifi.groups.ProcessGroup;
 import org.apache.nifi.lifecycle.ProcessorStopLifecycleMethods;
 import org.apache.nifi.logging.ComponentLog;
@@ -85,6 +86,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.mockito.AdditionalMatchers;
+import org.mockito.Mockito;
 import org.mockito.stubbing.Answer;
 
 import java.io.File;
@@ -160,7 +162,9 @@ public class TestStandardProcessScheduler {
         extensionManager = new StandardExtensionDiscoveringManager();
         extensionManager.discoverExtensions(systemBundle, Collections.emptySet());
 
-        scheduler = new StandardProcessScheduler(new FlowEngine(1, "Unit Test", true), mock(FlowController.class),
+        final FlowController schedulerFlowController = mock(FlowController.class);
+        when(schedulerFlowController.getReloadComponent()).thenReturn(mock(ReloadComponent.class));
+        scheduler = new StandardProcessScheduler(new FlowEngine(1, "Unit Test", true), schedulerFlowController,
             stateMgrProvider, nifiProperties, new StandardLifecycleStateManager());
         scheduler.setSchedulingAgent(SchedulingStrategy.TIMER_DRIVEN, mock(SchedulingAgent.class));
 
@@ -647,14 +651,7 @@ public class TestStandardProcessScheduler {
             .unschedule(any(Connectable.class), any(LifecycleState.class));
         scheduler.setSchedulingAgent(SchedulingStrategy.TIMER_DRIVEN, schedulingAgent);
 
-        final String identifier = UUID.randomUUID().toString();
-        final Processor processor = new NoOpProcessor();
-        processor.initialize(new StandardProcessorInitializationContext(identifier, null, null, null, KerberosConfig.NOT_CONFIGURED));
-        final LoggableComponent<Processor> loggableComponent = new LoggableComponent<>(processor, systemBundle.getBundleDetails().getCoordinate(), null);
-        final ProcessorNode processorNode = new StandardProcessorNode(loggableComponent, identifier, new StandardValidationContextFactory(serviceProvider), scheduler,
-            serviceProvider, mock(ReloadComponent.class), mock(VerifiableComponentFactory.class), extensionManager, new SynchronousValidationTrigger());
-        rootGroup.addProcessor(processorNode);
-        processorNode.performValidation();
+        final ProcessorNode processorNode = createValidatedProcessorNode();
 
         // Hold the startup task inside SchedulingAgent.schedule() after the Processor transitions to RUNNING.
         scheduler.startProcessor(processorNode, true);
@@ -678,6 +675,153 @@ public class TestStandardProcessScheduler {
         // Releasing the unschedule callback allows the normal stop sequence to finish.
         stopFuture.get(5, TimeUnit.SECONDS);
         assertEquals(ScheduledState.STOPPED, processorNode.getPhysicalScheduledState());
+    }
+
+    @Test
+    @Timeout(30)
+    public void testRepeatedStartWhileRunningCompletesFuture() throws Exception {
+        final HoldingOnScheduledProcessor processor = new HoldingOnScheduledProcessor();
+        final ProcessorNode processorNode = createValidatedProcessorNode(processor);
+
+        final CompletableFuture<Void> firstStart = scheduler.startProcessor(processorNode, true);
+        assertTrue(processor.started.await(5, TimeUnit.SECONDS));
+        assertEquals(ScheduledState.STARTING, processorNode.getPhysicalScheduledState());
+        assertFalse(firstStart.isDone());
+
+        // A second start joins the attempt that is still in @OnScheduled and stays incomplete until that attempt is running.
+        final CompletableFuture<Void> secondStart = scheduler.startProcessor(processorNode, true);
+        assertFalse(secondStart.isDone());
+
+        processor.release.countDown();
+        firstStart.get(5, TimeUnit.SECONDS);
+        secondStart.get(5, TimeUnit.SECONDS);
+        assertEquals(ScheduledState.RUNNING, processorNode.getPhysicalScheduledState());
+
+        // A start request for a Processor that is already running is already complete.
+        assertTrue(scheduler.startProcessor(processorNode, true).isDone());
+        scheduler.startProcessor(processorNode, false).get(5, TimeUnit.SECONDS);
+        assertEquals(ScheduledState.RUNNING, processorNode.getPhysicalScheduledState());
+    }
+
+    @Test
+    @Timeout(30)
+    public void testStartWhileStoppingCompletesFuture() throws Exception {
+        final CountDownLatch unschedulingStarted = new CountDownLatch(1);
+        final Semaphore unschedulingRelease = new Semaphore(0);
+        useUnscheduleHoldingAgent(unschedulingStarted, unschedulingRelease);
+
+        final ProcessorNode processorNode = createValidatedProcessorNode();
+        scheduler.startProcessor(processorNode, true).get(5, TimeUnit.SECONDS);
+        final AtomicBoolean lockHeldDuringRestart = useRestartingProcessGroup(processorNode);
+
+        // Hold the stop task inside SchedulingAgent.unschedule() so that the Processor remains in the STOPPING state.
+        final CompletableFuture<Void> stopFuture = scheduler.stopProcessor(processorNode, ProcessorStopLifecycleMethods.TRIGGER_ALL);
+
+        try {
+            assertTrue(unschedulingStarted.await(5, TimeUnit.SECONDS));
+            assertEquals(ScheduledState.STOPPING, processorNode.getPhysicalScheduledState());
+
+            // A start that will restart the Processor stays incomplete until the stop finishes and the restart is running.
+            final CompletableFuture<Void> startFuture = scheduler.startProcessor(processorNode, false);
+            assertFalse(startFuture.isDone());
+
+            // A start that does not tolerate stopping is rejected.
+            final ExecutionException rejected = assertThrows(ExecutionException.class, () -> scheduler.startProcessor(processorNode, true).get(5, TimeUnit.SECONDS));
+            assertInstanceOf(IllegalStateException.class, rejected.getCause());
+
+            unschedulingRelease.release();
+            stopFuture.get(5, TimeUnit.SECONDS);
+            startFuture.get(5, TimeUnit.SECONDS);
+            assertEquals(ScheduledState.RUNNING, processorNode.getPhysicalScheduledState());
+            assertFalse(lockHeldDuringRestart.get());
+        } finally {
+            unschedulingRelease.release();
+        }
+    }
+
+    @Test
+    @Timeout(30)
+    public void testStartWhileStoppingThenTerminatedCancelsStart() throws Exception {
+        final CountDownLatch unschedulingStarted = new CountDownLatch(1);
+        final Semaphore unschedulingRelease = new Semaphore(0);
+        final SchedulingAgent schedulingAgent = useUnscheduleHoldingAgent(unschedulingStarted, unschedulingRelease);
+
+        final ProcessorNode processorNode = createValidatedProcessorNode();
+        scheduler.startProcessor(processorNode, true).get(5, TimeUnit.SECONDS);
+        useRestartingProcessGroup(processorNode);
+
+        final CompletableFuture<Void> stopFuture = scheduler.stopProcessor(processorNode, ProcessorStopLifecycleMethods.TRIGGER_ALL);
+
+        try {
+            assertTrue(unschedulingStarted.await(5, TimeUnit.SECONDS));
+            assertEquals(ScheduledState.STOPPING, processorNode.getPhysicalScheduledState());
+
+            final CompletableFuture<Void> startWhileStopping = scheduler.startProcessor(processorNode, false);
+            assertFalse(startWhileStopping.isDone());
+            assertEquals(ScheduledState.RUNNING, processorNode.getDesiredState());
+
+            // Terminate while the stop task is still held, so the stop task finishes after the Processor was terminated.
+            scheduler.terminateProcessor(processorNode);
+
+            assertThrows(CancellationException.class, () -> startWhileStopping.getNow(null));
+            stopFuture.get(5, TimeUnit.SECONDS);
+            assertEquals(ScheduledState.STOPPED, processorNode.getPhysicalScheduledState());
+            assertEquals(ScheduledState.STOPPED, processorNode.getDesiredState());
+        } finally {
+            unschedulingRelease.release();
+        }
+
+        // The stop task completes after the release. It must not restart the Processor.
+        verify(schedulingAgent, Mockito.after(500).times(1)).schedule(any(Connectable.class), any(LifecycleState.class));
+        assertEquals(ScheduledState.STOPPED, processorNode.getPhysicalScheduledState());
+    }
+
+    /**
+     * Uses a Scheduling Agent whose {@code unschedule} blocks until released, so that a stop remains in the STOPPING state.
+     *
+     * @return the Scheduling Agent
+     */
+    private SchedulingAgent useUnscheduleHoldingAgent(final CountDownLatch unschedulingStarted, final Semaphore unschedulingRelease) {
+        final SchedulingAgent schedulingAgent = mock(SchedulingAgent.class);
+        doAnswer(invocation -> {
+            final LifecycleState lifecycleState = invocation.getArgument(1);
+            lifecycleState.setScheduled(true);
+            return null;
+        }).when(schedulingAgent).schedule(any(Connectable.class), any(LifecycleState.class));
+        doAnswer(invocation -> scheduleAgent(false, invocation.getArgument(1), unschedulingStarted, unschedulingRelease)).when(schedulingAgent)
+            .unschedule(any(Connectable.class), any(LifecycleState.class));
+        scheduler.setSchedulingAgent(SchedulingStrategy.TIMER_DRIVEN, schedulingAgent);
+        return schedulingAgent;
+    }
+
+    @Test
+    @Timeout(30)
+    public void testStartWhileStartingThenStoppedRestarts() throws Exception {
+        final HoldingOnScheduledProcessor processor = new HoldingOnScheduledProcessor();
+        final ProcessorNode processorNode = createValidatedProcessorNode(processor);
+        final AtomicBoolean lockHeldDuringRestart = useRestartingProcessGroup(processorNode);
+
+        final CompletableFuture<Void> startFuture = scheduler.startProcessor(processorNode, true);
+        assertTrue(processor.started.await(5, TimeUnit.SECONDS));
+        assertEquals(ScheduledState.STARTING, processorNode.getPhysicalScheduledState());
+
+        final CompletableFuture<Void> stopFuture = scheduler.stopProcessor(processorNode, ProcessorStopLifecycleMethods.TRIGGER_ALL);
+        assertEquals(ScheduledState.STOPPING, processorNode.getPhysicalScheduledState());
+        assertThrows(CancellationException.class, () -> startFuture.getNow(null));
+
+        // A start that tolerates stopping asks for the Processor to run once the stop that interrupted @OnScheduled has finished.
+        final CompletableFuture<Void> startWhileStopping = scheduler.startProcessor(processorNode, false);
+        assertFalse(startWhileStopping.isDone());
+        assertEquals(ScheduledState.RUNNING, processorNode.getDesiredState());
+
+        // The startup task returns from @OnScheduled, finds the Processor stopping, and completes the stop itself.
+        processor.release.countDown();
+        stopFuture.get(5, TimeUnit.SECONDS);
+
+        startWhileStopping.get(5, TimeUnit.SECONDS);
+        assertEquals(ScheduledState.RUNNING, processorNode.getPhysicalScheduledState());
+        assertEquals(ScheduledState.RUNNING, processorNode.getDesiredState());
+        assertFalse(lockHeldDuringRestart.get());
     }
 
     @Test
@@ -976,6 +1120,46 @@ public class TestStandardProcessScheduler {
         return new TerminationTestHarness(localScheduler, lifecycleStateManager, componentLifeCyclePool);
     }
 
+    private ProcessorNode createValidatedProcessorNode() {
+        return createValidatedProcessorNode(new NoOpProcessor());
+    }
+
+    private ProcessorNode createValidatedProcessorNode(final Processor processor) {
+        final String identifier = UUID.randomUUID().toString();
+        processor.initialize(new StandardProcessorInitializationContext(identifier, null, null, null, KerberosConfig.NOT_CONFIGURED));
+        final LoggableComponent<Processor> loggableComponent = new LoggableComponent<>(processor, systemBundle.getBundleDetails().getCoordinate(), mock(TerminationAwareLogger.class));
+        final ProcessorNode processorNode = new StandardProcessorNode(loggableComponent, identifier, new StandardValidationContextFactory(serviceProvider), scheduler,
+            serviceProvider, mock(ReloadComponent.class), mock(VerifiableComponentFactory.class), extensionManager, new SynchronousValidationTrigger());
+        rootGroup.addProcessor(processorNode);
+        processorNode.performValidation();
+        return processorNode;
+    }
+
+    /**
+     * Points the Processor at a Process Group that restarts it through the scheduler, because the test Process Group does not restart Processors.
+     *
+     * @return a flag that is set if a restart is requested while the scheduler or the Processor's monitor is held
+     */
+    private AtomicBoolean useRestartingProcessGroup(final ProcessorNode processorNode) throws Exception {
+        final AtomicBoolean lockHeldDuringRestart = new AtomicBoolean(false);
+        final ProcessGroup restartingGroup = mock(ProcessGroup.class);
+        when(restartingGroup.resolveExecutionEngine()).thenReturn(ExecutionEngine.STANDARD);
+        when(restartingGroup.startProcessor(any(ProcessorNode.class), anyBoolean())).thenAnswer(invocation -> {
+            if (Thread.holdsLock(scheduler) || Thread.holdsLock(processorNode)) {
+                lockHeldDuringRestart.set(true);
+            }
+
+            return scheduler.startProcessor(invocation.getArgument(0), invocation.getArgument(1));
+        });
+
+        final Field processGroupField = StandardProcessorNode.class.getDeclaredField("processGroup");
+        processGroupField.setAccessible(true);
+        @SuppressWarnings("unchecked")
+        final AtomicReference<ProcessGroup> processGroupRef = (AtomicReference<ProcessGroup>) processGroupField.get(processorNode);
+        processGroupRef.set(restartingGroup);
+        return lockHeldDuringRestart;
+    }
+
     private ProcessorNode createSimpleProcessorNode(final TerminationTestHarness harness) {
         final String uuid = UUID.randomUUID().toString();
         final Processor processor = new NoOpProcessor();
@@ -999,6 +1183,27 @@ public class TestStandardProcessScheduler {
     }
 
     public static class NoOpProcessor extends AbstractProcessor {
+        @Override
+        public void onTrigger(final ProcessContext context, final ProcessSession session) {
+        }
+    }
+
+    public static class HoldingOnScheduledProcessor extends AbstractProcessor {
+        final CountDownLatch started = new CountDownLatch(1);
+        final CountDownLatch release = new CountDownLatch(1);
+
+        @OnScheduled
+        public void onScheduled(final ProcessContext context) {
+            started.countDown();
+            while (release.getCount() > 0) {
+                try {
+                    release.await();
+                } catch (final InterruptedException ignored) {
+                    // A stop interrupts this thread. Keep holding until the test releases the latch.
+                }
+            }
+        }
+
         @Override
         public void onTrigger(final ProcessContext context, final ProcessSession session) {
         }
