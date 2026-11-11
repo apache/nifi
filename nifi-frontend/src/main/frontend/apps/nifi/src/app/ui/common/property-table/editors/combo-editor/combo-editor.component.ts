@@ -26,7 +26,7 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { AllowableValue, ParameterConfig, PropertyDescriptor } from '../../../../../state/shared';
 import { MatOptionModule } from '@angular/material/core';
 import { MatSelectModule } from '@angular/material/select';
-import { TextTip, NifiTooltipDirective, NiFiCommon, Parameter } from '@nifi/shared';
+import { EllipsisTooltipDirective, TextTip, NifiTooltipDirective, NiFiCommon, Parameter } from '@nifi/shared';
 import { A11yModule } from '@angular/cdk/a11y';
 import { NgxSkeletonLoaderModule } from 'ngx-skeleton-loader';
 
@@ -46,6 +46,7 @@ export interface AllowableValueItem extends AllowableValue {
         MatButtonModule,
         MatCheckboxModule,
         NifiTooltipDirective,
+        EllipsisTooltipDirective,
         MatOptionModule,
         MatSelectModule,
         A11yModule,
@@ -267,6 +268,10 @@ export class ComboEditor {
         } else {
             this.comboEditorForm.removeControl('parameterReference');
         }
+    }
+
+    getDisplayName(id: number | null | undefined): string {
+        return id == null ? '' : (this.itemLookup.get(id)?.displayName ?? '');
     }
 
     getComboPlaceholder(): string {
