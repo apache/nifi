@@ -126,7 +126,8 @@ export const connectorCanvasReducer = createReducer(
                   hasLoadedFlow: false,
                   parameterContext: null,
                   processGroupRevision: null,
-                  refreshRpgDetails: null
+                  refreshRpgDetails: null,
+                  currentProcessGroupDrainSummary: null
               }
             : {})
     })),
@@ -146,6 +147,7 @@ export const connectorCanvasReducer = createReducer(
                 parentProcessGroupId,
                 breadcrumb,
                 permissions,
+                currentProcessGroupDrainSummary,
                 labels,
                 funnels,
                 inputPorts,
@@ -194,6 +196,7 @@ export const connectorCanvasReducer = createReducer(
                 parentProcessGroupId,
                 breadcrumb,
                 permissions,
+                currentProcessGroupDrainSummary,
                 labels: processComponentCollection(
                     labels,
                     state.labels,
