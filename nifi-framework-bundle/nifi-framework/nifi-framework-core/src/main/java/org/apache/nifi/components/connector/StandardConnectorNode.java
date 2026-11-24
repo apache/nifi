@@ -102,6 +102,10 @@ public class StandardConnectorNode implements ConnectorNode, GroupedComponent {
     private static final Logger logger = LoggerFactory.getLogger(StandardConnectorNode.class);
 
     static final String FLOW_EVOLUTION_VALIDATION_SUBJECT = "Flow Evolution";
+    static final String MANAGED_FLOW_RESTORE_VALIDATION_SUBJECT = "Managed Flow Restore";
+    private static final String MANAGED_FLOW_RESTORE_FAILED_EXPLANATION = """
+        The managed flow could not be restored; see the NiFi logs for the cause, \
+        and restart NiFi so queued FlowFiles rejoin the restored connections before starting""";
 
     private static final Set<org.apache.nifi.controller.ScheduledState> STOPPED_STATES =
             EnumSet.of(org.apache.nifi.controller.ScheduledState.STOPPED, org.apache.nifi.controller.ScheduledState.DISABLED);
@@ -467,16 +471,22 @@ public class StandardConnectorNode implements ConnectorNode, GroupedComponent {
     }
 
     /**
-     * Loads migrated active and working configuration without calling {@code applyUpdate}, so a restored pre-upgrade
-     * flow is not replaced by the upgraded connector's flow.
+     * Loads migrated active configuration without calling {@code applyUpdate}, so a restored pre-upgrade flow is not
+     * replaced by the upgraded connector's flow.
      */
-    private void loadConfigurationsWithoutRebuildingFlow(final List<VersionedConfigurationStep> activeConfig, final List<VersionedConfigurationStep> workingConfig)
-            throws FlowUpdateException {
+    private void loadActiveConfigurationWithoutRebuildingFlow(final List<VersionedConfigurationStep> activeConfig) {
         final Map<String, StepConfiguration> migratedActiveProperties = migrateProperties(activeConfig);
-        final Map<String, StepConfiguration> migratedWorkingProperties = migrateProperties(workingConfig);
         for (final Map.Entry<String, StepConfiguration> step : migratedActiveProperties.entrySet()) {
             activeFlowContext.getConfigurationContext().replaceProperties(step.getKey(), step.getValue());
         }
+    }
+
+    /**
+     * Loads migrated working configuration into a new working context copied from the Active flow, without calling
+     * {@code applyUpdate}.
+     */
+    private void loadWorkingConfigurationWithoutRebuildingFlow(final List<VersionedConfigurationStep> workingConfig) throws FlowUpdateException {
+        final Map<String, StepConfiguration> migratedWorkingProperties = migrateProperties(workingConfig);
         final MutableConnectorConfigurationContext workingConfigContext = createConfigurationContext(migratedWorkingProperties);
         final WorkingFlowContextState independentWorkingContextState = installReplacementWorkingFlowContext(workingConfigContext, loadedBundle(), true);
         try {
@@ -1415,8 +1425,7 @@ public class StandardConnectorNode implements ConnectorNode, GroupedComponent {
             throw new IllegalStateException("Cannot start " + this + " because its extension is missing.");
         }
         if (managedFlowRestoreFailed) {
-            throw new IllegalStateException("Cannot start " + this + " because its persisted managed flow could not be restored; "
-                + "restart NiFi so queued FlowFiles rejoin the restored connections before starting");
+            throw new IllegalStateException("Cannot start %s: %s".formatted(this, MANAGED_FLOW_RESTORE_FAILED_EXPLANATION));
         }
 
         // A start that would begin a new evolution needs the Connector stopped. A start that joins an evolution already draining is allowed.
@@ -1813,54 +1822,129 @@ public class StandardConnectorNode implements ConnectorNode, GroupedComponent {
     @Override
     public boolean restorePendingFlowEvolution(final VersionedConnector persisted, final List<VersionedConfigurationStep> activeConfiguration,
             final List<VersionedConfigurationStep> workingConfiguration) throws FlowUpdateException {
+        if (persisted.getManagedProcessGroup() != null) {
+            return restorePersistedManagedGroup(persisted, activeConfiguration, workingConfiguration);
+        }
+
+        if (extensionMissing) {
+            return false;
+        }
+
+        return restoreSuppliedPreUpgradeFlow(persisted, activeConfiguration, workingConfiguration);
+    }
+
+    private boolean restorePersistedManagedGroup(final VersionedConnector persisted, final List<VersionedConfigurationStep> activeConfiguration,
+            final List<VersionedConfigurationStep> workingConfiguration) throws FlowUpdateException {
         final Bundle managedFlowBundle = resolveManagedFlowBundle(persisted);
         final VersionedProcessGroup persistedManagedGroup = persisted.getManagedProcessGroup();
         final Map<String, SecretReference> parameterSecretReferences = ParameterSecretReferences.convertManagedParameterSecretReferences(persisted);
-        // Components in the persisted group may name NAR versions that are no longer installed. A missing coordinate
-        // is rewritten only when exactly one compatible bundle is installed. A ghost has no initialization context,
-        // and its coordinates have to stay as persisted.
-        if (!extensionMissing) {
-            resolvePersistedBundles(persistedManagedGroup);
-        }
 
-        if (extensionMissing && persistedManagedGroup != null) {
+        if (extensionMissing) {
             // Adopt before inheritConfiguration. A flow save with no snapshot omits the managed group, and inherit
             // rebuilds the live group before the persisted one is installed below.
             adoptAuthoritativeSnapshot(persistedManagedGroup, persisted.getManagedParameterContext(), parameterSecretReferences, managedFlowBundle);
             return false;
         }
 
-        if (!extensionMissing && !sameManagedBundle(managedFlowBundle) && persistedManagedGroup != null) {
-            // Skip inheritConfiguration. Its applyUpdate would replace the pre-upgrade group with the new bundle's
-            // flow. The restored group keeps the previous bundle, so the next start evolves it. A failed restore or a failed
-            // configuration load still adopts the persisted snapshot, so the next flow save keeps the pre-upgrade flow. The
-            // snapshot is adopted after the load because flow saves write the active configuration from the snapshot.
-            try {
-                restorePersistedFlow(persistedManagedGroup, persisted.getManagedParameterContext(), parameterSecretReferences, ResumeComponentState.RESUME_AS_PERSISTED);
-            } catch (final Exception e) {
-                logger.error("{} failed to restore the persisted pre-upgrade managed flow; the Connector cannot start until NiFi is restarted and the flow is restored", this, e);
-                markManagedFlowRestoreFailed();
-            }
+        // Components in the persisted group may name NAR versions that are no longer installed. A missing coordinate
+        // is rewritten only when exactly one compatible bundle is installed. A ghost has no initialization context,
+        // and its coordinates have to stay as persisted.
+        resolvePersistedBundles(persistedManagedGroup);
 
-            ConnectorFlowSnapshot filledParameters = null;
-            try {
-                loadConfigurationsWithoutRebuildingFlow(activeConfiguration, workingConfiguration);
-
-                // A group saved without its parameter context (Troubleshooting under NiFi 2.12 or earlier) has no values to restore,
-                // and its components must run to empty the queues before Troubleshooting can end while the upgrade is pending.
-                if (persisted.getManagedParameterContext() == null) {
-                    filledParameters = fillParametersFromActiveFlow(managedFlowBundle);
-                }
-            } finally {
-                final VersionedParameterContext parameterContext = filledParameters == null ? persisted.getManagedParameterContext() : filledParameters.parameterContext();
-                final Map<String, SecretReference> secretReferences = filledParameters == null ? parameterSecretReferences : filledParameters.parameterSecretReferences();
-                adoptAuthoritativeSnapshot(persistedManagedGroup, parameterContext, secretReferences, managedFlowBundle);
-            }
-
-            return true;
+        if (sameManagedBundle(managedFlowBundle)) {
+            return false;
         }
 
-        return false;
+        // Skip inheritConfiguration. Its applyUpdate would replace the pre-upgrade group with the new bundle's
+        // flow. The restored group keeps the previous bundle, so the next start evolves it. A failed restore or a failed
+        // configuration load still adopts the persisted snapshot, so the next flow save keeps the pre-upgrade flow. The
+        // snapshot is adopted after the load because flow saves write the active configuration from the snapshot.
+        try {
+            restorePersistedFlow(persistedManagedGroup, persisted.getManagedParameterContext(), parameterSecretReferences, ResumeComponentState.RESUME_AS_PERSISTED);
+        } catch (final Exception e) {
+            logger.error("{} failed to restore the persisted pre-upgrade managed flow; the Connector cannot start until NiFi is restarted and the flow is restored", this, e);
+            markManagedFlowRestoreFailed();
+        }
+
+        ConnectorFlowSnapshot filledParameters = null;
+        try {
+            loadActiveConfigurationWithoutRebuildingFlow(activeConfiguration);
+            loadWorkingConfigurationWithoutRebuildingFlow(workingConfiguration);
+
+            // A group saved without its parameter context (Troubleshooting under NiFi 2.12 or earlier) has no values to restore,
+            // and its components must run to empty the queues before Troubleshooting can end while the upgrade is pending.
+            if (persisted.getManagedParameterContext() == null) {
+                filledParameters = fillParametersFromActiveFlow(managedFlowBundle);
+            }
+        } finally {
+            final VersionedParameterContext parameterContext = filledParameters == null ? persisted.getManagedParameterContext() : filledParameters.parameterContext();
+            final Map<String, SecretReference> secretReferences = filledParameters == null ? parameterSecretReferences : filledParameters.parameterSecretReferences();
+            adoptAuthoritativeSnapshot(persistedManagedGroup, parameterContext, secretReferences, managedFlowBundle);
+        }
+
+        return true;
+    }
+
+    private boolean restoreSuppliedPreUpgradeFlow(final VersionedConnector persisted, final List<VersionedConfigurationStep> activeConfiguration,
+            final List<VersionedConfigurationStep> workingConfiguration) throws FlowUpdateException {
+        if (holdsManagedFlow()) {
+            return false;
+        }
+
+        final Bundle managedFlowBundle = resolveManagedFlowBundle(persisted);
+        final Bundle savedBundle = managedFlowBundle == null ? persisted.getBundle() : managedFlowBundle;
+        if (!isOtherVersionOfConnector(savedBundle)) {
+            return false;
+        }
+
+        return restorePreUpgradeFlow(savedBundle, activeConfiguration, workingConfiguration);
+    }
+
+    private boolean holdsManagedFlow() {
+        final ConnectorFlowSnapshot snapshot = flowEvolution.getSnapshot();
+        return snapshot != null && snapshot.flow() != null;
+    }
+
+    /**
+     * Installs the flow that the Connector supplies for the version that saved its configuration, so that FlowFiles queued by that
+     * version rejoin their connections and are drained before the current flow replaces it. When the flow cannot be installed, the
+     * Connector cannot start, and the saved bundle is kept in the snapshot so that the next restart tries again.
+     *
+     * @return false when the Connector supplies no pre-upgrade flow, true otherwise
+     */
+    private boolean restorePreUpgradeFlow(final Bundle savedBundle, final List<VersionedConfigurationStep> activeConfiguration,
+            final List<VersionedConfigurationStep> workingConfiguration) throws FlowUpdateException {
+
+        loadActiveConfigurationWithoutRebuildingFlow(activeConfiguration);
+
+        ConnectorFlowSnapshot snapshot;
+        try {
+            final Optional<VersionedExternalFlow> preUpgradeFlow;
+            try (final NarCloseable ignored = NarCloseable.withComponentNarLoader(extensionManager, getConnector().getClass(), getIdentifier())) {
+                preUpgradeFlow = getConnector().getPreUpgradeFlow(new PreUpgradeFlowContext(activeFlowContext, savedBundle));
+            }
+
+            if (preUpgradeFlow == null || preUpgradeFlow.isEmpty()) {
+                return false;
+            }
+
+            logger.info("{} has no persisted managed flow and was saved by version {}; installing the pre-upgrade flow supplied by the Connector", this, savedBundle.getVersion());
+            initializationContext.updateFlow(activeFlowContext, preUpgradeFlow.get(), BundleCompatibility.RESOLVE_BUNDLE);
+            snapshot = snapshotMapper.capture(activeFlowContext, savedBundle, initializationContext.getSecretsManager());
+        } catch (final Exception e) {
+            logger.error("{} failed to install the pre-upgrade flow for saved version {}; the Connector cannot start until NiFi is restarted and the flow is installed",
+                    this, savedBundle.getVersion(), e);
+            markManagedFlowRestoreFailed();
+            snapshot = new ConnectorFlowSnapshot(null, null, Map.of(), savedBundle, activeFlowContext.getConfigurationContext().toConnectorConfiguration());
+        }
+
+        try {
+            loadWorkingConfigurationWithoutRebuildingFlow(workingConfiguration);
+        } finally {
+            flowEvolution.installSnapshot(snapshot);
+        }
+
+        return true;
     }
 
     /**
@@ -1967,6 +2051,13 @@ public class StandardConnectorNode implements ConnectorNode, GroupedComponent {
             return true;
         }
         return sameBundle(managedFlowBundle, bundleCoordinate);
+    }
+
+    private boolean isOtherVersionOfConnector(final Bundle bundle) {
+        return bundle != null && bundleCoordinate != null
+                && Objects.equals(bundle.getGroup(), bundleCoordinate.getGroup())
+                && Objects.equals(bundle.getArtifact(), bundleCoordinate.getId())
+                && !Objects.equals(bundle.getVersion(), bundleCoordinate.getVersion());
     }
 
     /**
@@ -3002,8 +3093,7 @@ public class StandardConnectorNode implements ConnectorNode, GroupedComponent {
             reason = "Connector's extension is missing";
         } else if (managedFlowRestoreFailed) {
             allowed = false;
-            reason = "Cannot start " + this + " because its persisted managed flow could not be restored; "
-                + "restart NiFi so queued FlowFiles rejoin the restored connections before starting";
+            reason = MANAGED_FLOW_RESTORE_FAILED_EXPLANATION;
         } else {
             final Collection<ValidationResult> validationResults = getValidationErrors();
             final boolean blockingFailure = validationResults.stream().anyMatch(StandardConnectorNode::isBlockingValidationFailure);
@@ -3244,12 +3334,23 @@ public class StandardConnectorNode implements ConnectorNode, GroupedComponent {
     public ValidationState getValidationState() {
         final ValidationState current = validationState.get();
         final String failureExplanation = flowEvolution.getFailureExplanation();
-        if (failureExplanation == null) {
+        if (failureExplanation == null && !managedFlowRestoreFailed) {
             return current;
         }
 
         final List<ValidationResult> errors = new ArrayList<>(current.getValidationErrors());
-        errors.add(createFlowEvolutionFailure(failureExplanation));
+        if (managedFlowRestoreFailed) {
+            errors.add(new ValidationResult.Builder()
+                .subject(MANAGED_FLOW_RESTORE_VALIDATION_SUBJECT)
+                .valid(false)
+                .explanation(MANAGED_FLOW_RESTORE_FAILED_EXPLANATION)
+                .build());
+        }
+
+        if (failureExplanation != null) {
+            errors.add(createFlowEvolutionFailure(failureExplanation));
+        }
+
         return new ValidationState(ValidationStatus.INVALID, errors);
     }
 

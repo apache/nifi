@@ -383,7 +383,7 @@ public interface ConnectorNode extends ComponentAuthorizable, VersionedComponent
     void beginEvolvedFlowUpdate() throws FlowUpdateException;
 
     /**
-     * @return true when the persisted flow belongs to a different bundle and configuration must not be inherited
+     * @return true when a pre-upgrade flow was restored or its restore failure was recorded, so configuration must not be inherited
      */
     boolean restorePendingFlowEvolution(VersionedConnector persisted, List<VersionedConfigurationStep> activeConfiguration,
             List<VersionedConfigurationStep> workingConfiguration) throws FlowUpdateException;
