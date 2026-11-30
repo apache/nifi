@@ -395,6 +395,8 @@ export interface ProvenanceEventSummary {
     componentId: string;
     componentType: string;
     componentName: string;
+    /** Set when the event's component is managed by a Connector. */
+    connectorId?: string;
 }
 
 export interface Attribute {
@@ -438,6 +440,8 @@ export interface ProvenanceEvent extends ProvenanceEventSummary {
 
 export interface ProvenanceEventDialogRequest {
     event: ProvenanceEvent;
+    /** False hides the Replay section, for example outside connector troubleshooting. Defaults to true. */
+    canReplay?: boolean;
 }
 
 export interface PreviousValue {

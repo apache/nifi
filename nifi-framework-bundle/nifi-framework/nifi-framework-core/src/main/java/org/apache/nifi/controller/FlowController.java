@@ -3251,8 +3251,7 @@ public class FlowController implements ReportingTaskProvider, FlowAnalysisRulePr
                     setPrimary(false);
                 }
 
-                final List<RemoteProcessGroup> remoteGroups = flowManager.getRootGroup().findAllRemoteProcessGroups();
-                for (final RemoteProcessGroup remoteGroup : remoteGroups) {
+                for (final RemoteProcessGroup remoteGroup : findAllRemoteProcessGroupsIncludingConnectorManaged()) {
                     remoteGroup.reinitialize(clustered);
                 }
             }
@@ -3842,14 +3841,32 @@ public class FlowController implements ReportingTaskProvider, FlowAnalysisRulePr
     }
 
     private void updateRemoteProcessGroups() {
-        final List<RemoteProcessGroup> remoteGroups = flowManager.getRootGroup().findAllRemoteProcessGroups();
-        for (final RemoteProcessGroup remoteGroup : remoteGroups) {
+        for (final RemoteProcessGroup remoteGroup : findAllRemoteProcessGroupsIncludingConnectorManaged()) {
             try {
                 remoteGroup.refreshFlowContents();
             } catch (final CommunicationsException e) {
                 LOG.warn("Unable to communicate with remote instance {}", remoteGroup, e);
             }
         }
+    }
+
+    private List<RemoteProcessGroup> findAllRemoteProcessGroupsIncludingConnectorManaged() {
+        return findAllRemoteProcessGroups(flowManager.getRootGroup(), connectorRepository.getConnectors(ConnectorSyncMode.LOCAL_ONLY));
+    }
+
+    /**
+     * Finds all Remote Process Groups within the given root process group hierarchy and within the active flow of
+     * each of the given connectors.
+     */
+    static List<RemoteProcessGroup> findAllRemoteProcessGroups(final ProcessGroup rootGroup, final Collection<ConnectorNode> connectors) {
+        final List<RemoteProcessGroup> remoteProcessGroups = new ArrayList<>(rootGroup.findAllRemoteProcessGroups());
+        for (final ConnectorNode connector : connectors) {
+            final FrameworkFlowContext flowContext = connector.getActiveFlowContext();
+            if (flowContext != null) {
+                remoteProcessGroups.addAll(flowContext.getManagedProcessGroup().findAllRemoteProcessGroups());
+            }
+        }
+        return remoteProcessGroups;
     }
 
     /**

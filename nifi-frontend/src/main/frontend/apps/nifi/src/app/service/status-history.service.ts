@@ -17,8 +17,9 @@
 
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
+import { defer } from 'rxjs';
+import { ComponentType, safeApiPath } from '@nifi/shared';
 import { Client } from './client.service';
-import { ComponentType } from '@nifi/shared';
 
 @Injectable({ providedIn: 'root' })
 export class StatusHistoryService {
@@ -27,27 +28,36 @@ export class StatusHistoryService {
 
     private static readonly API: string = '../nifi-api';
 
-    getComponentStatusHistory(componentType: ComponentType, componentId: string) {
-        let componentPath: string;
+    private getComponentPath(componentType: ComponentType): string {
         switch (componentType) {
             case ComponentType.Processor:
-                componentPath = 'processors';
-                break;
+                return 'processors';
             case ComponentType.ProcessGroup:
-                componentPath = 'process-groups';
-                break;
+                return 'process-groups';
             case ComponentType.Connection:
-                componentPath = 'connections';
-                break;
+                return 'connections';
             case ComponentType.RemoteProcessGroup:
-                componentPath = 'remote-process-groups';
-                break;
+                return 'remote-process-groups';
             default:
-                componentPath = 'processors';
+                return 'processors';
         }
+    }
+
+    getComponentStatusHistory(componentType: ComponentType, componentId: string) {
+        const componentPath = this.getComponentPath(componentType);
         return this.httpClient.get(
             `${StatusHistoryService.API}/flow/${componentPath}/${encodeURIComponent(componentId)}/status/history`
         );
+    }
+
+    getConnectorComponentStatusHistory(connectorId: string, componentType: ComponentType, componentId: string) {
+        return defer(() => {
+            const componentPath = this.getComponentPath(componentType);
+            return this.httpClient.get(
+                `${StatusHistoryService.API}/connectors/${safeApiPath(connectorId)}` +
+                    `/${componentPath}/${safeApiPath(componentId)}/status/history`
+            );
+        });
     }
 
     getNodeStatusHistory() {

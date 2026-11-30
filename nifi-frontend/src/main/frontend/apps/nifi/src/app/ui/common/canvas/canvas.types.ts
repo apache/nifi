@@ -155,6 +155,10 @@ export function isProcessorDatum(datum: CanvasDatum): datum is CanvasProcessor {
     return datum.ui.componentType === ComponentType.Processor;
 }
 
+export function isRemoteProcessGroupDatum(datum: CanvasDatum): datum is CanvasRemoteProcessGroup {
+    return datum.ui.componentType === ComponentType.RemoteProcessGroup;
+}
+
 export function isConnectionDatum(datum: CanvasDatum): datum is CanvasConnection {
     return datum.ui.componentType === ComponentType.Connection;
 }

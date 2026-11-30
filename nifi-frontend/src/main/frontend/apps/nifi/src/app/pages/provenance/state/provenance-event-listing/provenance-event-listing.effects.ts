@@ -19,7 +19,20 @@ import { Injectable, inject } from '@angular/core';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
 import { concatLatestFrom } from '@ngrx/operators';
 import * as ProvenanceEventListingActions from './provenance-event-listing.actions';
-import { asyncScheduler, catchError, filter, from, interval, map, of, switchMap, take, takeUntil, tap } from 'rxjs';
+import {
+    asyncScheduler,
+    catchError,
+    filter,
+    from,
+    interval,
+    map,
+    Observable,
+    of,
+    switchMap,
+    take,
+    takeUntil,
+    tap
+} from 'rxjs';
 import { MatDialog } from '@angular/material/dialog';
 import { Store } from '@ngrx/store';
 import { NiFiState } from '../../../../state';
@@ -44,8 +57,9 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { isDefinedAndNotNull, NiFiCommon, LARGE_DIALOG, MEDIUM_DIALOG } from '@nifi/shared';
 import { selectClusterSummary } from '../../../../state/cluster-summary/cluster-summary.selectors';
 import { ClusterService } from '../../../../service/cluster.service';
-import { Attribute } from '../../../../state/shared';
+import { Attribute, ProvenanceEvent } from '../../../../state/shared';
 import { ErrorContextKey } from '../../../../state/error';
+import { ConnectorService } from '../../../connectors/service/connector.service';
 
 @Injectable()
 export class ProvenanceEventListingEffects {
@@ -57,6 +71,7 @@ export class ProvenanceEventListingEffects {
     private nifiCommon = inject(NiFiCommon);
     private dialog = inject(MatDialog);
     private router = inject(Router);
+    private connectorService = inject(ConnectorService);
 
     loadProvenanceOptions$ = createEffect(() =>
         this.actions$.pipe(
@@ -340,95 +355,120 @@ export class ProvenanceEventListingEffects {
                 map((action) => action.request),
                 concatLatestFrom(() => this.store.select(selectAbout)),
                 tap(([request, about]) => {
-                    this.provenanceService.getProvenanceEvent(request.eventId, request.clusterNodeId).subscribe({
-                        next: (response) => {
-                            const dialogReference = this.dialog.open(ProvenanceEventDialog, {
-                                ...LARGE_DIALOG,
-                                data: {
-                                    event: response.provenanceEvent
-                                }
-                            });
-
-                            dialogReference.componentInstance.contentViewerAvailable = about?.contentViewerUrl != null;
-
-                            dialogReference.componentInstance.downloadContent
-                                .pipe(takeUntil(dialogReference.afterClosed()))
-                                .subscribe((direction: string) => {
-                                    this.provenanceService.downloadContent(
-                                        request.eventId,
-                                        direction,
-                                        request.clusterNodeId
-                                    );
+                    this.provenanceService
+                        .getProvenanceEvent(request.eventId, request.clusterNodeId)
+                        .pipe(
+                            switchMap((response) =>
+                                this.canReplayEvent(response.provenanceEvent).pipe(
+                                    map((canReplay) => ({ response, canReplay }))
+                                )
+                            )
+                        )
+                        .subscribe({
+                            next: ({ response, canReplay }) => {
+                                const dialogReference = this.dialog.open(ProvenanceEventDialog, {
+                                    ...LARGE_DIALOG,
+                                    data: {
+                                        event: response.provenanceEvent,
+                                        canReplay
+                                    }
                                 });
 
-                            if (about) {
-                                dialogReference.componentInstance.viewContent
+                                dialogReference.componentInstance.contentViewerAvailable =
+                                    about?.contentViewerUrl != null;
+
+                                dialogReference.componentInstance.downloadContent
                                     .pipe(takeUntil(dialogReference.afterClosed()))
                                     .subscribe((direction: string) => {
-                                        let mimeType: string | undefined;
-
-                                        if (response.provenanceEvent.attributes) {
-                                            const mimeTypeAttribute: Attribute | undefined =
-                                                response.provenanceEvent.attributes.find(
-                                                    (attribute: Attribute) => attribute.name === 'mime.type'
-                                                );
-
-                                            if (mimeTypeAttribute) {
-                                                if (direction === 'input') {
-                                                    mimeType = mimeTypeAttribute.previousValue;
-                                                } else if (direction === 'output') {
-                                                    mimeType = mimeTypeAttribute.value;
-                                                }
-                                            }
-                                        }
-
-                                        this.provenanceService.viewContent(
-                                            about.uri,
-                                            about.contentViewerUrl,
+                                        this.provenanceService.downloadContent(
                                             request.eventId,
                                             direction,
-                                            request.clusterNodeId,
-                                            mimeType
+                                            request.clusterNodeId
                                         );
                                     });
-                            }
 
-                            dialogReference.componentInstance.replay
-                                .pipe(takeUntil(dialogReference.afterClosed()))
-                                .subscribe(() => {
-                                    dialogReference.close();
+                                if (about) {
+                                    dialogReference.componentInstance.viewContent
+                                        .pipe(takeUntil(dialogReference.afterClosed()))
+                                        .subscribe((direction: string) => {
+                                            let mimeType: string | undefined;
 
-                                    this.provenanceService.replay(request.eventId, request.clusterNodeId).subscribe({
-                                        next: () => {
-                                            this.store.dispatch(
-                                                ProvenanceEventListingActions.showOkDialog({
-                                                    title: 'Provenance',
-                                                    message: 'Successfully submitted replay request.'
-                                                })
+                                            if (response.provenanceEvent.attributes) {
+                                                const mimeTypeAttribute: Attribute | undefined =
+                                                    response.provenanceEvent.attributes.find(
+                                                        (attribute: Attribute) => attribute.name === 'mime.type'
+                                                    );
+
+                                                if (mimeTypeAttribute) {
+                                                    if (direction === 'input') {
+                                                        mimeType = mimeTypeAttribute.previousValue;
+                                                    } else if (direction === 'output') {
+                                                        mimeType = mimeTypeAttribute.value;
+                                                    }
+                                                }
+                                            }
+
+                                            this.provenanceService.viewContent(
+                                                about.uri,
+                                                about.contentViewerUrl,
+                                                request.eventId,
+                                                direction,
+                                                request.clusterNodeId,
+                                                mimeType
                                             );
-                                        },
-                                        error: (errorResponse: HttpErrorResponse) => {
-                                            this.store.dispatch(
-                                                ErrorActions.snackBarError({
-                                                    error: this.errorHelper.getErrorString(errorResponse)
-                                                })
-                                            );
-                                        }
+                                        });
+                                }
+
+                                dialogReference.componentInstance.replay
+                                    .pipe(takeUntil(dialogReference.afterClosed()))
+                                    .subscribe(() => {
+                                        dialogReference.close();
+
+                                        this.canReplayEvent(response.provenanceEvent)
+                                            .pipe(
+                                                switchMap((stillReplayable) =>
+                                                    stillReplayable
+                                                        ? this.provenanceService
+                                                              .replay(request.eventId, request.clusterNodeId)
+                                                              .pipe(map(() => true))
+                                                        : of(false)
+                                                )
+                                            )
+                                            .subscribe({
+                                                next: (submitted) => {
+                                                    this.store.dispatch(
+                                                        submitted
+                                                            ? ProvenanceEventListingActions.showOkDialog({
+                                                                  title: 'Provenance',
+                                                                  message: 'Successfully submitted replay request.'
+                                                              })
+                                                            : ErrorActions.snackBarError({
+                                                                  error: 'Replay is only available while the connector is in troubleshooting.'
+                                                              })
+                                                    );
+                                                },
+                                                error: (errorResponse: HttpErrorResponse) => {
+                                                    this.store.dispatch(
+                                                        ErrorActions.snackBarError({
+                                                            error: this.errorHelper.getErrorString(errorResponse)
+                                                        })
+                                                    );
+                                                }
+                                            });
                                     });
-                                });
-                        },
-                        error: (errorResponse: HttpErrorResponse) => {
-                            if (this.errorHelper.showErrorInContext(errorResponse.status)) {
-                                this.store.dispatch(
-                                    ErrorActions.snackBarError({
-                                        error: this.errorHelper.getErrorString(errorResponse)
-                                    })
-                                );
-                            } else {
-                                this.store.dispatch(this.errorHelper.fullScreenError(errorResponse));
+                            },
+                            error: (errorResponse: HttpErrorResponse) => {
+                                if (this.errorHelper.showErrorInContext(errorResponse.status)) {
+                                    this.store.dispatch(
+                                        ErrorActions.snackBarError({
+                                            error: this.errorHelper.getErrorString(errorResponse)
+                                        })
+                                    );
+                                } else {
+                                    this.store.dispatch(this.errorHelper.fullScreenError(errorResponse));
+                                }
                             }
-                        }
-                    });
+                        });
                 })
             ),
         { dispatch: false }
@@ -517,5 +557,19 @@ export class ProvenanceEventListingEffects {
         }
 
         return link;
+    }
+
+    /**
+     * Events from a Connector's components are replayable only while that Connector is in
+     * troubleshooting. A failed Connector lookup is treated as not replayable.
+     */
+    private canReplayEvent(event: ProvenanceEvent): Observable<boolean> {
+        if (!event.connectorId) {
+            return of(true);
+        }
+        return this.connectorService.getConnector(event.connectorId).pipe(
+            map((connector) => connector.component.state === 'TROUBLESHOOTING'),
+            catchError(() => of(false))
+        );
     }
 }

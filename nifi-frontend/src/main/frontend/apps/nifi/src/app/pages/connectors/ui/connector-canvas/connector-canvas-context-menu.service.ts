@@ -17,27 +17,49 @@
 
 import { Injectable, computed, inject } from '@angular/core';
 import { Store } from '@ngrx/store';
-import { canOperateConnector, ComponentType, isConnectorActionAllowed } from '@nifi/shared';
+import { BulletinEntity, canOperateConnector, ComponentType, isConnectorActionAllowed, NiFiCommon } from '@nifi/shared';
 import { selectCurrentUser } from '../../../../state/current-user/current-user.selectors';
 import { getComponentStateAndOpenDialog } from '../../../../state/component-state/component-state.actions';
+import { getStatusHistoryAndOpenDialog } from '../../../../state/status-history/status-history.actions';
 import * as EmptyQueueActions from '../../../../state/empty-queue/empty-queue.actions';
-import { ContextMenuContext, isProcessorDatum } from '../../../../ui/common/canvas/canvas.types';
+import {
+    CanvasDatum,
+    CanvasRemoteProcessGroup,
+    ContextMenuContext,
+    isProcessorDatum,
+    isRemoteProcessGroupDatum
+} from '../../../../ui/common/canvas/canvas.types';
 import {
     ContextMenuDefinition,
     ContextMenuDefinitionProvider,
     ContextMenuItemDefinition
 } from '../../../../ui/common/context-menu/context-menu.component';
-import { SelectionTarget } from '../../../../ui/common/canvas/utils/selection.utils';
+import { canAlign, SelectionTarget } from '../../../../ui/common/canvas/utils/selection.utils';
+import { AlignAxis } from '../../../../ui/common/canvas/utils/align.utils';
 import {
     areAllDisableable,
     areAllEnableable,
+    areAllRemoteProcessGroups,
+    areAllStartTransmitting,
+    areAllStopTransmitting,
     areAnyRunnable,
     areAnyStoppable,
     canRunOnce,
-    canTerminate
+    canTerminate,
+    getStartable,
+    getStoppable
 } from '../../../../ui/common/canvas/utils/run-status.utils';
 import * as ConnectorCanvasActions from '../../state/connector-canvas/connector-canvas.actions';
-import { selectConnectorCanvasPermissions } from '../../state/connector-canvas/connector-canvas.selectors';
+import {
+    selectAllPorts,
+    selectConnectorCanvasPermissions,
+    selectProcessGroups,
+    selectProcessors,
+    selectRefreshingRemoteProcessGroupId,
+    selectRemoteProcessGroups,
+    selectSaving
+} from '../../state/connector-canvas/connector-canvas.selectors';
+import { CONNECTOR_CANVAS_STATUS_HISTORY_SOURCE, REFRESHING_REMOTE_PROCESS_GROUP } from '../../state/connector-canvas';
 import * as ConnectorCanvasEntityActions from '../../state/connector-canvas-entity/connector-canvas-entity.actions';
 import {
     selectConnectorCanvasEntity,
@@ -65,6 +87,7 @@ export interface ConnectorCanvasContextMenuHost {
 export class ConnectorCanvasContextMenu implements ContextMenuDefinitionProvider {
     private store = inject(Store);
     private commands = inject(ConnectorCanvasCommands);
+    private nifiCommon = inject(NiFiCommon);
 
     private host: ConnectorCanvasContextMenuHost | null = null;
     private currentContext: ContextMenuContext | null = null;
@@ -72,7 +95,13 @@ export class ConnectorCanvasContextMenu implements ContextMenuDefinitionProvider
     private canvasPermissions = this.store.selectSignal(selectConnectorCanvasPermissions);
     private connectorEntity = this.store.selectSignal(selectConnectorCanvasEntity);
     private entitySaving = this.store.selectSignal(selectConnectorCanvasEntitySaving);
+    private canvasSaving = this.store.selectSignal(selectSaving);
+    private refreshingRemoteProcessGroupId = this.store.selectSignal(selectRefreshingRemoteProcessGroupId);
     private currentUser = this.store.selectSignal(selectCurrentUser);
+    private processors = this.store.selectSignal(selectProcessors);
+    private ports = this.store.selectSignal(selectAllPorts);
+    private processGroups = this.store.selectSignal(selectProcessGroups);
+    private remoteProcessGroups = this.store.selectSignal(selectRemoteProcessGroups);
 
     inTroubleshooting = computed(() => this.connectorEntity()?.component.state === 'TROUBLESHOOTING');
     canEdit = computed(() => this.inTroubleshooting() && this.canvasPermissions()?.canWrite === true);
@@ -100,6 +129,26 @@ export class ConnectorCanvasContextMenu implements ContextMenuDefinitionProvider
                         text: 'With External Services',
                         clazz: 'fa',
                         action: () => this.downloadFlowAction(true)
+                    }
+                ]
+            };
+        }
+
+        if (menuId === 'align') {
+            return {
+                id: menuId,
+                menuItems: [
+                    {
+                        text: 'Horizontally',
+                        clazz: 'fa fa-align-center fa-rotate-90',
+                        condition: () => this.canAlignSelection(),
+                        action: () => this.alignAction('horizontal')
+                    },
+                    {
+                        text: 'Vertically',
+                        clazz: 'fa fa-align-center',
+                        condition: () => this.canAlignSelection(),
+                        action: () => this.alignAction('vertical')
                     }
                 ]
             };
@@ -136,6 +185,28 @@ export class ConnectorCanvasContextMenu implements ContextMenuDefinitionProvider
     private getCanvasMenuItems(): ContextMenuItemDefinition[] {
         return [
             {
+                text: 'Refresh',
+                clazz: 'fa fa-refresh',
+                condition: () => true,
+                action: () => this.refreshAction(),
+                shortcut: { control: true, code: 'R' }
+            },
+            {
+                text: 'Leave Group',
+                clazz: 'fa fa-level-up',
+                condition: () => this.canNavigateToParent(),
+                action: () => this.leaveGroupAction(),
+                shortcut: { code: 'ESC' }
+            },
+            { isSeparator: true },
+            {
+                text: 'Controller Services',
+                clazz: 'fa fa-list',
+                condition: () => !!this.processGroupId(),
+                action: () => this.controllerServicesAction(this.processGroupId()!)
+            },
+            { isSeparator: true },
+            {
                 text: 'Start',
                 clazz: 'fa fa-play',
                 condition: () => this.inTroubleshooting() && this.processGroupId() !== null,
@@ -161,26 +232,19 @@ export class ConnectorCanvasContextMenu implements ContextMenuDefinitionProvider
             },
             { isSeparator: true },
             {
-                text: 'Refresh',
-                clazz: 'fa fa-refresh',
-                condition: () => true,
-                action: () => this.refreshAction(),
-                shortcut: { control: true, code: 'R' }
-            },
-            {
-                text: 'Leave Group',
-                clazz: 'fa fa-level-up',
-                condition: () => this.canNavigateToParent(),
-                action: () => this.leaveGroupAction(),
-                shortcut: { code: 'ESC' }
+                text: 'View Status History',
+                clazz: 'fa fa-area-chart',
+                condition: () => this.canViewCurrentGroupStatusHistory(),
+                action: () => this.viewCurrentGroupStatusHistoryAction()
             },
             { isSeparator: true },
             {
-                text: 'Controller Services',
-                clazz: 'fa fa-list',
-                condition: () => !!this.processGroupId(),
-                action: () => this.controllerServicesAction(this.processGroupId()!)
+                text: 'Clear Bulletins',
+                clazz: 'fa fa-eraser',
+                condition: () => this.canEdit() && this.hasBulletinsInCurrentGroup(),
+                action: () => this.clearBulletinsForCurrentGroupAction()
             },
+            { isSeparator: true },
             {
                 text: 'Download Flow Definition',
                 clazz: 'fa',
@@ -233,40 +297,10 @@ export class ConnectorCanvasContextMenu implements ContextMenuDefinitionProvider
 
         return [
             {
-                text: 'Start',
-                clazz: 'fa fa-play',
-                condition: () => this.inTroubleshooting() && areAnyRunnable(operationCandidates),
-                action: () => this.commands.startComponents(operationCandidates)
-            },
-            {
-                text: 'Stop',
-                clazz: 'fa fa-stop',
-                condition: () => this.inTroubleshooting() && areAnyStoppable(operationCandidates),
-                action: () => this.commands.stopComponents(operationCandidates)
-            },
-            {
-                text: 'Enable',
-                clazz: 'fa fa-flash',
-                condition: () => this.inTroubleshooting() && areAllEnableable(operationCandidates),
-                action: () => this.commands.enableComponents(operationCandidates)
-            },
-            {
-                text: 'Disable',
-                clazz: 'icon icon-enable-false',
-                condition: () => this.inTroubleshooting() && areAllDisableable(operationCandidates),
-                action: () => this.commands.disableComponents(operationCandidates)
-            },
-            {
-                text: 'Run Once',
-                clazz: 'fa fa-caret-right',
-                condition: () => this.inTroubleshooting() && canRunOnce(operationCandidates),
-                action: () => this.commands.runOnce(operationCandidates)
-            },
-            {
-                text: 'Terminate',
-                clazz: 'fa fa-hourglass-end',
-                condition: () => this.inTroubleshooting() && canTerminate(operationCandidates),
-                action: () => this.commands.terminateThreads(operationCandidates)
+                text: 'View Configuration',
+                clazz: 'fa fa-gear',
+                condition: () => isViewConfigurationTarget,
+                action: () => this.viewConfigurationAction(clicked!.entity, clicked!.ui.componentType)
             },
             {
                 text: 'Advanced',
@@ -281,13 +315,13 @@ export class ConnectorCanvasContextMenu implements ContextMenuDefinitionProvider
                     !!clicked.entity.component?.config?.customUiUrl,
                 action: () => this.commands.openAdvancedProcessor(clicked!.entity.id)
             },
-            { isSeparator: true },
             {
-                text: 'View Configuration',
-                clazz: 'fa fa-gear',
-                condition: () => isViewConfigurationTarget,
-                action: () => this.viewConfigurationAction(clicked!.entity, clicked!.ui.componentType)
+                text: 'Controller Services',
+                clazz: 'fa fa-list',
+                condition: () => isProcessGroup && isSingleSelection,
+                action: () => this.controllerServicesAction(clicked!.entity.id)
             },
+            { isSeparator: true },
             {
                 text: 'Enter Group',
                 clazz: 'fa fa-sign-in',
@@ -296,10 +330,74 @@ export class ConnectorCanvasContextMenu implements ContextMenuDefinitionProvider
             },
             { isSeparator: true },
             {
+                text: 'Start',
+                clazz: 'fa fa-play',
+                // When every startable component is a Remote Process Group, Enable Transmission is offered instead.
+                condition: () =>
+                    this.inTroubleshooting() &&
+                    areAnyRunnable(operationCandidates) &&
+                    !areAllRemoteProcessGroups(getStartable(operationCandidates)),
+                action: () => this.commands.startComponents(operationCandidates)
+            },
+            {
+                text: 'Stop',
+                clazz: 'fa fa-stop',
+                // When every stoppable component is a Remote Process Group, Disable Transmission is offered instead.
+                condition: () =>
+                    this.inTroubleshooting() &&
+                    areAnyStoppable(operationCandidates) &&
+                    !areAllRemoteProcessGroups(getStoppable(operationCandidates)),
+                action: () => this.commands.stopComponents(operationCandidates)
+            },
+            {
+                text: 'Run Once',
+                clazz: 'fa fa-caret-right',
+                condition: () => this.inTroubleshooting() && canRunOnce(operationCandidates),
+                action: () => this.commands.runOnce(operationCandidates)
+            },
+            {
+                text: 'Terminate',
+                clazz: 'fa fa-hourglass-end',
+                condition: () => this.inTroubleshooting() && canTerminate(operationCandidates),
+                action: () => this.commands.terminateThreads(operationCandidates)
+            },
+            {
+                text: 'Enable',
+                clazz: 'fa fa-flash',
+                condition: () => this.inTroubleshooting() && areAllEnableable(operationCandidates),
+                action: () => this.commands.enableComponents(operationCandidates)
+            },
+            {
+                text: 'Disable',
+                clazz: 'icon icon-enable-false',
+                condition: () => this.inTroubleshooting() && areAllDisableable(operationCandidates),
+                action: () => this.commands.disableComponents(operationCandidates)
+            },
+            {
+                text: 'Enable Transmission',
+                clazz: 'fa fa-bullseye',
+                condition: () => this.inTroubleshooting() && areAllStartTransmitting(operationCandidates),
+                action: () => this.commands.startComponents(operationCandidates)
+            },
+            {
+                text: 'Disable Transmission',
+                clazz: 'icon icon-transmit-false',
+                condition: () => this.inTroubleshooting() && areAllStopTransmitting(operationCandidates),
+                action: () => this.commands.stopComponents(operationCandidates)
+            },
+            { isSeparator: true },
+            {
                 text: 'View Data Provenance',
                 clazz: 'icon icon-provenance',
                 condition: () => isProvenanceTarget && this.canAccessProvenance(),
                 action: () => this.viewDataProvenanceAction(clicked!.entity.id, clicked!.ui.componentType)
+            },
+            { isSeparator: true },
+            {
+                text: 'View Status History',
+                clazz: 'fa fa-area-chart',
+                condition: () => isSingleSelection && this.canViewStatusHistory(clicked),
+                action: () => this.viewComponentStatusHistoryAction(clicked!)
             },
             {
                 text: 'View State',
@@ -313,13 +411,56 @@ export class ConnectorCanvasContextMenu implements ContextMenuDefinitionProvider
                     clicked.entity.permissions.canWrite === true,
                 action: () => this.viewProcessorStateAction(clicked!.entity)
             },
-            { isSeparator: true },
             {
                 text: 'List Queue',
                 clazz: 'fa fa-list',
                 condition: () => isConnection && isSingleSelection,
                 action: () => this.listQueueAction(clicked!.entity.id)
             },
+            { isSeparator: true },
+            {
+                text: 'Refresh Remote',
+                clazz: 'fa fa-refresh',
+                condition: () => isSingleSelection && this.canRefreshRemote(clicked),
+                action: () => this.refreshRemoteAction(clicked as CanvasRemoteProcessGroup)
+            },
+            { isSeparator: true },
+            {
+                text: 'Align',
+                clazz: 'fa',
+                subMenuId: 'align',
+                condition: () => this.canAlignSelection()
+            },
+            {
+                text: 'Center In View',
+                clazz: 'fa fa-crosshairs',
+                condition: () => true,
+                action: () => this.centerInViewAction()
+            },
+            {
+                text: 'Clear Bulletins',
+                clazz: 'fa fa-eraser',
+                condition: () =>
+                    this.canEdit() &&
+                    isSingleSelection &&
+                    !!clicked &&
+                    this.canClearBulletins(clicked as SelectionTarget),
+                action: () => this.clearBulletinsAction(clicked as SelectionTarget)
+            },
+            {
+                text: 'Go To',
+                clazz: 'fa fa-external-link',
+                condition: () => isSingleSelection && this.canGoToRemoteProcessGroup(clicked),
+                action: () => this.goToRemoteProcessGroupAction(clicked as CanvasRemoteProcessGroup)
+            },
+            { isSeparator: true },
+            {
+                text: 'Download Flow Definition',
+                clazz: 'fa',
+                subMenuId: 'download',
+                condition: () => this.canDownloadFlow()
+            },
+            { isSeparator: true },
             {
                 text: 'Empty Queue',
                 clazz: 'fa fa-minus-circle',
@@ -332,26 +473,6 @@ export class ConnectorCanvasContextMenu implements ContextMenuDefinitionProvider
                 condition: () => isProcessGroup && isSingleSelection,
                 action: () => this.emptyAllQueuesAction(clicked!.entity.id)
             },
-            {
-                text: 'Controller Services',
-                clazz: 'fa fa-list',
-                condition: () => isProcessGroup && isSingleSelection,
-                action: () => this.controllerServicesAction(clicked!.entity.id)
-            },
-            {
-                text: 'Download Flow Definition',
-                clazz: 'fa',
-                subMenuId: 'download',
-                condition: () => this.canDownloadFlow()
-            },
-            { isSeparator: true },
-            {
-                text: 'Center In View',
-                clazz: 'fa fa-crosshairs',
-                condition: () => true,
-                action: () => this.centerInViewAction()
-            },
-            { isSeparator: true },
             {
                 text: 'Delete',
                 clazz: 'fa fa-trash',
@@ -414,6 +535,90 @@ export class ConnectorCanvasContextMenu implements ContextMenuDefinitionProvider
 
     centerInViewAction(): void {
         this.host?.centerOnSelection();
+    }
+
+    refreshRemoteAction(remoteProcessGroup: CanvasRemoteProcessGroup): void {
+        const processGroupId = this.processGroupId();
+        if (processGroupId) {
+            this.commands.refreshRemote(
+                this.connectorId(),
+                processGroupId,
+                remoteProcessGroup.entity.id,
+                remoteProcessGroup.entity.component?.flowRefreshed
+            );
+        }
+    }
+
+    viewComponentStatusHistoryAction(clicked: CanvasDatum): void {
+        this.store.dispatch(
+            getStatusHistoryAndOpenDialog({
+                request: {
+                    source: CONNECTOR_CANVAS_STATUS_HISTORY_SOURCE,
+                    componentType: clicked.ui.componentType,
+                    componentId: clicked.entity.id,
+                    connectorId: this.connectorId()
+                }
+            })
+        );
+    }
+
+    viewCurrentGroupStatusHistoryAction(): void {
+        const processGroupId = this.processGroupId();
+        if (processGroupId) {
+            this.store.dispatch(
+                getStatusHistoryAndOpenDialog({
+                    request: {
+                        source: CONNECTOR_CANVAS_STATUS_HISTORY_SOURCE,
+                        componentType: ComponentType.ProcessGroup,
+                        componentId: processGroupId,
+                        connectorId: this.connectorId()
+                    }
+                })
+            );
+        }
+    }
+
+    goToRemoteProcessGroupAction(remoteProcessGroup: CanvasRemoteProcessGroup): void {
+        const uri = remoteProcessGroup.entity.component?.targetUri;
+        if (uri) {
+            this.store.dispatch(ConnectorCanvasActions.goToRemoteProcessGroup({ request: { uri } }));
+        }
+    }
+
+    /**
+     * Clears the bulletins shown for the target, up to the most recent one the user has seen.
+     * A Process Group is cleared as a whole, since its bulletins aggregate those of its descendants.
+     */
+    clearBulletinsAction(target: SelectionTarget): void {
+        const fromTimestamp = this.nifiCommon.getMostRecentBulletinTimestamp(this.bulletinsOf(target));
+        if (!fromTimestamp) {
+            return;
+        }
+        if (target.ui.componentType === ComponentType.ProcessGroup) {
+            this.commands.clearBulletinsForProcessGroup({ processGroupId: target.entity.id, fromTimestamp });
+        } else {
+            this.commands.clearBulletinsForComponent({
+                uri: target.entity.uri,
+                fromTimestamp,
+                componentId: target.entity.id,
+                componentType: target.ui.componentType
+            });
+        }
+    }
+
+    clearBulletinsForCurrentGroupAction(): void {
+        const processGroupId = this.processGroupId();
+        const fromTimestamp = this.nifiCommon.getMostRecentBulletinTimestamp(this.bulletinsInCurrentGroup());
+        if (processGroupId && fromTimestamp) {
+            this.commands.clearBulletinsForProcessGroup({ processGroupId, fromTimestamp });
+        }
+    }
+
+    alignAction(axis: AlignAxis): void {
+        const context = this.currentContext;
+        if (context?.targetType === 'component') {
+            this.commands.align(context, axis);
+        }
     }
 
     controllerServicesAction(processGroupId: string): void {
@@ -502,6 +707,89 @@ export class ConnectorCanvasContextMenu implements ContextMenuDefinitionProvider
         const runStatus = processorEntity.status?.aggregateSnapshot?.runStatus;
         const activeThreadCount = processorEntity.status?.aggregateSnapshot?.activeThreadCount || 0;
         return runStatus !== 'Running' && activeThreadCount === 0;
+    }
+
+    /**
+     * A refresh can start for a readable Remote Process Group that is not already refreshing.
+     * Starting a second session while one is active would record the `Refreshing...`
+     * placeholder as the original timestamp.
+     */
+    private canRefreshRemote(clicked: CanvasDatum | undefined): clicked is CanvasRemoteProcessGroup {
+        if (!this.inTroubleshooting() || !clicked || !isRemoteProcessGroupDatum(clicked)) {
+            return false;
+        }
+        return (
+            clicked.entity.permissions.canRead === true &&
+            clicked.entity.component?.flowRefreshed !== REFRESHING_REMOTE_PROCESS_GROUP &&
+            this.refreshingRemoteProcessGroupId() !== clicked.entity.id
+        );
+    }
+
+    /**
+     * Status history is read-only telemetry, available whether or not the Connector is in
+     * troubleshooting. Only components the user can read are offered.
+     */
+    private canViewStatusHistory(clicked: CanvasDatum | undefined): boolean {
+        if (!clicked || clicked.entity.permissions.canRead !== true) {
+            return false;
+        }
+        switch (clicked.ui.componentType) {
+            case ComponentType.Processor:
+            case ComponentType.Connection:
+            case ComponentType.ProcessGroup:
+            case ComponentType.RemoteProcessGroup:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private canViewCurrentGroupStatusHistory(): boolean {
+        return !!this.processGroupId() && this.canvasPermissions()?.canRead === true;
+    }
+
+    private canGoToRemoteProcessGroup(clicked: CanvasDatum | undefined): clicked is CanvasRemoteProcessGroup {
+        return (
+            !!clicked &&
+            isRemoteProcessGroupDatum(clicked) &&
+            clicked.entity.permissions.canRead === true &&
+            !!clicked.entity.component?.targetUri
+        );
+    }
+
+    /**
+     * A target's bulletins can be cleared when it carries any and the user can write it. A
+     * Process Group is cleared through an endpoint that also requires read access.
+     */
+    private canClearBulletins(target: SelectionTarget): boolean {
+        if (this.bulletinsOf(target).length === 0 || target.entity.permissions.canWrite !== true) {
+            return false;
+        }
+        return target.ui.componentType !== ComponentType.ProcessGroup || target.entity.permissions.canRead === true;
+    }
+
+    private hasBulletinsInCurrentGroup(): boolean {
+        return !!this.processGroupId() && this.bulletinsInCurrentGroup().length > 0;
+    }
+
+    private bulletinsOf(target: SelectionTarget): BulletinEntity[] {
+        return target.entity.bulletins ?? [];
+    }
+
+    private bulletinsInCurrentGroup(): BulletinEntity[] {
+        return [...this.processors(), ...this.ports(), ...this.processGroups(), ...this.remoteProcessGroups()].flatMap(
+            (entity) => entity.bulletins ?? []
+        );
+    }
+
+    private canAlignSelection(): boolean {
+        const context = this.currentContext;
+        return (
+            context?.targetType === 'component' &&
+            this.canEdit() &&
+            !this.canvasSaving() &&
+            canAlign(context.selectedComponents as SelectionTarget[])
+        );
     }
 
     private canDownloadFlow(): boolean {

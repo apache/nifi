@@ -58,6 +58,7 @@ export class ProvenancePreview {
     error = input<string | null>(null);
     connectedToCluster = input<boolean>(false);
     contentViewerAvailable = input<boolean>(false);
+    canReplay = input<boolean>(true);
     storageKey = input<string>('provenance-control');
 
     refresh = output<void>();

@@ -58,6 +58,7 @@
                 [error]="provenanceError()"
                 [connectedToCluster]="connectedToCluster()"
                 [contentViewerAvailable]="contentViewerAvailable()"
+                [canReplay]="inTroubleshooting()"
                 (refresh)="provenanceRefresh.emit()"
                 (collapsedChange)="provenanceCollapsedChange.emit($event)"
                 (viewDetails)="provenanceViewDetails.emit($event)"

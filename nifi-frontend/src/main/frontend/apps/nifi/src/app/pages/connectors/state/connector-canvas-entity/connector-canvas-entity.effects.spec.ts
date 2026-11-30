@@ -32,8 +32,10 @@ import { ErrorContextKey } from '../../../../state/error';
 import { selectConnectorCanvasEntity } from './connector-canvas-entity.selectors';
 import {
     selectConnectorCanvasPermissions,
-    selectConnectorIdFromRoute
+    selectConnectorIdFromRoute,
+    selectRefreshRpgDetails
 } from '../connector-canvas/connector-canvas.selectors';
+import { RefreshRemoteProcessGroupPollingDetailsRequest } from '../connector-canvas';
 import { setConfiguration } from '../../../../state/canvas-ui/canvas-ui.actions';
 import { selectCanvasFeatures } from '../../../../state/canvas-ui/canvas-ui.selectors';
 import {
@@ -82,6 +84,7 @@ describe('ConnectorCanvasEntityEffects', () => {
         connectorIdFromRoute?: string | null;
         canvasCanEdit?: boolean;
         canvasPermissions?: Permissions | null;
+        refreshRpgDetails?: RefreshRemoteProcessGroupPollingDetailsRequest | null;
     }
 
     function createMockDialogRef(data: Record<string, Observable<unknown> | Subject<unknown>> = {}) {
@@ -131,7 +134,8 @@ describe('ConnectorCanvasEntityEffects', () => {
                         {
                             selector: selectCanvasFeatures,
                             value: { canEdit: options.canvasCanEdit ?? false, canSelect: true }
-                        }
+                        },
+                        { selector: selectRefreshRpgDetails, value: options.refreshRpgDetails ?? null }
                     ]
                 }),
                 { provide: ConnectorService, useValue: mockConnectorService },
@@ -324,6 +328,62 @@ describe('ConnectorCanvasEntityEffects', () => {
             expect(emitted).toEqual([
                 setConfiguration({ configuration: { features: { canEdit: true, canSelect: true } } })
             ]);
+        });
+    });
+
+    describe('stopRemoteProcessGroupRefreshOutsideTroubleshooting$', () => {
+        const refreshRpgDetails = {
+            request: { connectorId: 'connector-123', processGroupId: 'pg-123', id: 'rpg-1', refreshTimestamp: 'T1' },
+            polling: true
+        };
+
+        function withState(state: ConnectorEntity['component']['state']): ConnectorEntity {
+            const entity = createMockConnectorEntity();
+            return { ...entity, component: { ...entity.component, state } };
+        }
+
+        async function emittedFor(options: SetupOptions, action: Action): Promise<Action[]> {
+            const { effects, actions$ } = await setup(options);
+            const emitted: Action[] = [];
+            const subscription = effects.stopRemoteProcessGroupRefreshOutsideTroubleshooting$.subscribe(
+                (emittedAction) => emitted.push(emittedAction)
+            );
+            actions$.next(action);
+            subscription.unsubscribe();
+            return emitted;
+        }
+
+        it.each([
+            ['the entity reloads', loadConnectorEntitySuccess({ connectorEntity: createMockConnectorEntity() })],
+            ['the connector starts', startConnectorSuccess({ connector: createMockConnectorEntity() })],
+            ['the connector stops', stopConnectorSuccess({ connector: createMockConnectorEntity() })],
+            ['the connector drains', drainConnectorSuccess({ connector: createMockConnectorEntity() })],
+            ['a drain is cancelled', cancelConnectorDrainSuccess({ connector: createMockConnectorEntity() })]
+        ])('stops the refresh when %s outside troubleshooting', async (_label, action) => {
+            const emitted = await emittedFor(
+                { existingConnectorEntity: withState('RUNNING'), refreshRpgDetails },
+                action
+            );
+
+            expect(emitted).toEqual([ConnectorCanvasActions.stopRemoteProcessGroupPolling()]);
+        });
+
+        it('keeps the refresh while the connector is in troubleshooting', async () => {
+            const emitted = await emittedFor(
+                { existingConnectorEntity: withState('TROUBLESHOOTING'), refreshRpgDetails },
+                loadConnectorEntitySuccess({ connectorEntity: withState('TROUBLESHOOTING') })
+            );
+
+            expect(emitted).toEqual([]);
+        });
+
+        it('does nothing without an active refresh', async () => {
+            const emitted = await emittedFor(
+                { existingConnectorEntity: withState('RUNNING'), refreshRpgDetails: null },
+                loadConnectorEntitySuccess({ connectorEntity: withState('RUNNING') })
+            );
+
+            expect(emitted).toEqual([]);
         });
     });
 

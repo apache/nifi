@@ -104,3 +104,36 @@ export function isNamedComponentTarget(target: SelectionTarget): target is Named
             return false;
     }
 }
+
+/**
+ * Returns the id of the component drawn at a connection's source on the canvas of
+ * `processGroupId`. A source port inside a child Process Group or Remote Process Group
+ * is drawn as that group, so the group id is returned instead of the port id.
+ */
+export function connectionSourceComponentId(connection: ConnectionEntity, processGroupId: string | null): string {
+    return connection.sourceGroupId !== processGroupId ? connection.sourceGroupId : connection.sourceId;
+}
+
+/**
+ * Returns the id of the component drawn at a connection's destination on the canvas of
+ * `processGroupId`. See {@link connectionSourceComponentId}.
+ */
+export function connectionDestinationComponentId(connection: ConnectionEntity, processGroupId: string | null): string {
+    return connection.destinationGroupId !== processGroupId ? connection.destinationGroupId : connection.destinationId;
+}
+
+/**
+ * True when at least two non-connection components are selected and every selected item is writable.
+ */
+export function canAlign(targets: SelectionTarget[]): boolean {
+    let positionableCount = 0;
+    for (const target of targets) {
+        if (target.entity.permissions.canWrite !== true) {
+            return false;
+        }
+        if (!isConnectionTarget(target)) {
+            positionableCount++;
+        }
+    }
+    return positionableCount >= 2;
+}

@@ -455,32 +455,34 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="flex flex-col">
-                            <div class="font-bold primary-color">Replay</div>
-                            @if (request.event.replayAvailable) {
-                                <div class="flex flex-col gap-y-3">
-                                    <div class="flex flex-col">
-                                        <div>Connection Id</div>
-                                        <ng-container
-                                            *ngTemplateOutlet="
-                                                formatCopyableContentValue;
-                                                context: {
-                                                    $implicit: request.event.sourceConnectionIdentifier,
-                                                    title: request.event.sourceConnectionIdentifier
-                                                }
-                                            "></ng-container>
+                        @if (canReplay) {
+                            <div class="flex flex-col">
+                                <div class="font-bold primary-color">Replay</div>
+                                @if (request.event.replayAvailable) {
+                                    <div class="flex flex-col gap-y-3">
+                                        <div class="flex flex-col">
+                                            <div>Connection Id</div>
+                                            <ng-container
+                                                *ngTemplateOutlet="
+                                                    formatCopyableContentValue;
+                                                    context: {
+                                                        $implicit: request.event.sourceConnectionIdentifier,
+                                                        title: request.event.sourceConnectionIdentifier
+                                                    }
+                                                "></ng-container>
+                                        </div>
+                                        <div>
+                                            <button mat-stroked-button (click)="replayClicked()">
+                                                <i class="fa fa-repeat"></i>
+                                                Replay
+                                            </button>
+                                        </div>
                                     </div>
-                                    <div>
-                                        <button mat-stroked-button (click)="replayClicked()">
-                                            <i class="fa fa-repeat"></i>
-                                            Replay
-                                        </button>
-                                    </div>
-                                </div>
-                            } @else {
-                                <div>{{ request.event.replayExplanation }}</div>
-                            }
-                        </div>
+                                } @else {
+                                    <div>{{ request.event.replayExplanation }}</div>
+                                }
+                            </div>
+                        }
                     </div>
                 </div>
             </mat-dialog-content>

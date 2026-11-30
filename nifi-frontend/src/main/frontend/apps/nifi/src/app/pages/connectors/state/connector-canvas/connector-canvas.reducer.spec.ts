@@ -20,7 +20,7 @@ import { ConnectorCanvasState, initialConnectorCanvasState } from './index';
 import * as ConnectorCanvasActions from './connector-canvas.actions';
 import { ErrorContextKey } from '../../../../state/error';
 import { createParameterContextFixture } from '../../testing/parameter-context-fixture';
-import { ComponentType } from '@nifi/shared';
+import { BulletinEntity, ComponentType } from '@nifi/shared';
 import {
     makeConnection,
     makeFunnel,
@@ -627,6 +627,178 @@ describe('connectorCanvasReducer', () => {
             );
 
             expect(result.saving).toBe(false);
+        });
+    });
+
+    describe('Remote Process Group refresh', () => {
+        const request = {
+            connectorId: 'connector-1',
+            processGroupId: 'pg-current',
+            id: 'rpg-1',
+            refreshTimestamp: '2026-01-01T00:00:00.000Z'
+        };
+
+        it('starts a session that is not yet polling', () => {
+            const result = connectorCanvasReducer(
+                createPopulatedState(),
+                ConnectorCanvasActions.requestRefreshRemoteProcessGroup({ request })
+            );
+
+            expect(result.refreshRpgDetails).toEqual({ request, polling: false });
+        });
+
+        it('marks an active session as polling', () => {
+            const result = connectorCanvasReducer(
+                createPopulatedState({ refreshRpgDetails: { request, polling: false } }),
+                ConnectorCanvasActions.startRemoteProcessGroupPolling()
+            );
+
+            expect(result.refreshRpgDetails).toEqual({ request, polling: true });
+        });
+
+        it('ignores a polling start without a session', () => {
+            const state = createPopulatedState();
+
+            expect(connectorCanvasReducer(state, ConnectorCanvasActions.startRemoteProcessGroupPolling())).toBe(state);
+        });
+
+        it('clears the session when polling stops', () => {
+            const result = connectorCanvasReducer(
+                createPopulatedState({ refreshRpgDetails: { request, polling: true } }),
+                ConnectorCanvasActions.stopRemoteProcessGroupPolling()
+            );
+
+            expect(result.refreshRpgDetails).toBeNull();
+        });
+
+        function withFlowRefreshed(id: string, flowRefreshed: string) {
+            const remoteProcessGroup = makeRemoteProcessGroup(id);
+            return { ...remoteProcessGroup, component: { ...remoteProcessGroup.component!, flowRefreshed } };
+        }
+
+        it('restores the original timestamp of a remote left refreshing when polling stops', () => {
+            const result = connectorCanvasReducer(
+                createPopulatedState({
+                    refreshRpgDetails: { request, polling: true },
+                    remoteProcessGroups: [withFlowRefreshed('rpg-1', 'Refreshing...')]
+                }),
+                ConnectorCanvasActions.stopRemoteProcessGroupPolling()
+            );
+
+            expect(result.remoteProcessGroups[0].component?.flowRefreshed).toBe(request.refreshTimestamp);
+        });
+
+        it('keeps the timestamp of a remote that finished refreshing when polling stops', () => {
+            const result = connectorCanvasReducer(
+                createPopulatedState({
+                    refreshRpgDetails: { request, polling: true },
+                    remoteProcessGroups: [withFlowRefreshed('rpg-1', '2026-01-02T00:00:00.000Z')]
+                }),
+                ConnectorCanvasActions.stopRemoteProcessGroupPolling()
+            );
+
+            expect(result.remoteProcessGroups[0].component?.flowRefreshed).toBe('2026-01-02T00:00:00.000Z');
+        });
+
+        it('restores the remote of a replaced session when another refresh starts', () => {
+            const result = connectorCanvasReducer(
+                createPopulatedState({
+                    refreshRpgDetails: { request, polling: true },
+                    remoteProcessGroups: [
+                        withFlowRefreshed('rpg-1', 'Refreshing...'),
+                        withFlowRefreshed('rpg-2', '2026-01-03T00:00:00.000Z')
+                    ]
+                }),
+                ConnectorCanvasActions.requestRefreshRemoteProcessGroup({
+                    request: { ...request, id: 'rpg-2', refreshTimestamp: '2026-01-03T00:00:00.000Z' }
+                })
+            );
+
+            expect(result.remoteProcessGroups[0].component?.flowRefreshed).toBe(request.refreshTimestamp);
+            expect(result.refreshRpgDetails?.request.id).toBe('rpg-2');
+        });
+
+        it.each([
+            ['process group', { connectorId: 'connector-1', processGroupId: 'pg-other' }],
+            ['connector', { connectorId: 'connector-2', processGroupId: 'pg-current' }]
+        ])('clears the session when the flow loads for another %s', (_label, target) => {
+            const result = connectorCanvasReducer(
+                createPopulatedState({ refreshRpgDetails: { request, polling: true } }),
+                ConnectorCanvasActions.loadConnectorFlow(target)
+            );
+
+            expect(result.refreshRpgDetails).toBeNull();
+        });
+
+        it('keeps the session when the same flow reloads', () => {
+            const result = connectorCanvasReducer(
+                createPopulatedState({ refreshRpgDetails: { request, polling: true } }),
+                ConnectorCanvasActions.loadConnectorFlow({ connectorId: 'connector-1', processGroupId: 'pg-current' })
+            );
+
+            expect(result.refreshRpgDetails).toEqual({ request, polling: true });
+        });
+
+        it('replaces a Remote Process Group with a current or newer revision', () => {
+            const refreshed = makeRemoteProcessGroup('rpg-1', { revision: { version: 2 } });
+
+            const result = connectorCanvasReducer(
+                createPopulatedState(),
+                ConnectorCanvasActions.loadRemoteProcessGroupSuccess({ id: 'rpg-1', remoteProcessGroup: refreshed })
+            );
+
+            expect(result.remoteProcessGroups).toEqual([refreshed]);
+        });
+
+        it('keeps a Remote Process Group when the response revision is older', () => {
+            const current = makeRemoteProcessGroup('rpg-1', { revision: { version: 3 } });
+
+            const result = connectorCanvasReducer(
+                createPopulatedState({ remoteProcessGroups: [current] }),
+                ConnectorCanvasActions.loadRemoteProcessGroupSuccess({
+                    id: 'rpg-1',
+                    remoteProcessGroup: makeRemoteProcessGroup('rpg-1', { revision: { version: 2 } })
+                })
+            );
+
+            expect(result.remoteProcessGroups).toEqual([current]);
+        });
+
+        it('does not insert a Remote Process Group that is not on the canvas', () => {
+            const result = connectorCanvasReducer(
+                createPopulatedState(),
+                ConnectorCanvasActions.loadRemoteProcessGroupSuccess({
+                    id: 'rpg-other',
+                    remoteProcessGroup: makeRemoteProcessGroup('rpg-other')
+                })
+            );
+
+            expect(result.remoteProcessGroups.map((rpg) => rpg.id)).toEqual(['rpg-1']);
+        });
+
+        it('replaces a reloaded connection with a current or newer revision', () => {
+            const reloaded = makeConnection('conn-1', { revision: { version: 2 } });
+
+            const result = connectorCanvasReducer(
+                createPopulatedState(),
+                ConnectorCanvasActions.loadConnectionSuccess({ id: 'conn-1', connection: reloaded })
+            );
+
+            expect(result.connections).toEqual([reloaded]);
+        });
+
+        it('keeps a connection when the reloaded revision is older', () => {
+            const current = makeConnection('conn-1', { revision: { version: 3 } });
+
+            const result = connectorCanvasReducer(
+                createPopulatedState({ connections: [current] }),
+                ConnectorCanvasActions.loadConnectionSuccess({
+                    id: 'conn-1',
+                    connection: makeConnection('conn-1', { revision: { version: 2 } })
+                })
+            );
+
+            expect(result.connections).toEqual([current]);
         });
     });
 
@@ -1270,6 +1442,48 @@ describe('connectorCanvasReducer', () => {
             );
 
             expect(result.saving).toBe(false);
+        });
+    });
+
+    describe('clear bulletins', () => {
+        const remaining = [{ id: 9 }] as unknown as BulletinEntity[];
+
+        function clear(state: ConnectorCanvasState, componentId: string, componentType: ComponentType) {
+            return connectorCanvasReducer(
+                state,
+                ConnectorCanvasActions.clearBulletinsForComponentSuccess({
+                    response: { componentId, componentType, bulletinsCleared: 1, bulletins: remaining }
+                })
+            );
+        }
+
+        it.each([
+            [ComponentType.Processor, 'processors', 'proc-1'],
+            [ComponentType.InputPort, 'inputPorts', 'input-1'],
+            [ComponentType.OutputPort, 'outputPorts', 'output-1'],
+            [ComponentType.ProcessGroup, 'processGroups', 'pg-child-1'],
+            [ComponentType.RemoteProcessGroup, 'remoteProcessGroups', 'rpg-1']
+        ] as const)('replaces the bulletins of a %s', (componentType, collection, id) => {
+            const state = createPopulatedState();
+
+            const result = clear(state, id, componentType);
+
+            const updated = result[collection].find((entity) => entity.id === id);
+            expect(updated?.bulletins).toEqual(remaining);
+        });
+
+        it('leaves other components untouched', () => {
+            const state = createPopulatedState();
+
+            const result = clear(state, 'proc-1', ComponentType.Processor);
+
+            expect(result.processors.find((entity) => entity.id === 'proc-2')).toBe(state.processors[1]);
+        });
+
+        it('ignores a component type that carries no bulletins', () => {
+            const state = createPopulatedState();
+
+            expect(clear(state, 'funnel-1', ComponentType.Funnel)).toBe(state);
         });
     });
 });

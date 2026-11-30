@@ -52,6 +52,7 @@ class MockProvenancePreview {
     error = input<string | null>(null);
     connectedToCluster = input<boolean>(false);
     contentViewerAvailable = input<boolean>(false);
+    canReplay = input<boolean>(true);
     refresh = output<void>();
     collapsedChange = output<boolean>();
     viewDetails = output<ProvenanceEvent>();
@@ -72,6 +73,7 @@ interface SetupInputs {
     provenanceError?: string | null;
     connectedToCluster?: boolean;
     contentViewerAvailable?: boolean;
+    inTroubleshooting?: boolean;
 }
 
 async function setup(inputs: SetupInputs = {}) {
@@ -99,6 +101,7 @@ async function setup(inputs: SetupInputs = {}) {
     fixture.componentRef.setInput('provenanceError', inputs.provenanceError ?? null);
     fixture.componentRef.setInput('connectedToCluster', inputs.connectedToCluster ?? false);
     fixture.componentRef.setInput('contentViewerAvailable', inputs.contentViewerAvailable ?? false);
+    fixture.componentRef.setInput('inTroubleshooting', inputs.inTroubleshooting ?? false);
     fixture.detectChanges();
 
     return { fixture, component: fixture.componentInstance };
@@ -149,6 +152,20 @@ describe('ConnectorGraphControls', () => {
             expect(preview.contentViewerAvailable()).toBe(true);
             expect(preview.storageKey()).toBe('connector-provenance-control');
         });
+
+        it.each([
+            [true, true],
+            [false, false]
+        ])(
+            'should allow replay in the provenance-preview when troubleshooting is %s',
+            async (inTroubleshooting, canReplay) => {
+                const { fixture } = await setup({ canAccessProvenance: true, inTroubleshooting });
+                const preview = fixture.debugElement.query((el) => el.name === 'provenance-preview')
+                    .componentInstance as MockProvenancePreview;
+
+                expect(preview.canReplay()).toBe(canReplay);
+            }
+        );
     });
 
     describe('provenance preview outputs', () => {

@@ -478,15 +478,6 @@ export interface LoadChildProcessGroupRequest {
     id: string;
 }
 
-/*
-  Clear Bulletins
-*/
-
-export interface ClearBulletinsForGroupResponse {
-    processGroupId: string;
-    bulletinsCleared: number;
-}
-
 export interface OpenLocalChangesDialogRequest {
     processGroupId: string;
 }

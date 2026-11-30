@@ -20,7 +20,6 @@ import {
     CenterComponentRequest,
     ChangeColorRequest,
     ChangeVersionDialogRequest,
-    ClearBulletinsForGroupResponse,
     ComponentEntity,
     ConfirmStopVersionControlRequest,
     ComponentConnectionsDialogRequest,
@@ -73,6 +72,7 @@ import {
 } from './index';
 import {
     ClearBulletinsForGroupRequest,
+    ClearBulletinsForGroupResponse,
     CreateComponentRequest,
     CreateComponentResponse,
     CreateConnection,

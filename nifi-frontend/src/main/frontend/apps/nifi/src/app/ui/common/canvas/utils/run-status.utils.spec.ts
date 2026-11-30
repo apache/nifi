@@ -21,6 +21,9 @@ import { SelectionTarget } from './selection.utils';
 import {
     areAllDisableable,
     areAllEnableable,
+    areAllRemoteProcessGroups,
+    areAllStartTransmitting,
+    areAllStopTransmitting,
     areAnyRunnable,
     areAnyStoppable,
     canRunOnce,
@@ -49,6 +52,19 @@ function processGroup(canRead: boolean): SelectionTarget {
         },
         ui: { componentType: ComponentType.ProcessGroup }
     } as SelectionTarget;
+}
+
+function remoteProcessGroup(transmissionStatus: string, canWrite = true): SelectionTarget {
+    return {
+        entity: {
+            id: 'remote-process-group-1',
+            permissions: { canRead: true, canWrite },
+            revision: { version: 1 },
+            status: { transmissionStatus, aggregateSnapshot: { activeThreadCount: 0 } },
+            component: {}
+        },
+        ui: { componentType: ComponentType.RemoteProcessGroup }
+    } as unknown as SelectionTarget;
 }
 
 describe('run status utilities', () => {
@@ -105,5 +121,40 @@ describe('run status utilities', () => {
 
     it('does not disable an invalid processor while it has active threads', () => {
         expect(areAllDisableable([processor('Invalid', 1)])).toBe(false);
+    });
+
+    describe('Remote Process Group transmission', () => {
+        it('allows an operable Remote Process Group that is not transmitting to start transmitting', () => {
+            const selection = [remoteProcessGroup('NotTransmitting')];
+
+            expect(areAllStartTransmitting(selection)).toBe(true);
+            expect(areAllStopTransmitting(selection)).toBe(false);
+        });
+
+        it('allows an operable Remote Process Group that is transmitting to stop transmitting', () => {
+            const selection = [remoteProcessGroup('Transmitting')];
+
+            expect(areAllStopTransmitting(selection)).toBe(true);
+            expect(areAllStartTransmitting(selection)).toBe(false);
+        });
+
+        it('rejects transmission changes without write or operate permission', () => {
+            expect(areAllStartTransmitting([remoteProcessGroup('NotTransmitting', false)])).toBe(false);
+            expect(areAllStopTransmitting([remoteProcessGroup('Transmitting', false)])).toBe(false);
+        });
+
+        it('requires every selected component to be a Remote Process Group that can change transmission', () => {
+            expect(areAllStartTransmitting([remoteProcessGroup('NotTransmitting'), processor('Stopped')])).toBe(false);
+            expect(areAllStartTransmitting([])).toBe(false);
+            expect(areAllStopTransmitting([])).toBe(false);
+        });
+
+        it('identifies a selection made up only of Remote Process Groups', () => {
+            expect(areAllRemoteProcessGroups([remoteProcessGroup('NotTransmitting')])).toBe(true);
+            expect(areAllRemoteProcessGroups([remoteProcessGroup('NotTransmitting'), processor('Stopped')])).toBe(
+                false
+            );
+            expect(areAllRemoteProcessGroups([])).toBe(false);
+        });
     });
 });

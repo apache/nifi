@@ -16,12 +16,40 @@
  */
 
 import { createReducer, on } from '@ngrx/store';
-import { initialConnectorCanvasState } from './index';
+import { ConnectorCanvasState, initialConnectorCanvasState, REFRESHING_REMOTE_PROCESS_GROUP } from './index';
 import * as ConnectorCanvasActions from './connector-canvas.actions';
-import { ComponentType, ConnectionEntity, Revision } from '@nifi/shared';
+import { BulletinEntity, ComponentType, ConnectionEntity, Revision } from '@nifi/shared';
 
 function hasCurrentOrNewerRevision(current: Revision, incoming: Revision): boolean {
     return incoming.version >= current.version;
+}
+
+function replaceBulletins<E extends { id: string }>(collection: E[], id: string, bulletins: BulletinEntity[]): E[] {
+    return collection.map((entity) => (entity.id === id ? { ...entity, bulletins } : entity));
+}
+
+/**
+ * Clears the refresh session. A Remote Process Group still showing the `Refreshing...`
+ * placeholder gets back the `flowRefreshed` value observed when the session started.
+ */
+function endRefreshSession(state: ConnectorCanvasState): ConnectorCanvasState {
+    const request = state.refreshRpgDetails?.request;
+    if (!request) {
+        return state;
+    }
+    return {
+        ...state,
+        refreshRpgDetails: null,
+        remoteProcessGroups: state.remoteProcessGroups.map((remoteProcessGroup) =>
+            remoteProcessGroup.id === request.id &&
+            remoteProcessGroup.component?.flowRefreshed === REFRESHING_REMOTE_PROCESS_GROUP
+                ? {
+                      ...remoteProcessGroup,
+                      component: { ...remoteProcessGroup.component, flowRefreshed: request.refreshTimestamp }
+                  }
+                : remoteProcessGroup
+        )
+    };
 }
 
 function replaceIfCurrentOrNewer<E extends { id: string; revision: Revision }>(
@@ -97,7 +125,8 @@ export const connectorCanvasReducer = createReducer(
                   pendingAuthoritativeSnapshot: false,
                   hasLoadedFlow: false,
                   parameterContext: null,
-                  processGroupRevision: null
+                  processGroupRevision: null,
+                  refreshRpgDetails: null
               }
             : {})
     })),
@@ -481,6 +510,27 @@ export const connectorCanvasReducer = createReducer(
         })
     ),
 
+    on(ConnectorCanvasActions.loadConnectionSuccess, (state, { id, connection }) => ({
+        ...state,
+        connections: replaceIfCurrentOrNewer(state.connections, id, connection)
+    })),
+
+    on(ConnectorCanvasActions.loadRemoteProcessGroupSuccess, (state, { id, remoteProcessGroup }) => ({
+        ...state,
+        remoteProcessGroups: replaceIfCurrentOrNewer(state.remoteProcessGroups, id, remoteProcessGroup)
+    })),
+
+    on(ConnectorCanvasActions.requestRefreshRemoteProcessGroup, (state, { request }) => ({
+        ...endRefreshSession(state),
+        refreshRpgDetails: { request, polling: false }
+    })),
+
+    on(ConnectorCanvasActions.startRemoteProcessGroupPolling, (state) =>
+        state.refreshRpgDetails ? { ...state, refreshRpgDetails: { ...state.refreshRpgDetails, polling: true } } : state
+    ),
+
+    on(ConnectorCanvasActions.stopRemoteProcessGroupPolling, (state) => endRefreshSession(state)),
+
     on(
         ConnectorCanvasActions.updateConnectionBendPointsFailure,
         ConnectorCanvasActions.updateConnectionLabelIndexFailure,
@@ -586,5 +636,27 @@ export const connectorCanvasReducer = createReducer(
                     : existing
             )
         })
-    )
+    ),
+
+    // The server returns the bulletins remaining after the clear, which replace those held for the component.
+    on(ConnectorCanvasActions.clearBulletinsForComponentSuccess, (state, { response }) => {
+        const { componentId, bulletins } = response;
+        switch (response.componentType) {
+            case ComponentType.Processor:
+                return { ...state, processors: replaceBulletins(state.processors, componentId, bulletins) };
+            case ComponentType.InputPort:
+                return { ...state, inputPorts: replaceBulletins(state.inputPorts, componentId, bulletins) };
+            case ComponentType.OutputPort:
+                return { ...state, outputPorts: replaceBulletins(state.outputPorts, componentId, bulletins) };
+            case ComponentType.ProcessGroup:
+                return { ...state, processGroups: replaceBulletins(state.processGroups, componentId, bulletins) };
+            case ComponentType.RemoteProcessGroup:
+                return {
+                    ...state,
+                    remoteProcessGroups: replaceBulletins(state.remoteProcessGroups, componentId, bulletins)
+                };
+            default:
+                return state;
+        }
+    })
 );

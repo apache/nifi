@@ -564,6 +564,11 @@ export interface ClearBulletinsForGroupRequest {
     fromTimestamp: string;
 }
 
+export interface ClearBulletinsForGroupResponse {
+    processGroupId: string;
+    bulletinsCleared: number;
+}
+
 export interface FlowUpdateRequest {
     requestId: string;
     processGroupId: string;

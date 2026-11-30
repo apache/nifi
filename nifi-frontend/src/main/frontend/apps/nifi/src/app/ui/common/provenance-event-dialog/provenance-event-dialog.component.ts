@@ -52,6 +52,7 @@ import { TabbedDialog, TABBED_DIALOG_ID } from '../tabbed-dialog/tabbed-dialog.c
 })
 export class ProvenanceEventDialog extends TabbedDialog {
     request = inject<ProvenanceEventDialogRequest>(MAT_DIALOG_DATA);
+    canReplay = this.request.canReplay ?? true;
     private nifiCommon = inject(NiFiCommon);
 
     @Input() contentViewerAvailable!: boolean;
