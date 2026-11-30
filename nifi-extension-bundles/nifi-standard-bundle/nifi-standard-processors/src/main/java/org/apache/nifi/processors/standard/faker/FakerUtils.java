@@ -26,6 +26,7 @@ import org.apache.nifi.serialization.record.RecordFieldType;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -33,7 +34,6 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 public class FakerUtils {
@@ -125,10 +125,10 @@ public class FakerUtils {
 
         // Handle DateAndTime methods not discovered by programmatically getting methods from the Faker objects
         if (FT_FUTURE_DATE.getValue().equals(type)) {
-            return faker.timeAndDate().future(RANDOM_DATE_DAYS, TimeUnit.DAYS);
+            return faker.timeAndDate().future(RANDOM_DATE_DAYS, ChronoUnit.DAYS);
         }
         if (FT_PAST_DATE.getValue().equals(type)) {
-            return faker.timeAndDate().past(RANDOM_DATE_DAYS, TimeUnit.DAYS);
+            return faker.timeAndDate().past(RANDOM_DATE_DAYS, ChronoUnit.DAYS);
         }
         if (FT_BIRTHDAY.getValue().equals(type)) {
             return faker.timeAndDate().birthday();
