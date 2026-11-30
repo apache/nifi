@@ -35,7 +35,6 @@ import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -44,8 +43,6 @@ class TestStandardSearchContext {
     private static final String SCRIPTS_DIR_PARAMETER = "scripts.dir";
 
     private static final String SECRET_PARAMETER = "secret";
-
-    private static final String SECRET_VALUE = "s3cr3t";
 
     private static final PropertyDescriptor SCRIPT_FILE = new PropertyDescriptor.Builder()
             .name("Script File")
@@ -74,7 +71,7 @@ class TestStandardSearchContext {
     void setContext() {
         final Map<String, Parameter> parameters = Map.of(
                 SCRIPTS_DIR_PARAMETER, new Parameter.Builder().name(SCRIPTS_DIR_PARAMETER).value("/opt/scripts").sensitive(false).build(),
-                SECRET_PARAMETER, new Parameter.Builder().name(SECRET_PARAMETER).value(SECRET_VALUE).sensitive(true).build()
+                SECRET_PARAMETER, new Parameter.Builder().name(SECRET_PARAMETER).value("s3cr3t").sensitive(true).build()
         );
         when(processorNode.getParameterLookup()).thenReturn(new MapParameterLookup(parameters));
 
@@ -99,18 +96,29 @@ class TestStandardSearchContext {
     void getPropertyEvaluatedExcludesSensitiveParameterForNonSensitiveProperty() {
         when(processorNode.getRawPropertyValue(SCRIPT_FILE)).thenReturn("#{secret}");
 
-        final String evaluated = context.getProperty(SCRIPT_FILE).evaluateAttributeExpressions().getValue();
+        assertEquals("", context.getProperty(SCRIPT_FILE).evaluateAttributeExpressions().getValue());
+    }
 
-        assertFalse(evaluated != null && evaluated.contains(SECRET_VALUE));
+    @Test
+    void getPropertyEvaluatedResolvesOnlyMatchingParameterInMixedReferences() {
+        when(processorNode.getRawPropertyValue(SCRIPT_FILE)).thenReturn("#{scripts.dir}/#{secret}");
+
+        assertEquals("/opt/scripts/", context.getProperty(SCRIPT_FILE).evaluateAttributeExpressions().getValue());
     }
 
     @Test
     void getPropertyEvaluatedExcludesNonSensitiveParameterForSensitiveProperty() {
         when(processorNode.getRawPropertyValue(PASSWORD)).thenReturn("#{scripts.dir}");
 
-        final String evaluated = context.getProperty(PASSWORD).evaluateAttributeExpressions().getValue();
+        assertEquals("", context.getProperty(PASSWORD).evaluateAttributeExpressions().getValue());
+    }
 
-        assertFalse(evaluated != null && evaluated.contains("/opt/scripts"));
+    @Test
+    void getPropertyEvaluatedWithoutParameterContext() {
+        when(processorNode.getParameterLookup()).thenReturn(null);
+        when(processorNode.getRawPropertyValue(SCRIPT_FILE)).thenReturn("#{scripts.dir}/file.groovy");
+
+        assertEquals("/file.groovy", context.getProperty(SCRIPT_FILE).evaluateAttributeExpressions().getValue());
     }
 
     private record MapParameterLookup(Map<String, Parameter> parameters) implements ParameterLookup {

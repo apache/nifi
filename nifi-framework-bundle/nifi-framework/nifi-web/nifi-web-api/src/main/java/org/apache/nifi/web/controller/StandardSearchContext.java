@@ -70,7 +70,8 @@ public class StandardSearchContext implements SearchContext {
     }
 
     /**
-     * Resolves only Parameters whose sensitivity matches the sensitivity of the Property, consistent with Parameter resolution at runtime
+     * Resolves only Parameters whose sensitivity matches the sensitivity of the Property. A reference to a Parameter with
+     * mismatched sensitivity evaluates to an empty value, so a sensitive Parameter value is never substituted into a non-sensitive Property.
      */
     private static class SensitivityMatchingParameterLookup implements ParameterLookup {
         private final ParameterLookup parameterLookup;
