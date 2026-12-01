@@ -25,6 +25,10 @@ import jakarta.mail.MessagingException;
 import jakarta.mail.Session;
 import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
+import org.apache.nifi.controller.AbstractControllerService;
+import org.apache.nifi.oauth2.AccessToken;
+import org.apache.nifi.oauth2.OAuth2AccessTokenProvider;
+import org.apache.nifi.processor.ProcessContext;
 import org.apache.nifi.processor.exception.ProcessException;
 import org.apache.nifi.util.MockFlowFile;
 import org.apache.nifi.util.PropertyMigrationResult;
@@ -34,16 +38,22 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.integration.mail.inbound.AbstractMailReceiver;
+import org.springframework.integration.mail.inbound.ImapMailReceiver;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class TestConsumeEmail {
 
@@ -176,6 +186,62 @@ class TestConsumeEmail {
     }
 
     @Test
+    void testStopWithoutTrigger() {
+        final TestRunner runner = TestRunners.newTestRunner(new ConsumeIMAP());
+        setImapServerProperties(runner);
+
+        // Scheduled and stopped before any trigger: OnStopped must not fail on uninitialized state
+        runner.run(0);
+
+        runner.assertTransferCount(ConsumeIMAP.REL_SUCCESS, 0);
+    }
+
+    @Test
+    void testAccessTokenRefreshRetainsReceivedMessages() throws Exception {
+        final ImapMailReceiver firstReceiver = mock(ImapMailReceiver.class);
+        when(firstReceiver.receive()).thenReturn(new Object[]{
+                createMessage("token-refresh-1"), createMessage("token-refresh-2"), createMessage("token-refresh-3")
+        });
+        final ImapMailReceiver secondReceiver = mock(ImapMailReceiver.class);
+        when(secondReceiver.receive()).thenReturn(new Object[0]);
+
+        final MockReceiverConsumeIMAP processor = new MockReceiverConsumeIMAP(List.of(firstReceiver, secondReceiver));
+        final TestRunner runner = TestRunners.newTestRunner(processor);
+        final MockAccessTokenProvider accessTokenProvider = new MockAccessTokenProvider();
+        accessTokenProvider.setAccessToken("first-token");
+        runner.addControllerService("oauth2", accessTokenProvider);
+        runner.enableControllerService(accessTokenProvider);
+
+        runner.setProperty(ConsumeIMAP.HOST, ServerSetupTest.IMAP.getBindAddress());
+        runner.setProperty(ConsumeIMAP.PORT, String.valueOf(ServerSetupTest.IMAP.getPort()));
+        runner.setProperty(ConsumeIMAP.AUTHORIZATION_MODE, AbstractEmailProcessor.OAUTH_AUTHORIZATION_MODE.getValue());
+        runner.setProperty(ConsumeIMAP.OAUTH2_ACCESS_TOKEN_PROVIDER, "oauth2");
+        runner.setProperty(ConsumeIMAP.USER, RECIPIENT_USER);
+        runner.setProperty(ConsumeIMAP.FOLDER, INBOX_FOLDER);
+        runner.setProperty(ConsumeIMAP.FETCH_SIZE, "3");
+        runner.setProperty(ConsumeIMAP.USE_SSL, Boolean.FALSE.toString());
+
+        // First trigger receives three Messages from the server and transfers one
+        runner.run(1, false, true);
+        runner.assertTransferCount(ConsumeIMAP.REL_SUCCESS, 1);
+
+        // Token refreshed: the Receiver is rebuilt, the remaining queued Messages must not be lost
+        accessTokenProvider.setAccessToken("second-token");
+        runner.run(2, false, false);
+
+        runner.assertTransferCount(ConsumeIMAP.REL_SUCCESS, 3);
+        final List<String> contents = new ArrayList<>();
+        for (final MockFlowFile flowFile : runner.getFlowFilesForRelationship(ConsumeIMAP.REL_SUCCESS)) {
+            contents.add(new String(runner.getContentAsByteArray(flowFile)));
+        }
+        assertTrue(contents.get(1).contains("token-refresh-2"));
+        assertTrue(contents.get(2).contains("token-refresh-3"));
+
+        verify(firstReceiver).destroy();
+        assertEquals(2, processor.getReceiversBuilt(), "Receiver must be rebuilt only once per token change");
+    }
+
+    @Test
     void testMigrateProperties() {
         final TestRunner runner = TestRunners.newTestRunner(ConsumeIMAP.class);
         final Map<String, String> expectedRenamed = Map.ofEntries(
@@ -207,6 +273,50 @@ class TestConsumeEmail {
     private void setUsers() {
         imapUser = imapServer.setUser(RECIPIENT_ADDRESS, RECIPIENT_USER, RECIPIENT_PASSWORD);
         popUser = popServer.setUser(RECIPIENT_ADDRESS, RECIPIENT_USER, RECIPIENT_PASSWORD);
+    }
+
+    private MimeMessage createMessage(final String testName) throws MessagingException {
+        final MimeMessage message = new MimeMessage(Session.getInstance(new Properties()));
+        message.setFrom(new InternetAddress(SENDER_ADDRESS));
+        message.addRecipient(Message.RecipientType.TO, new InternetAddress(RECIPIENT_ADDRESS));
+        message.setSubject("Test email" + testName);
+        message.setText(testName);
+        message.saveChanges();
+        return message;
+    }
+
+    private static class MockReceiverConsumeIMAP extends ConsumeIMAP {
+        private final List<ImapMailReceiver> receivers;
+        private int receiversBuilt;
+
+        MockReceiverConsumeIMAP(final List<ImapMailReceiver> receivers) {
+            this.receivers = receivers;
+        }
+
+        @Override
+        protected ImapMailReceiver buildMessageReceiver(final ProcessContext processContext) {
+            buildUrl(processContext);
+            final ImapMailReceiver receiver = receivers.get(Math.min(receiversBuilt, receivers.size() - 1));
+            receiversBuilt++;
+            return receiver;
+        }
+
+        int getReceiversBuilt() {
+            return receiversBuilt;
+        }
+    }
+
+    private static class MockAccessTokenProvider extends AbstractControllerService implements OAuth2AccessTokenProvider {
+        private final AtomicReference<AccessToken> accessToken = new AtomicReference<>();
+
+        void setAccessToken(final String token) {
+            accessToken.set(new AccessToken(token, null, "Bearer", 3600L, null));
+        }
+
+        @Override
+        public AccessToken getAccessDetails() {
+            return accessToken.get();
+        }
     }
 
     void addMessage(final String testName, final GreenMailUser user) throws MessagingException {
