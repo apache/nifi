@@ -436,4 +436,19 @@ public class NiFiPropertiesTest {
         assertTrue(result.contains("war"));
         assertTrue(result.contains("jetty"));
     }
+
+    @Test
+    public void testIsClusterProtocolSenderVerificationEnabledDefault() {
+        final NiFiProperties properties = NiFiProperties.createBasicNiFiProperties(null, Map.of());
+
+        assertFalse(properties.isClusterProtocolSenderVerificationEnabled());
+    }
+
+    @Test
+    public void testIsClusterProtocolSenderVerificationEnabled() {
+        final NiFiProperties properties = NiFiProperties.createBasicNiFiProperties(null,
+                Map.of(NiFiProperties.CLUSTER_PROTOCOL_SENDER_VERIFICATION_ENABLED, Boolean.TRUE.toString()));
+
+        assertTrue(properties.isClusterProtocolSenderVerificationEnabled());
+    }
 }

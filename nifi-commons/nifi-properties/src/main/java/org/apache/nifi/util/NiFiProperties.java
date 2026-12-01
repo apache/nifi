@@ -255,6 +255,7 @@ public class NiFiProperties extends ApplicationProperties {
     public static final String CLUSTER_NODE_READ_TIMEOUT = "nifi.cluster.node.read.timeout";
     public static final String CLUSTER_NODE_MAX_CONCURRENT_REQUESTS = "nifi.cluster.node.max.concurrent.requests";
     public static final String CLUSTER_FIREWALL_FILE = "nifi.cluster.firewall.file";
+    public static final String CLUSTER_PROTOCOL_SENDER_VERIFICATION_ENABLED = "nifi.cluster.protocol.sender.verification.enabled";
     public static final String FLOW_ELECTION_MAX_WAIT_TIME = "nifi.cluster.flow.election.max.wait.time";
     public static final String FLOW_ELECTION_MAX_CANDIDATES = "nifi.cluster.flow.election.max.candidates";
 
@@ -958,6 +959,16 @@ public class NiFiProperties extends ApplicationProperties {
         } else {
             return new File(firewallFile);
         }
+    }
+
+    /**
+     * Whether cluster nodes verify that the sender of flow, reconnection, disconnection, and offload requests
+     * presents a certificate with a DNS Subject Alternative Name matching a cluster node address
+     *
+     * @return true when enabled, defaults to false
+     */
+    public boolean isClusterProtocolSenderVerificationEnabled() {
+        return Boolean.parseBoolean(getProperty(CLUSTER_PROTOCOL_SENDER_VERIFICATION_ENABLED));
     }
 
     public String getClusterProtocolManagerToNodeApiScheme() {

@@ -49,12 +49,15 @@ import org.apache.nifi.cluster.protocol.message.ReconnectionResponseMessage;
 import org.apache.nifi.components.state.Scope;
 import org.apache.nifi.components.state.StateManager;
 import org.apache.nifi.connectable.Connection;
+import org.apache.nifi.controller.cluster.ClusterProtocolSenderAuthorizer;
 import org.apache.nifi.controller.flow.FlowManager;
+import org.apache.nifi.controller.leader.election.LeaderElectionManager;
 import org.apache.nifi.controller.serialization.FlowSerializationException;
 import org.apache.nifi.controller.serialization.FlowSynchronizationException;
 import org.apache.nifi.controller.status.ProcessGroupStatus;
 import org.apache.nifi.engine.FlowEngine;
 import org.apache.nifi.events.BulletinFactory;
+import org.apache.nifi.framework.ssl.FrameworkSslContextHolder;
 import org.apache.nifi.groups.BundleUpdateStrategy;
 import org.apache.nifi.groups.ProcessGroup;
 import org.apache.nifi.groups.RemoteProcessGroup;
@@ -89,6 +92,7 @@ import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CancellationException;
@@ -140,6 +144,7 @@ public class StandardFlowService implements FlowService, ProtocolHandler {
      * listener/sender for internal cluster communication
      */
     private final NodeProtocolSenderListener senderListener;
+    private final ClusterProtocolSenderAuthorizer senderAuthorizer;
 
     /**
      * flag indicating whether we are operating in a clustered environment
@@ -222,6 +227,15 @@ public class StandardFlowService implements FlowService, ProtocolHandler {
             this.configuredForClustering = configuredForClustering;
 
             this.senderListener = senderListener;
+            if (nifiProperties.isClusterProtocolSenderVerificationEnabled()) {
+                this.senderAuthorizer = new ClusterProtocolSenderAuthorizer(
+                        clusterCoordinator,
+                        this::getElectedCoordinatorAddress,
+                        FrameworkSslContextHolder.getSslContext() != null
+                );
+            } else {
+                this.senderAuthorizer = null;
+            }
             senderListener.addHandler(this);
 
             final InetSocketAddress nodeApiAddress = nifiProperties.getNodeApiAddress();
@@ -249,6 +263,7 @@ public class StandardFlowService implements FlowService, ProtocolHandler {
         } else {
             this.configuredForClustering = false;
             this.senderListener = null;
+            this.senderAuthorizer = null;
         }
     }
 
@@ -395,6 +410,11 @@ public class StandardFlowService implements FlowService, ProtocolHandler {
         }
     }
 
+    private Optional<String> getElectedCoordinatorAddress() {
+        final LeaderElectionManager leaderElectionManager = controller.getLeaderElectionManager();
+        return leaderElectionManager == null ? Optional.empty() : leaderElectionManager.getLeader(ClusterRoles.CLUSTER_COORDINATOR);
+    }
+
     @Override
     public boolean canHandle(final ProtocolMessage msg) {
         return switch (msg.getType()) {
@@ -407,6 +427,10 @@ public class StandardFlowService implements FlowService, ProtocolHandler {
     public ProtocolMessage handle(final ProtocolMessage request, final Set<String> nodeIdentities) throws ProtocolException {
         final long startNanos = System.nanoTime();
         try {
+            if (senderAuthorizer != null) {
+                senderAuthorizer.authorize(request, nodeIdentities);
+            }
+
             switch (request.getType()) {
                 case FLOW_REQUEST:
                     return handleFlowRequest((FlowRequestMessage) request);

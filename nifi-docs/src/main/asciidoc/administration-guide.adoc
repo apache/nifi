@@ -2233,6 +2233,47 @@ The prefix string applied to Kubernetes Leases defaults to an empty string. Runn
 Kubernetes namespaces is the standard expectation with default application properties. Configuring a unique lease prefix per
 cluster is required when running multiple NiFi clusters in the same Kubernetes namespace to avoid conflicts on lease objects.
 
+[[cluster_protocol_security]]
+=== Cluster Protocol Security
+
+Cluster nodes communicate using a dedicated socket protocol on the port configured with `nifi.cluster.node.protocol.port`.
+Nodes use the cluster protocol to request connection to the cluster and to send heartbeats, and the Cluster Coordinator uses
+it to instruct nodes to replace their flow, reconnect, disconnect, or offload. Cluster protocol requests are not evaluated
+against user access policies, so access to the cluster protocol must be limited to cluster members, as described in the
+link:https://nifi.apache.org/documentation/security/[Apache NiFi Security Model^].
+
+The following measures restrict access to the cluster protocol:
+
+* *Network boundary protection*: Restrict network access to the cluster protocol port to the nodes of the cluster, using host
+or network firewall rules, or network policies on container platforms.
+* *Certificate issuer scoped to the cluster*: When TLS is configured, the cluster protocol accepts connections from any client
+that presents a certificate issued by an authority in the trust store configured with `nifi.security.truststore`. The same trust
+store applies to other TLS connections, including client certificate authentication for the user interface and REST API. Use
+certificate authorities that issue certificates only to cluster nodes and to clients authorized to access the cluster, rather
+than authorities that also issue certificates to unrelated clients or services.
+* *Cluster firewall*: The Cluster Coordinator can reject heartbeats and connection requests from hosts that are not listed in
+the file configured with `nifi.cluster.firewall.file`. See <<cluster_firewall_configuration>>. This file does not restrict the
+requests that nodes accept from the Cluster Coordinator.
+* *Sender verification*: Nodes can verify that requests from the Cluster Coordinator come from a cluster node. See
+<<cluster_protocol_sender_verification>>.
+
+[[cluster_protocol_sender_verification]]
+==== Cluster Protocol Sender Verification
+
+Requests to replace the flow, reconnect, disconnect, or offload a node are sent by the elected Cluster Coordinator. By default,
+nodes accept these requests from any client that the cluster protocol accepts. Setting
+`nifi.cluster.protocol.sender.verification.enabled` to `true` restricts these requests to senders whose certificate includes a
+DNS Subject Alternative Name matching the address of the elected Cluster Coordinator or of a cluster node known to the
+receiving node. Both the `nifi.cluster.node.address` and the `nifi.web.https.host` addresses of known nodes are accepted.
+Wildcard Subject Alternative Names match a single leftmost label.
+
+Before enabling this property, verify that the certificate of every node includes a DNS Subject Alternative Name matching its
+`nifi.cluster.node.address`. Clusters that use IP addresses for `nifi.cluster.node.address`, or certificates that identify nodes
+only through the Subject Common Name, do not meet this requirement, and nodes will reject requests from the Cluster Coordinator.
+The property has no effect when TLS is not configured.
+
+Sender verification does not replace network boundary protection or a certificate issuer scoped to the cluster.
+
 [[cluster_firewall_configuration]]
 === Cluster Firewall Configuration
 
@@ -3711,6 +3752,7 @@ from the remote node before considering the communication with the node a failur
 |`nifi.cluster.node.max.concurrent.requests`|The maximum number of outstanding web requests that can be replicated to nodes in the cluster. If this number of requests is exceeded, the embedded Jetty server will return a "409: Conflict" response.  This property defaults to `100`.
 |`nifi.cluster.firewall.file`|The location of the node firewall file. This is a file that may be used to list all the nodes that are allowed to connect
 to the cluster. It provides an additional layer of security. This value is blank by default, meaning that no firewall file is to be used. See <<cluster_firewall_configuration>> for file format details.
+|`nifi.cluster.protocol.sender.verification.enabled`|Whether cluster nodes verify the sender of cluster protocol requests that replace the flow, reconnect, disconnect, or offload the node. When enabled and TLS is configured, the sender certificate must include a DNS Subject Alternative Name matching the address of the elected Cluster Coordinator or of a known cluster node. Wildcard names match a single leftmost label. Requests from other senders are rejected. See <<cluster_protocol_sender_verification>> for requirements. The default value is `false`.
 |`nifi.cluster.flow.election.max.wait.time`|Specifies the amount of time to wait before electing a Flow as the "correct" Flow. If the number of Nodes that have voted is equal to the number specified
 by the `nifi.cluster.flow.election.max.candidates` property, the cluster will not wait this long. The default value is `5 mins`. Note that the time starts as soon as the first vote is cast.
 |`nifi.cluster.flow.election.max.candidates`|Specifies the number of Nodes required in the cluster to cause early election of Flows. This allows the Nodes in the cluster to avoid having to wait a
