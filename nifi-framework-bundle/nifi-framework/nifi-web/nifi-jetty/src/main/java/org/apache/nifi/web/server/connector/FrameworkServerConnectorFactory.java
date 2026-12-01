@@ -26,6 +26,7 @@ import org.apache.nifi.util.NiFiProperties;
 import org.eclipse.jetty.server.HostHeaderCustomizer;
 import org.eclipse.jetty.server.HttpConfiguration;
 import org.eclipse.jetty.server.Server;
+import org.eclipse.jetty.server.ServerConnector;
 import org.eclipse.jetty.util.ssl.SslContextFactory;
 
 import java.util.Arrays;
@@ -89,6 +90,19 @@ public class FrameworkServerConnectorFactory extends StandardServerConnectorFact
             // Set Transport Layer Security Protocols based on platform configuration
             setIncludeSecurityProtocols(TlsPlatform.getPreferredProtocols().toArray(new String[0]));
         }
+    }
+
+    /**
+     * Get Server Connector configured Idle Timeout and standard properties
+     *
+     * @return Secure Server Connector
+     */
+    @Override
+    public ServerConnector getServerConnector() {
+        final ServerConnector serverConnector = super.getServerConnector();
+        // Align Server Connector Idle Timeout with HTTP Configuration Idle Timeout
+        serverConnector.setIdleTimeout(IDLE_TIMEOUT);
+        return serverConnector;
     }
 
     /**
