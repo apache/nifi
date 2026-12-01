@@ -103,9 +103,8 @@ public class StandardConnectorNode implements ConnectorNode, GroupedComponent {
 
     static final String FLOW_EVOLUTION_VALIDATION_SUBJECT = "Flow Evolution";
     static final String MANAGED_FLOW_RESTORE_VALIDATION_SUBJECT = "Managed Flow Restore";
-    private static final String MANAGED_FLOW_RESTORE_FAILED_EXPLANATION = """
-        The managed flow could not be restored; see the NiFi logs for the cause, \
-        and restart NiFi so queued FlowFiles rejoin the restored connections before starting""";
+    private static final String MANAGED_FLOW_RESTORE_FAILED_EXPLANATION =
+        "The managed flow could not be restored; see the NiFi logs for the cause, and restart NiFi so queued FlowFiles rejoin the restored connections before starting";
 
     private static final Set<org.apache.nifi.controller.ScheduledState> STOPPED_STATES =
             EnumSet.of(org.apache.nifi.controller.ScheduledState.STOPPED, org.apache.nifi.controller.ScheduledState.DISABLED);
@@ -1925,6 +1924,9 @@ public class StandardConnectorNode implements ConnectorNode, GroupedComponent {
             }
 
             if (preUpgradeFlow == null || preUpgradeFlow.isEmpty()) {
+                logger.info("{} has no persisted managed flow and was saved by version {}, and the Connector supplies no pre-upgrade flow; the flow is rebuilt from version {}, "
+                        + "so FlowFiles queued on connections that version {} removed are not restored to a queue", this, savedBundle.getVersion(), bundleCoordinate.getVersion(),
+                        bundleCoordinate.getVersion());
                 return false;
             }
 

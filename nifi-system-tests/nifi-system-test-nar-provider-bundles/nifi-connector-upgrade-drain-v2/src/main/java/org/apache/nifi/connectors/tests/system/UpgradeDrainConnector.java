@@ -237,8 +237,8 @@ public class UpgradeDrainConnector extends AbstractConnector {
     }
 
     /**
-     * Version 1.0.0 always connects the generator to the terminator, so a Connector it saved may have FlowFiles queued on the
-     * connection that this version removes.
+     * In both of its shapes, version 1.0.0 has a Removed Connection that this version deletes, so a Connector it saved may have
+     * FlowFiles queued on that connection.
      */
     @Override
     public Optional<VersionedExternalFlow> getPreUpgradeFlow(final FlowContext preUpgradeFlowContext) {
