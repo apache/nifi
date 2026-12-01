@@ -87,6 +87,7 @@ import { CreatePort } from '../../../../ui/common/component-dialogs/create-port/
 import { CreateProcessGroup } from '../../../../ui/common/component-dialogs/create-process-group/create-process-group.component';
 import { CreateProcessor } from '../../../../ui/common/component-dialogs/create-processor/create-processor.component';
 import { CreateRemoteProcessGroup } from '../../../../ui/common/component-dialogs/create-remote-process-group/create-remote-process-group.component';
+import * as StatusHistoryActions from '../../../../state/status-history/status-history.actions';
 import * as ConnectorCanvasActions from './connector-canvas.actions';
 import * as ConnectorControllerServicesActions from '../connector-controller-services/connector-controller-services.actions';
 import { bindConnectorParameterContext } from './bind-connector-parameter-context';
@@ -111,12 +112,24 @@ import {
     selectProcessGroupId,
     selectProcessGroupIdFromRoute,
     selectProcessor,
+    selectRefreshRpgDetails,
     selectRemoteProcessGroup,
     selectSaving
 } from './connector-canvas.selectors';
 import { selectDocumentVisibilityState } from '../../../../state/document-visibility/document-visibility.selectors';
 import { DocumentVisibility } from '../../../../state/document-visibility';
-import type { ConnectorCanvasComponentEntity, ConnectorCanvasCreatedComponent } from './index';
+import {
+    CONNECTOR_CANVAS_STATUS_HISTORY_SOURCE,
+    MAX_REMOTE_PROCESS_GROUP_REFRESH_POLLS,
+    REFRESHING_REMOTE_PROCESS_GROUP,
+    type ConnectorCanvasComponentEntity,
+    type ConnectorCanvasCreatedComponent,
+    type RefreshRemoteProcessGroupRequest
+} from './index';
+import {
+    connectionDestinationComponentId,
+    connectionSourceComponentId
+} from '../../../../ui/common/canvas/utils/selection.utils';
 import { ClusterConnectionService } from '../../../../service/cluster-connection.service';
 import { ConnectorEditService } from '../../service/connector-edit.service';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -1218,6 +1231,155 @@ export class ConnectorCanvasEffects {
         )
     );
 
+    requestRefreshRemoteProcessGroup$ = createEffect(() =>
+        this.actions$.pipe(
+            ofType(ConnectorCanvasActions.requestRefreshRemoteProcessGroup),
+            map(() => ConnectorCanvasActions.refreshRemoteProcessGroup())
+        )
+    );
+
+    /**
+     * Ticks every 3 seconds while a refresh session is polling. `switchMap` keeps a single
+     * interval when start is dispatched more than once for the same session. A remote that
+     * has not refreshed after `MAX_REMOTE_PROCESS_GROUP_REFRESH_POLLS` ticks ends the session.
+     */
+    startRemoteProcessGroupPolling$ = createEffect(() =>
+        this.actions$.pipe(
+            ofType(ConnectorCanvasActions.startRemoteProcessGroupPolling),
+            concatLatestFrom(() => this.store.select(selectRefreshRpgDetails)),
+            filter(([, details]) => details !== null),
+            switchMap(([, details]) =>
+                interval(3000, asyncScheduler).pipe(
+                    takeUntil(this.remoteProcessGroupRefreshTeardown$(details!.request)),
+                    mergeMap((tick) =>
+                        tick < MAX_REMOTE_PROCESS_GROUP_REFRESH_POLLS
+                            ? of(ConnectorCanvasActions.refreshRemoteProcessGroup())
+                            : from([
+                                  ErrorActions.addBannerError({
+                                      errorContext: {
+                                          errors: [
+                                              'The Remote Process Group refresh did not complete. Try again once the remote instance is reachable.'
+                                          ],
+                                          context: ErrorContextKey.CONNECTOR_CANVAS
+                                      }
+                                  }),
+                                  ConnectorCanvasActions.stopRemoteProcessGroupPolling()
+                              ])
+                    )
+                )
+            )
+        )
+    );
+
+    /**
+     * Reads the Remote Process Group of the active refresh session. A changed `flowRefreshed`
+     * timestamp means the server finished refreshing, so the session ends and the attached
+     * connections reload. An unchanged timestamp shows `Refreshing...` and keeps polling.
+     */
+    refreshRemoteProcessGroup$ = createEffect(() =>
+        this.actions$.pipe(
+            ofType(ConnectorCanvasActions.refreshRemoteProcessGroup),
+            concatLatestFrom(() => this.store.select(selectRefreshRpgDetails)),
+            filter(([, details]) => details !== null),
+            switchMap(([, details]) => {
+                const { request, polling } = details!;
+                return this.connectorEditService.getComponent(ComponentType.RemoteProcessGroup, request.id).pipe(
+                    takeUntil(this.remoteProcessGroupRefreshTeardown$(request)),
+                    mergeMap((component) => {
+                        const remoteProcessGroup = component as RemoteProcessGroupEntity;
+                        const refreshed = remoteProcessGroup.component?.flowRefreshed !== request.refreshTimestamp;
+
+                        if (refreshed) {
+                            return from([
+                                ConnectorCanvasActions.loadRemoteProcessGroupSuccess({
+                                    id: request.id,
+                                    remoteProcessGroup
+                                }),
+                                ConnectorCanvasActions.loadConnectionsForComponent({ id: request.id }),
+                                ConnectorCanvasActions.stopRemoteProcessGroupPolling()
+                            ]);
+                        }
+
+                        const actions: Action[] = [
+                            ConnectorCanvasActions.loadRemoteProcessGroupSuccess({
+                                id: request.id,
+                                remoteProcessGroup: remoteProcessGroup.component
+                                    ? {
+                                          ...remoteProcessGroup,
+                                          component: {
+                                              ...remoteProcessGroup.component,
+                                              flowRefreshed: REFRESHING_REMOTE_PROCESS_GROUP
+                                          }
+                                      }
+                                    : remoteProcessGroup
+                            })
+                        ];
+                        if (!polling) {
+                            actions.push(ConnectorCanvasActions.startRemoteProcessGroupPolling());
+                        }
+                        return from(actions);
+                    }),
+                    catchError((error: HttpErrorResponse) =>
+                        from([
+                            ConnectorCanvasActions.stopRemoteProcessGroupPolling(),
+                            ErrorActions.addBannerError({
+                                errorContext: {
+                                    errors: [this.errorHelper.getErrorString(error)],
+                                    context: ErrorContextKey.CONNECTOR_CANVAS
+                                }
+                            })
+                        ])
+                    )
+                );
+            })
+        )
+    );
+
+    /**
+     * Reloads the connections drawn against a component. An endpoint inside a Remote Process
+     * Group or child Process Group is drawn against that group, so endpoints resolve by group id.
+     */
+    loadConnectionsForComponent$ = createEffect(() =>
+        this.actions$.pipe(
+            ofType(ConnectorCanvasActions.loadConnectionsForComponent),
+            concatLatestFrom(() => [this.store.select(selectConnections), this.store.select(selectProcessGroupId)]),
+            mergeMap(([{ id }, connections, processGroupId]) =>
+                from(
+                    connections
+                        .filter(
+                            (connection) =>
+                                connectionSourceComponentId(connection, processGroupId) === id ||
+                                connectionDestinationComponentId(connection, processGroupId) === id
+                        )
+                        .map((connection) => ConnectorCanvasActions.loadConnection({ id: connection.id }))
+                )
+            )
+        )
+    );
+
+    loadConnection$ = createEffect(() =>
+        this.actions$.pipe(
+            ofType(ConnectorCanvasActions.loadConnection),
+            mergeMap(({ id }) =>
+                this.connectorEditService.getComponent(ComponentType.Connection, id).pipe(
+                    map((connection) =>
+                        ConnectorCanvasActions.loadConnectionSuccess({ id, connection: connection as ConnectionEntity })
+                    ),
+                    catchError((error: HttpErrorResponse) =>
+                        of(
+                            ErrorActions.addBannerError({
+                                errorContext: {
+                                    errors: [this.errorHelper.getErrorString(error)],
+                                    context: ErrorContextKey.CONNECTOR_CANVAS
+                                }
+                            })
+                        )
+                    )
+                )
+            )
+        )
+    );
+
     updateComponentPositionsBulk$ = createEffect(() =>
         this.actions$.pipe(
             ofType(ConnectorCanvasActions.updateComponentPositionsBulk),
@@ -2253,6 +2415,105 @@ export class ConnectorCanvasEffects {
         { dispatch: false }
     );
 
+    /**
+     * Opens the target URI of a Remote Process Group in a new browser tab. The menu only offers
+     * the action when a target URI is configured.
+     */
+    goToRemoteProcessGroup$ = createEffect(
+        () =>
+            this.actions$.pipe(
+                ofType(ConnectorCanvasActions.goToRemoteProcessGroup),
+                map((action) => action.request),
+                filter((request) => !!request.uri),
+                tap((request) => this.flowService.goToRemoteProcessGroup(request))
+            ),
+        { dispatch: false }
+    );
+
+    /**
+     * Restores the canvas selection when the status history dialog opened from this canvas closes.
+     * The current Process Group has no selection to restore.
+     */
+    completeStatusHistoryForComponent$ = createEffect(() =>
+        this.actions$.pipe(
+            ofType(StatusHistoryActions.viewStatusHistoryComplete),
+            map((action) => action.request),
+            filter((request) => request.source === CONNECTOR_CANVAS_STATUS_HISTORY_SOURCE),
+            concatLatestFrom(() => this.store.select(selectProcessGroupId)),
+            filter(([request, currentProcessGroupId]) => request.componentId !== currentProcessGroupId),
+            map(([request]) =>
+                ConnectorCanvasActions.selectComponents({
+                    request: {
+                        components: [{ id: request.componentId, componentType: request.componentType }]
+                    }
+                })
+            )
+        )
+    );
+
+    /**
+     * The server responds with the bulletins that remain for the component, which replace those
+     * on the canvas.
+     */
+    clearBulletinsForComponent$ = createEffect(() =>
+        this.actions$.pipe(
+            ofType(ConnectorCanvasActions.clearBulletinsForComponent),
+            map((action) => action.request),
+            mergeMap((request) =>
+                this.flowService.clearBulletinForComponent(request).pipe(
+                    map((response) =>
+                        ConnectorCanvasActions.clearBulletinsForComponentSuccess({
+                            response: {
+                                componentId: response.componentId,
+                                bulletinsCleared: response.bulletinsCleared,
+                                bulletins: response.bulletins || [],
+                                componentType: request.componentType
+                            }
+                        })
+                    ),
+                    catchError((error: HttpErrorResponse) => of(this.bannerError(error)))
+                )
+            )
+        )
+    );
+
+    clearBulletinsForProcessGroup$ = createEffect(() =>
+        this.actions$.pipe(
+            ofType(ConnectorCanvasActions.clearBulletinsForProcessGroup),
+            map((action) => action.request),
+            mergeMap((request) =>
+                this.flowService.clearBulletinsForProcessGroup(request).pipe(
+                    map((response) =>
+                        ConnectorCanvasActions.clearBulletinsForProcessGroupSuccess({
+                            response: {
+                                processGroupId: request.processGroupId,
+                                bulletinsCleared: response.bulletinsCleared
+                            }
+                        })
+                    ),
+                    catchError((error: HttpErrorResponse) => of(this.bannerError(error)))
+                )
+            )
+        )
+    );
+
+    /**
+     * A Process Group clear covers its descendants, so the affected group is reloaded to pick up
+     * the remaining bulletins.
+     */
+    clearBulletinsForProcessGroupSuccess$ = createEffect(() =>
+        this.actions$.pipe(
+            ofType(ConnectorCanvasActions.clearBulletinsForProcessGroupSuccess),
+            map((action) => action.response),
+            concatLatestFrom(() => this.store.select(selectProcessGroupId)),
+            map(([response, currentProcessGroupId]) =>
+                response.processGroupId === currentProcessGroupId
+                    ? ConnectorCanvasActions.reloadConnectorFlow()
+                    : ConnectorCanvasActions.loadChildProcessGroup({ processGroupId: response.processGroupId })
+            )
+        )
+    );
+
     uploadProcessGroup$ = createEffect(() =>
         this.actions$.pipe(
             ofType(ConnectorCanvasActions.uploadProcessGroup),
@@ -2411,6 +2672,15 @@ export class ConnectorCanvasEffects {
         }
     }
 
+    private bannerError(error: HttpErrorResponse): Action {
+        return ErrorActions.addBannerError({
+            errorContext: {
+                errors: [this.errorHelper.getErrorString(error)],
+                context: ErrorContextKey.CONNECTOR_CANVAS
+            }
+        });
+    }
+
     private mutationFailure(
         error: HttpErrorResponse,
         failure: (message: string) => Action,
@@ -2423,6 +2693,26 @@ export class ConnectorCanvasEffects {
                 errorContext: { errors: [message], context }
             })
         ];
+    }
+
+    /**
+     * Ends a Remote Process Group refresh session: polling stopped, the canvas state reset,
+     * or the canvas loading another Connector or Process Group.
+     */
+    private remoteProcessGroupRefreshTeardown$(request: RefreshRemoteProcessGroupRequest): Observable<Action> {
+        return this.actions$.pipe(
+            ofType(
+                ConnectorCanvasActions.stopRemoteProcessGroupPolling,
+                ConnectorCanvasActions.resetConnectorCanvasState,
+                ConnectorCanvasActions.loadConnectorFlow
+            ),
+            filter(
+                (action) =>
+                    action.type !== ConnectorCanvasActions.loadConnectorFlow.type ||
+                    action.connectorId !== request.connectorId ||
+                    action.processGroupId !== request.processGroupId
+            )
+        );
     }
 
     private getConnectableDestinationType(componentType: ComponentType): ConnectionDTO['destination']['type'] | null {

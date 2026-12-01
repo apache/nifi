@@ -23,6 +23,11 @@ export interface StatusHistoryRequest {
     source: string;
     componentId: string;
     componentType: ComponentType;
+    /**
+     * When present, the status history is fetched from the Connector-scoped endpoint
+     * (`/nifi-api/connectors/{connectorId}/...`) instead of the flow-scoped endpoint.
+     */
+    connectorId?: string;
 }
 
 export interface NodeStatusHistoryRequest {

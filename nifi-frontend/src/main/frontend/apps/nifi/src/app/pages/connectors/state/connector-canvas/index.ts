@@ -82,6 +82,32 @@ export interface ConnectorCanvasDeleteRequest {
     revision: Revision;
 }
 
+/** Identifies status history opened from the Connector canvas, so closing it restores the canvas selection. */
+export const CONNECTOR_CANVAS_STATUS_HISTORY_SOURCE = 'connector-canvas';
+
+/** `flowRefreshed` placeholder shown while a Remote Process Group refresh is in progress. */
+export const REFRESHING_REMOTE_PROCESS_GROUP = 'Refreshing...';
+
+/** Polls a Remote Process Group refresh session makes before giving up on the remote. */
+export const MAX_REMOTE_PROCESS_GROUP_REFRESH_POLLS = 20;
+
+/**
+ * A Remote Process Group refresh session. The session belongs to the Connector and
+ * Process Group it started on, and `refreshTimestamp` is the `flowRefreshed` value
+ * observed when it started, or undefined if the remote has never been refreshed.
+ */
+export interface RefreshRemoteProcessGroupRequest {
+    connectorId: string;
+    processGroupId: string;
+    id: string;
+    refreshTimestamp?: string;
+}
+
+export interface RefreshRemoteProcessGroupPollingDetailsRequest {
+    request: RefreshRemoteProcessGroupRequest;
+    polling: boolean;
+}
+
 export interface ConnectorCanvasState {
     connectorId: string;
     processGroupId: string | null;
@@ -113,6 +139,7 @@ export interface ConnectorCanvasState {
     saving: boolean;
     /** True while the user is dragging a palette chip toward the canvas. */
     dragging: boolean;
+    refreshRpgDetails: RefreshRemoteProcessGroupPollingDetailsRequest | null;
 }
 
 export const initialConnectorCanvasState: ConnectorCanvasState = {
@@ -140,5 +167,6 @@ export const initialConnectorCanvasState: ConnectorCanvasState = {
     error: null,
     parameterContext: null,
     saving: false,
-    dragging: false
+    dragging: false,
+    refreshRpgDetails: null
 };

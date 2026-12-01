@@ -31,6 +31,7 @@ import { ErrorHelper } from '../../../../service/error-helper.service';
 import { selectAbout } from '../../../../state/about/about.selectors';
 import { ProvenanceEvent } from '../../../../state/shared';
 import { ErrorContextKey } from '../../../../state/error';
+import { selectConnectorCanvasEntity } from '../connector-canvas-entity/connector-canvas-entity.selectors';
 
 describe('ConnectorProvenanceEffects', () => {
     const SAMPLE_EVENT: ProvenanceEvent = {
@@ -43,6 +44,7 @@ describe('ConnectorProvenanceEffects', () => {
 
     interface SetupOptions {
         about?: { uri: string; contentViewerUrl: string | null } | null;
+        connectorState?: string | null;
     }
 
     function createMockDialogRef() {
@@ -75,13 +77,20 @@ describe('ConnectorProvenanceEffects', () => {
         const mockDialog = {
             open: vi.fn().mockReturnValue(createMockDialogRef())
         };
+        const connectorState = options.connectorState === undefined ? 'TROUBLESHOOTING' : options.connectorState;
 
         await TestBed.configureTestingModule({
             providers: [
                 ConnectorProvenanceEffects,
                 provideMockActions(() => actions$),
                 provideMockStore({
-                    selectors: [{ selector: selectAbout, value: options.about ?? null }]
+                    selectors: [
+                        { selector: selectAbout, value: options.about ?? null },
+                        {
+                            selector: selectConnectorCanvasEntity,
+                            value: connectorState === null ? null : { component: { state: connectorState } }
+                        }
+                    ]
                 }),
                 { provide: ProvenanceService, useValue: mockProvenanceService },
                 { provide: ErrorHelper, useValue: mockErrorHelper },
@@ -253,6 +262,23 @@ describe('ConnectorProvenanceEffects', () => {
                     }
                 })
             );
+        });
+
+        it.each([
+            ['outside troubleshooting', 'RUNNING'],
+            ['without a connector entity', null]
+        ])('should not replay and should explain why %s', async (_label, connectorState) => {
+            const { effects, actions$, mockProvenanceService } = await setup({ connectorState });
+            actions$.next(ConnectorProvenanceActions.replayEvent({ request: { event: SAMPLE_EVENT } }));
+
+            const result = await firstValueFrom(effects.replayEvent$);
+
+            expect(result).toEqual(
+                ErrorActions.snackBarError({
+                    error: 'Replay is only available while the connector is in troubleshooting.'
+                })
+            );
+            expect(mockProvenanceService.replay).not.toHaveBeenCalled();
         });
     });
 

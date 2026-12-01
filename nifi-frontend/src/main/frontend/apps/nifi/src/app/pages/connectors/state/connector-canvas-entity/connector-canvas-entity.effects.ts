@@ -30,7 +30,8 @@ import { ErrorContextKey } from '../../../../state/error';
 import * as ConnectorCanvasActions from '../connector-canvas/connector-canvas.actions';
 import {
     selectConnectorCanvasPermissions,
-    selectConnectorIdFromRoute
+    selectConnectorIdFromRoute,
+    selectRefreshRpgDetails
 } from '../connector-canvas/connector-canvas.selectors';
 import { setConfiguration } from '../../../../state/canvas-ui/canvas-ui.actions';
 import { selectCanvasFeatures } from '../../../../state/canvas-ui/canvas-ui.selectors';
@@ -112,6 +113,33 @@ export class ConnectorCanvasEntityEffects {
             })),
             filter(({ canEdit, currentCanEdit }) => canEdit !== currentCanEdit),
             map(({ canEdit }) => setConfiguration({ configuration: { features: { canEdit, canSelect: true } } }))
+        )
+    );
+
+    /**
+     * Ends a Remote Process Group refresh when the connector leaves troubleshooting, since
+     * the server rejects connector component reads outside troubleshooting.
+     */
+    stopRemoteProcessGroupRefreshOutsideTroubleshooting$ = createEffect(() =>
+        this.actions$.pipe(
+            ofType(
+                loadConnectorEntitySuccess,
+                drainConnectorSuccess,
+                cancelConnectorDrainSuccess,
+                startConnectorSuccess,
+                stopConnectorSuccess
+            ),
+            concatLatestFrom(() => [
+                this.store.select(selectConnectorCanvasEntity),
+                this.store.select(selectRefreshRpgDetails)
+            ]),
+            filter(
+                ([, connectorEntity, refreshRpgDetails]) =>
+                    refreshRpgDetails !== null &&
+                    connectorEntity !== null &&
+                    connectorEntity.component.state !== 'TROUBLESHOOTING'
+            ),
+            map(() => ConnectorCanvasActions.stopRemoteProcessGroupPolling())
         )
     );
 

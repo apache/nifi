@@ -135,7 +135,7 @@
                                                                     Download output
                                                                 </button>
                                                             }
-                                                            @if (item.replayAvailable) {
+                                                            @if (canReplay() && item.replayAvailable) {
                                                                 <button mat-menu-item (click)="replayClicked(item)">
                                                                     <i class="fa fa-repeat mr-2"></i>
                                                                     Replay

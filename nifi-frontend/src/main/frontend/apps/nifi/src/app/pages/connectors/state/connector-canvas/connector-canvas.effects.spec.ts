@@ -23,6 +23,7 @@ import { Router } from '@angular/router';
 import { firstValueFrom, Observable, of, Subject, throwError, toArray } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
+    BulletinEntity,
     ComponentType,
     ComponentTypeNamePipe,
     ConnectionDTO,
@@ -43,10 +44,16 @@ import {
     makeProcessGroup,
     makeProcessor,
     makeProcessorDto,
-    makeRemoteProcessGroup
+    makeRemoteProcessGroup,
+    makeRemoteProcessGroupDto
 } from '../../testing/connector-canvas-entity-fixtures';
 import { expectActionOfType } from '../../testing/expect-action-of-type';
-import type { ConnectorCanvasComponentEntity } from './index';
+import type {
+    ConnectorCanvasComponentEntity,
+    RefreshRemoteProcessGroupPollingDetailsRequest,
+    RefreshRemoteProcessGroupRequest
+} from './index';
+import { MAX_REMOTE_PROCESS_GROUP_REFRESH_POLLS } from './index';
 import { ConnectorCanvasEffects } from './connector-canvas.effects';
 import { ConnectorService } from '../../service/connector.service';
 import { ConnectorEditService } from '../../service/connector-edit.service';
@@ -115,6 +122,7 @@ import {
     selectPendingAuthoritativeSnapshot,
     selectProcessGroupId,
     selectProcessGroupIdFromRoute,
+    selectRefreshRpgDetails,
     selectSaving
 } from './connector-canvas.selectors';
 import { selectDocumentVisibilityState } from '../../../../state/document-visibility/document-visibility.selectors';
@@ -130,6 +138,7 @@ import { resetConnectedStateChanged } from '../../../../state/cluster-summary/cl
 import { selectConnectedStateChanged } from '../../../../state/cluster-summary/cluster-summary.selectors';
 import { FlowService } from '../../../flow-designer/service/flow.service';
 import * as ConnectorCanvasActions from './connector-canvas.actions';
+import * as StatusHistoryActions from '../../../../state/status-history/status-history.actions';
 
 describe('ConnectorCanvasEffects', () => {
     // Setup function following SIFERS pattern
@@ -213,7 +222,10 @@ describe('ConnectorCanvasEffects', () => {
             disableProcessGroup: vi.fn().mockReturnValue(of({})),
             getProcessGroup: vi.fn().mockReturnValue(of(makeProcessGroup('pg-1'))),
             runOnce: vi.fn().mockReturnValue(of(makeProcessor('proc-1', { revision: { version: 2 } }))),
-            terminateThreads: vi.fn().mockReturnValue(of(makeProcessor('proc-1', { revision: { version: 2 } })))
+            terminateThreads: vi.fn().mockReturnValue(of(makeProcessor('proc-1', { revision: { version: 2 } }))),
+            goToRemoteProcessGroup: vi.fn(),
+            clearBulletinForComponent: vi.fn().mockReturnValue(of({})),
+            clearBulletinsForProcessGroup: vi.fn().mockReturnValue(of({}))
         };
 
         const mockRouter = {
@@ -2764,6 +2776,196 @@ describe('ConnectorCanvasEffects', () => {
             expect(mockFlowService.terminateThreads).toHaveBeenCalledWith(terminateRequest);
         });
     });
+    describe('go to remote process group', () => {
+        it('opens the target URI', async () => {
+            const { effects, actions$, mockFlowService } = await setup();
+            const request = { uri: 'https://remote.example.com/nifi' };
+            actions$(of(ConnectorCanvasActions.goToRemoteProcessGroup({ request })));
+
+            await firstValueFrom(effects.goToRemoteProcessGroup$);
+
+            expect(mockFlowService.goToRemoteProcessGroup).toHaveBeenCalledWith(request);
+        });
+
+        it('does nothing without a target URI', async () => {
+            const { effects, actions$, mockFlowService } = await setup();
+            actions$(of(ConnectorCanvasActions.goToRemoteProcessGroup({ request: { uri: '' } })));
+
+            await firstValueFrom(effects.goToRemoteProcessGroup$, { defaultValue: null });
+
+            expect(mockFlowService.goToRemoteProcessGroup).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('status history', () => {
+        it('re-selects the component when the status history opened from the canvas closes', async () => {
+            const { effects, actions$ } = await setup({ processGroupId: 'current-pg' });
+            actions$(
+                of(
+                    StatusHistoryActions.viewStatusHistoryComplete({
+                        request: {
+                            source: 'connector-canvas',
+                            componentType: ComponentType.Processor,
+                            componentId: 'proc-1'
+                        }
+                    })
+                )
+            );
+
+            const result = await firstValueFrom(effects.completeStatusHistoryForComponent$);
+
+            expect(result).toEqual(
+                ConnectorCanvasActions.selectComponents({
+                    request: { components: [{ id: 'proc-1', componentType: ComponentType.Processor }] }
+                })
+            );
+        });
+
+        it('does not select the current process group', async () => {
+            const { effects, actions$ } = await setup({ processGroupId: 'current-pg' });
+            actions$(
+                of(
+                    StatusHistoryActions.viewStatusHistoryComplete({
+                        request: {
+                            source: 'connector-canvas',
+                            componentType: ComponentType.ProcessGroup,
+                            componentId: 'current-pg'
+                        }
+                    })
+                )
+            );
+
+            const result = await firstValueFrom(effects.completeStatusHistoryForComponent$, { defaultValue: null });
+
+            expect(result).toBeNull();
+        });
+
+        it('ignores status history opened from another source', async () => {
+            const { effects, actions$ } = await setup();
+            actions$(
+                of(
+                    StatusHistoryActions.viewStatusHistoryComplete({
+                        request: {
+                            source: 'canvas',
+                            componentType: ComponentType.Processor,
+                            componentId: 'proc-1'
+                        }
+                    })
+                )
+            );
+
+            const result = await firstValueFrom(effects.completeStatusHistoryForComponent$, { defaultValue: null });
+
+            expect(result).toBeNull();
+        });
+    });
+
+    describe('clear bulletins', () => {
+        const componentRequest = {
+            uri: 'https://nifi/nifi-api/processors/proc-1',
+            fromTimestamp: '2026-01-01T11:00:00.000Z',
+            componentId: 'proc-1',
+            componentType: ComponentType.Processor
+        };
+        const groupRequest = { processGroupId: 'child-pg', fromTimestamp: '2026-01-01T11:00:00.000Z' };
+
+        it('replaces the component bulletins with those the server reports as remaining', async () => {
+            const { effects, actions$, mockFlowService } = await setup();
+            const remaining = [{ id: 3 }] as unknown as BulletinEntity[];
+            mockFlowService.clearBulletinForComponent.mockReturnValue(
+                of({ componentId: 'proc-1', bulletinsCleared: 2, bulletins: remaining })
+            );
+            actions$(of(ConnectorCanvasActions.clearBulletinsForComponent({ request: componentRequest })));
+
+            const result = await firstValueFrom(effects.clearBulletinsForComponent$);
+
+            expect(mockFlowService.clearBulletinForComponent).toHaveBeenCalledWith(componentRequest);
+            expect(result).toEqual(
+                ConnectorCanvasActions.clearBulletinsForComponentSuccess({
+                    response: {
+                        componentId: 'proc-1',
+                        bulletinsCleared: 2,
+                        bulletins: remaining,
+                        componentType: ComponentType.Processor
+                    }
+                })
+            );
+        });
+
+        it('surfaces a component clear failure on the canvas banner', async () => {
+            const { effects, actions$, mockFlowService } = await setup();
+            mockFlowService.clearBulletinForComponent.mockReturnValue(
+                throwError(() => new HttpErrorResponse({ status: 409 }))
+            );
+            actions$(of(ConnectorCanvasActions.clearBulletinsForComponent({ request: componentRequest })));
+
+            const result = await firstValueFrom(effects.clearBulletinsForComponent$);
+
+            expect(result).toEqual(
+                ErrorActions.addBannerError({
+                    errorContext: { errors: ['Error message'], context: ErrorContextKey.CONNECTOR_CANVAS }
+                })
+            );
+        });
+
+        it('reports the cleared bulletins of a process group', async () => {
+            const { effects, actions$, mockFlowService } = await setup();
+            mockFlowService.clearBulletinsForProcessGroup.mockReturnValue(of({ bulletinsCleared: 4 }));
+            actions$(of(ConnectorCanvasActions.clearBulletinsForProcessGroup({ request: groupRequest })));
+
+            const result = await firstValueFrom(effects.clearBulletinsForProcessGroup$);
+
+            expect(mockFlowService.clearBulletinsForProcessGroup).toHaveBeenCalledWith(groupRequest);
+            expect(result).toEqual(
+                ConnectorCanvasActions.clearBulletinsForProcessGroupSuccess({
+                    response: { processGroupId: 'child-pg', bulletinsCleared: 4 }
+                })
+            );
+        });
+
+        it('surfaces a process group clear failure on the canvas banner', async () => {
+            const { effects, actions$, mockFlowService } = await setup();
+            mockFlowService.clearBulletinsForProcessGroup.mockReturnValue(
+                throwError(() => new HttpErrorResponse({ status: 409 }))
+            );
+            actions$(of(ConnectorCanvasActions.clearBulletinsForProcessGroup({ request: groupRequest })));
+
+            const result = await firstValueFrom(effects.clearBulletinsForProcessGroup$);
+
+            expect(result.type).toBe(ErrorActions.addBannerError.type);
+        });
+
+        it('reloads the flow when the current process group was cleared', async () => {
+            const { effects, actions$ } = await setup({ processGroupId: 'current-pg' });
+            actions$(
+                of(
+                    ConnectorCanvasActions.clearBulletinsForProcessGroupSuccess({
+                        response: { processGroupId: 'current-pg', bulletinsCleared: 1 }
+                    })
+                )
+            );
+
+            const result = await firstValueFrom(effects.clearBulletinsForProcessGroupSuccess$);
+
+            expect(result).toEqual(ConnectorCanvasActions.reloadConnectorFlow());
+        });
+
+        it('reloads only the child process group when a child was cleared', async () => {
+            const { effects, actions$ } = await setup({ processGroupId: 'current-pg' });
+            actions$(
+                of(
+                    ConnectorCanvasActions.clearBulletinsForProcessGroupSuccess({
+                        response: { processGroupId: 'child-pg', bulletinsCleared: 1 }
+                    })
+                )
+            );
+
+            const result = await firstValueFrom(effects.clearBulletinsForProcessGroupSuccess$);
+
+            expect(result).toEqual(ConnectorCanvasActions.loadChildProcessGroup({ processGroupId: 'child-pg' }));
+        });
+    });
+
     describe('component create', () => {
         const baseRequest = {
             revision: { version: 0 as const, clientId: 'client-1' },
@@ -3204,6 +3406,359 @@ describe('ConnectorCanvasEffects', () => {
 
             expect(actions).toEqual([]);
             expect(mockConnectorEditService.deleteComponent).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('Remote Process Group refresh', () => {
+        const request: RefreshRemoteProcessGroupRequest = {
+            connectorId: 'connector-1',
+            processGroupId: 'child-pg',
+            id: 'rpg-1',
+            refreshTimestamp: 'T1'
+        };
+
+        function remoteProcessGroup(flowRefreshed: string) {
+            return makeRemoteProcessGroup('rpg-1', {
+                component: makeRemoteProcessGroupDto({ id: 'rpg-1', flowRefreshed })
+            });
+        }
+
+        function refreshing() {
+            const current = remoteProcessGroup('T1');
+            return { ...current, component: { ...current.component!, flowRefreshed: 'Refreshing...' } };
+        }
+
+        async function refreshSetup(details: RefreshRemoteProcessGroupPollingDetailsRequest | null) {
+            const context = await setup();
+            context.store.overrideSelector(selectRefreshRpgDetails, details);
+            context.store.refreshState();
+            return context;
+        }
+
+        it('reads the Remote Process Group when a refresh is requested', async () => {
+            const { effects, actions$ } = await refreshSetup(null);
+            actions$(of(ConnectorCanvasActions.requestRefreshRemoteProcessGroup({ request })));
+
+            const actions = await firstValueFrom(effects.requestRefreshRemoteProcessGroup$.pipe(toArray()));
+
+            expect(actions).toEqual([ConnectorCanvasActions.refreshRemoteProcessGroup()]);
+        });
+
+        describe('refreshRemoteProcessGroup$', () => {
+            it('ends the session and reloads connections when the timestamp changed', async () => {
+                const { effects, actions$, mockConnectorEditService } = await refreshSetup({ request, polling: true });
+                const refreshed = remoteProcessGroup('T2');
+                mockConnectorEditService.getComponent.mockReturnValue(of(refreshed));
+                actions$(of(ConnectorCanvasActions.refreshRemoteProcessGroup()));
+
+                const actions = await firstValueFrom(effects.refreshRemoteProcessGroup$.pipe(toArray()));
+
+                expect(mockConnectorEditService.getComponent).toHaveBeenCalledWith(
+                    ComponentType.RemoteProcessGroup,
+                    'rpg-1'
+                );
+                expect(actions).toEqual([
+                    ConnectorCanvasActions.loadRemoteProcessGroupSuccess({
+                        id: 'rpg-1',
+                        remoteProcessGroup: refreshed
+                    }),
+                    ConnectorCanvasActions.loadConnectionsForComponent({ id: 'rpg-1' }),
+                    ConnectorCanvasActions.stopRemoteProcessGroupPolling()
+                ]);
+            });
+
+            it('shows Refreshing and starts polling when the timestamp is unchanged', async () => {
+                const { effects, actions$, mockConnectorEditService } = await refreshSetup({ request, polling: false });
+                mockConnectorEditService.getComponent.mockReturnValue(of(remoteProcessGroup('T1')));
+                actions$(of(ConnectorCanvasActions.refreshRemoteProcessGroup()));
+
+                const actions = await firstValueFrom(effects.refreshRemoteProcessGroup$.pipe(toArray()));
+
+                expect(actions).toEqual([
+                    ConnectorCanvasActions.loadRemoteProcessGroupSuccess({
+                        id: 'rpg-1',
+                        remoteProcessGroup: refreshing()
+                    }),
+                    ConnectorCanvasActions.startRemoteProcessGroupPolling()
+                ]);
+            });
+
+            it('does not start polling again while already polling', async () => {
+                const { effects, actions$, mockConnectorEditService } = await refreshSetup({ request, polling: true });
+                mockConnectorEditService.getComponent.mockReturnValue(of(remoteProcessGroup('T1')));
+                actions$(of(ConnectorCanvasActions.refreshRemoteProcessGroup()));
+
+                const actions = await firstValueFrom(effects.refreshRemoteProcessGroup$.pipe(toArray()));
+
+                expect(actions).toEqual([
+                    ConnectorCanvasActions.loadRemoteProcessGroupSuccess({
+                        id: 'rpg-1',
+                        remoteProcessGroup: refreshing()
+                    })
+                ]);
+            });
+
+            it('ignores a refresh without a session', async () => {
+                const { effects, actions$, mockConnectorEditService } = await refreshSetup(null);
+                actions$(of(ConnectorCanvasActions.refreshRemoteProcessGroup()));
+
+                const actions = await firstValueFrom(effects.refreshRemoteProcessGroup$.pipe(toArray()));
+
+                expect(actions).toEqual([]);
+                expect(mockConnectorEditService.getComponent).not.toHaveBeenCalled();
+            });
+
+            it('ends the session and shows a banner when the read fails', async () => {
+                const { effects, actions$, mockConnectorEditService } = await refreshSetup({ request, polling: true });
+                mockConnectorEditService.getComponent.mockReturnValue(
+                    throwError(() => new HttpErrorResponse({ status: 409 }))
+                );
+                actions$(of(ConnectorCanvasActions.refreshRemoteProcessGroup()));
+
+                const actions = await firstValueFrom(effects.refreshRemoteProcessGroup$.pipe(toArray()));
+
+                expect(actions).toEqual([
+                    ConnectorCanvasActions.stopRemoteProcessGroupPolling(),
+                    ErrorActions.addBannerError({
+                        errorContext: { errors: ['Error message'], context: ErrorContextKey.CONNECTOR_CANVAS }
+                    })
+                ]);
+            });
+
+            it.each([
+                ['polling stops', ConnectorCanvasActions.stopRemoteProcessGroupPolling()],
+                ['the canvas resets', resetConnectorCanvasState()],
+                [
+                    'another process group loads',
+                    loadConnectorFlow({ connectorId: 'connector-1', processGroupId: 'other' })
+                ],
+                [
+                    'another connector loads',
+                    loadConnectorFlow({ connectorId: 'connector-2', processGroupId: 'child-pg' })
+                ]
+            ])('cancels an in-flight read when %s', async (_label, teardown) => {
+                const { effects, actions$, mockConnectorEditService } = await refreshSetup({ request, polling: true });
+                const response$ = new Subject<ConnectorCanvasComponentEntity>();
+                mockConnectorEditService.getComponent.mockReturnValue(response$);
+                const actionSubject = new Subject<Action>();
+                actions$(actionSubject.asObservable());
+                const emitted: Action[] = [];
+                effects.refreshRemoteProcessGroup$.subscribe((action) => emitted.push(action));
+
+                actionSubject.next(ConnectorCanvasActions.refreshRemoteProcessGroup());
+                actionSubject.next(teardown);
+                response$.next(remoteProcessGroup('T2'));
+
+                expect(emitted).toEqual([]);
+            });
+
+            it('keeps an in-flight read when the same flow reloads', async () => {
+                const { effects, actions$, mockConnectorEditService } = await refreshSetup({ request, polling: true });
+                const response$ = new Subject<ConnectorCanvasComponentEntity>();
+                mockConnectorEditService.getComponent.mockReturnValue(response$);
+                const actionSubject = new Subject<Action>();
+                actions$(actionSubject.asObservable());
+                const emitted: Action[] = [];
+                effects.refreshRemoteProcessGroup$.subscribe((action) => emitted.push(action));
+
+                actionSubject.next(ConnectorCanvasActions.refreshRemoteProcessGroup());
+                actionSubject.next(loadConnectorFlow({ connectorId: 'connector-1', processGroupId: 'child-pg' }));
+                response$.next(remoteProcessGroup('T1'));
+
+                expect(emitted).toEqual([
+                    ConnectorCanvasActions.loadRemoteProcessGroupSuccess({
+                        id: 'rpg-1',
+                        remoteProcessGroup: refreshing()
+                    })
+                ]);
+            });
+        });
+
+        describe('startRemoteProcessGroupPolling$', () => {
+            beforeEach(() => {
+                vi.useFakeTimers();
+            });
+
+            afterEach(() => {
+                vi.useRealTimers();
+            });
+
+            async function pollingSetup(details: RefreshRemoteProcessGroupPollingDetailsRequest | null) {
+                const context = await refreshSetup(details);
+                const actionSubject = new Subject<Action>();
+                context.actions$(actionSubject.asObservable());
+                const emitted: Action[] = [];
+                const subscription = context.effects.startRemoteProcessGroupPolling$.subscribe((action) =>
+                    emitted.push(action)
+                );
+                return { actionSubject, emitted, subscription };
+            }
+
+            it('refreshes every 3 seconds', async () => {
+                const { actionSubject, emitted, subscription } = await pollingSetup({ request, polling: false });
+
+                actionSubject.next(ConnectorCanvasActions.startRemoteProcessGroupPolling());
+                await vi.advanceTimersByTimeAsync(6000);
+                subscription.unsubscribe();
+
+                expect(emitted).toEqual([
+                    ConnectorCanvasActions.refreshRemoteProcessGroup(),
+                    ConnectorCanvasActions.refreshRemoteProcessGroup()
+                ]);
+            });
+
+            it('keeps a single interval when polling starts twice', async () => {
+                const { actionSubject, emitted, subscription } = await pollingSetup({ request, polling: false });
+
+                actionSubject.next(ConnectorCanvasActions.startRemoteProcessGroupPolling());
+                actionSubject.next(ConnectorCanvasActions.startRemoteProcessGroupPolling());
+                await vi.advanceTimersByTimeAsync(3000);
+                subscription.unsubscribe();
+
+                expect(emitted).toEqual([ConnectorCanvasActions.refreshRemoteProcessGroup()]);
+            });
+
+            it('ends the session with a banner when the remote never refreshes', async () => {
+                const { actionSubject, emitted, subscription } = await pollingSetup({ request, polling: false });
+
+                actionSubject.next(ConnectorCanvasActions.startRemoteProcessGroupPolling());
+                await vi.advanceTimersByTimeAsync(3000 * (MAX_REMOTE_PROCESS_GROUP_REFRESH_POLLS + 1));
+                actionSubject.next(ConnectorCanvasActions.stopRemoteProcessGroupPolling());
+                await vi.advanceTimersByTimeAsync(9000);
+                subscription.unsubscribe();
+
+                expect(emitted).toHaveLength(MAX_REMOTE_PROCESS_GROUP_REFRESH_POLLS + 2);
+                expect(emitted.slice(-2)).toEqual([
+                    ErrorActions.addBannerError({
+                        errorContext: {
+                            errors: [
+                                'The Remote Process Group refresh did not complete. Try again once the remote instance is reachable.'
+                            ],
+                            context: ErrorContextKey.CONNECTOR_CANVAS
+                        }
+                    }),
+                    ConnectorCanvasActions.stopRemoteProcessGroupPolling()
+                ]);
+            });
+
+            it('does not poll without a session', async () => {
+                const { actionSubject, emitted, subscription } = await pollingSetup(null);
+
+                actionSubject.next(ConnectorCanvasActions.startRemoteProcessGroupPolling());
+                await vi.advanceTimersByTimeAsync(9000);
+                subscription.unsubscribe();
+
+                expect(emitted).toEqual([]);
+            });
+
+            it.each([
+                ['polling stops', ConnectorCanvasActions.stopRemoteProcessGroupPolling()],
+                ['the canvas resets', resetConnectorCanvasState()],
+                [
+                    'another process group loads',
+                    loadConnectorFlow({ connectorId: 'connector-1', processGroupId: 'other' })
+                ],
+                [
+                    'another connector loads',
+                    loadConnectorFlow({ connectorId: 'connector-2', processGroupId: 'child-pg' })
+                ]
+            ])('stops polling when %s', async (_label, teardown) => {
+                const { actionSubject, emitted, subscription } = await pollingSetup({ request, polling: false });
+
+                actionSubject.next(ConnectorCanvasActions.startRemoteProcessGroupPolling());
+                await vi.advanceTimersByTimeAsync(3000);
+                actionSubject.next(teardown);
+                await vi.advanceTimersByTimeAsync(9000);
+                subscription.unsubscribe();
+
+                expect(emitted).toEqual([ConnectorCanvasActions.refreshRemoteProcessGroup()]);
+            });
+
+            it('keeps polling when the same flow reloads', async () => {
+                const { actionSubject, emitted, subscription } = await pollingSetup({ request, polling: false });
+
+                actionSubject.next(ConnectorCanvasActions.startRemoteProcessGroupPolling());
+                actionSubject.next(loadConnectorFlow({ connectorId: 'connector-1', processGroupId: 'child-pg' }));
+                await vi.advanceTimersByTimeAsync(3000);
+                subscription.unsubscribe();
+
+                expect(emitted).toEqual([ConnectorCanvasActions.refreshRemoteProcessGroup()]);
+            });
+        });
+
+        describe('loadConnectionsForComponent$', () => {
+            it('reloads connections whose endpoint is inside the Remote Process Group', async () => {
+                const { effects, actions$, store } = await setup();
+                store.overrideSelector(selectConnections, [
+                    makeConnectionEntity('from-rpg', {
+                        sourceId: 'remote-output-port',
+                        sourceGroupId: 'rpg-1',
+                        destinationGroupId: 'child-pg'
+                    }),
+                    makeConnectionEntity('to-rpg', {
+                        sourceGroupId: 'child-pg',
+                        destinationId: 'remote-input-port',
+                        destinationGroupId: 'rpg-1'
+                    }),
+                    makeConnectionEntity('unrelated', { sourceGroupId: 'child-pg', destinationGroupId: 'child-pg' })
+                ]);
+                store.refreshState();
+                actions$(of(ConnectorCanvasActions.loadConnectionsForComponent({ id: 'rpg-1' })));
+
+                const actions = await firstValueFrom(effects.loadConnectionsForComponent$.pipe(toArray()));
+
+                expect(actions).toEqual([
+                    ConnectorCanvasActions.loadConnection({ id: 'from-rpg' }),
+                    ConnectorCanvasActions.loadConnection({ id: 'to-rpg' })
+                ]);
+            });
+
+            it('reloads connections whose endpoint is the component itself', async () => {
+                const { effects, actions$, store } = await setup();
+                store.overrideSelector(selectConnections, [
+                    makeConnectionEntity('from-processor', {
+                        sourceId: 'proc-1',
+                        sourceGroupId: 'child-pg',
+                        destinationGroupId: 'child-pg'
+                    })
+                ]);
+                store.refreshState();
+                actions$(of(ConnectorCanvasActions.loadConnectionsForComponent({ id: 'proc-1' })));
+
+                const actions = await firstValueFrom(effects.loadConnectionsForComponent$.pipe(toArray()));
+
+                expect(actions).toEqual([ConnectorCanvasActions.loadConnection({ id: 'from-processor' })]);
+            });
+        });
+
+        describe('loadConnection$', () => {
+            it('reads the connection through the connector edit service', async () => {
+                const { effects, actions$, mockConnectorEditService } = await setup();
+                const connection = makeConnectionEntity('conn-1', { revision: { version: 2 } });
+                mockConnectorEditService.getComponent.mockReturnValue(of(connection));
+                actions$(of(ConnectorCanvasActions.loadConnection({ id: 'conn-1' })));
+
+                const actions = await firstValueFrom(effects.loadConnection$.pipe(toArray()));
+
+                expect(mockConnectorEditService.getComponent).toHaveBeenCalledWith(ComponentType.Connection, 'conn-1');
+                expect(actions).toEqual([ConnectorCanvasActions.loadConnectionSuccess({ id: 'conn-1', connection })]);
+            });
+
+            it('shows a banner when the read fails', async () => {
+                const { effects, actions$, mockConnectorEditService } = await setup();
+                mockConnectorEditService.getComponent.mockReturnValue(
+                    throwError(() => new HttpErrorResponse({ status: 500 }))
+                );
+                actions$(of(ConnectorCanvasActions.loadConnection({ id: 'conn-1' })));
+
+                const actions = await firstValueFrom(effects.loadConnection$.pipe(toArray()));
+
+                expect(actions).toEqual([
+                    ErrorActions.addBannerError({
+                        errorContext: { errors: ['Error message'], context: ErrorContextKey.CONNECTOR_CANVAS }
+                    })
+                ]);
+            });
         });
     });
 });

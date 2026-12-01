@@ -32,6 +32,8 @@ import {
 } from '@nifi/shared';
 import {
     BreadcrumbEntity,
+    ClearBulletinsRequest,
+    ClearBulletinsResponse,
     DisableComponentRequest,
     EditConnectionDialogRequest,
     EnableComponentRequest,
@@ -45,12 +47,16 @@ import type {
     ConnectorCanvasComponentEntity,
     ConnectorCanvasCreatedComponent,
     ConnectorCanvasCreateRequest,
-    ConnectorCanvasDeleteRequest
+    ConnectorCanvasDeleteRequest,
+    RefreshRemoteProcessGroupRequest
 } from './index';
 import {
+    ClearBulletinsForGroupRequest,
+    ClearBulletinsForGroupResponse,
     ConnectionEndpointReconnectDestination,
     DisableProcessGroupRequest,
     EnableProcessGroupRequest,
+    GoToRemoteProcessGroupRequest,
     RunOnceRequest,
     StartProcessGroupRequest,
     StopProcessGroupRequest,
@@ -723,4 +729,65 @@ export const loadConnectionEndpointSuccess = createAction(
     }>()
 );
 
+// --- Remote Process Group refresh ---
+// The server refreshes a Remote Process Group in the background. The canvas polls the
+// Remote Process Group until its flowRefreshed timestamp changes, then reloads the
+// connections attached to it.
+
+export const requestRefreshRemoteProcessGroup = createAction(
+    '[Connector Canvas] Request Refresh Remote Process Group',
+    props<{ request: RefreshRemoteProcessGroupRequest }>()
+);
+
+export const refreshRemoteProcessGroup = createAction('[Connector Canvas] Refresh Remote Process Group');
+
+export const startRemoteProcessGroupPolling = createAction('[Connector Canvas] Start Remote Process Group Polling');
+
+export const stopRemoteProcessGroupPolling = createAction('[Connector Canvas] Stop Remote Process Group Polling');
+
+export const loadRemoteProcessGroupSuccess = createAction(
+    '[Connector Canvas] Load Remote Process Group Success',
+    props<{ id: string; remoteProcessGroup: RemoteProcessGroupEntity }>()
+);
+
+export const loadConnectionsForComponent = createAction(
+    '[Connector Canvas] Load Connections For Component',
+    props<{ id: string }>()
+);
+
+export const loadConnection = createAction('[Connector Canvas] Load Connection', props<{ id: string }>());
+
+export const loadConnectionSuccess = createAction(
+    '[Connector Canvas] Load Connection Success',
+    props<{ id: string; connection: ConnectionEntity }>()
+);
+
 export const resetConnectorCanvasState = createAction('[Connector Canvas] Reset State');
+
+/**
+ * Opens the configured target URI of a Remote Process Group in a new browser tab.
+ */
+export const goToRemoteProcessGroup = createAction(
+    '[Connector Canvas] Go To Remote Process Group',
+    props<{ request: GoToRemoteProcessGroupRequest }>()
+);
+
+export const clearBulletinsForComponent = createAction(
+    '[Connector Canvas] Clear Bulletins For Component',
+    props<{ request: ClearBulletinsRequest }>()
+);
+
+export const clearBulletinsForComponentSuccess = createAction(
+    '[Connector Canvas] Clear Bulletins For Component Success',
+    props<{ response: ClearBulletinsResponse }>()
+);
+
+export const clearBulletinsForProcessGroup = createAction(
+    '[Connector Canvas] Clear Bulletins For Process Group',
+    props<{ request: ClearBulletinsForGroupRequest }>()
+);
+
+export const clearBulletinsForProcessGroupSuccess = createAction(
+    '[Connector Canvas] Clear Bulletins For Process Group Success',
+    props<{ response: ClearBulletinsForGroupResponse }>()
+);

@@ -21,8 +21,8 @@ import { Store } from '@ngrx/store';
 import { NiFiState } from '../index';
 import { StatusHistoryService } from '../../service/status-history.service';
 import * as StatusHistoryActions from './status-history.actions';
-import { StatusHistoryRequest } from './index';
-import { catchError, filter, from, map, of, switchMap, tap } from 'rxjs';
+import { StatusHistoryEntity, StatusHistoryRequest } from './index';
+import { catchError, filter, from, map, Observable, of, switchMap, tap } from 'rxjs';
 import { MatDialog } from '@angular/material/dialog';
 import { StatusHistory } from '../../ui/common/status-history/status-history.component';
 import * as ErrorActions from '../../state/error/error.actions';
@@ -45,23 +45,19 @@ export class StatusHistoryEffects {
             filter((request) => !!request.componentId && !!request.componentType),
             switchMap((request: StatusHistoryRequest) =>
                 from(
-                    this.statusHistoryService
-                        .getComponentStatusHistory(request.componentType, request.componentId)
-                        .pipe(
-                            map((response: any) =>
-                                StatusHistoryActions.reloadStatusHistorySuccess({
-                                    response: {
-                                        statusHistory: {
-                                            canRead: response.canRead,
-                                            statusHistory: response.statusHistory
-                                        }
+                    this.getComponentStatusHistory(request).pipe(
+                        map((response: StatusHistoryEntity) =>
+                            StatusHistoryActions.reloadStatusHistorySuccess({
+                                response: {
+                                    statusHistory: {
+                                        canRead: response.canRead,
+                                        statusHistory: response.statusHistory
                                     }
-                                })
-                            ),
-                            catchError((errorResponse: HttpErrorResponse) =>
-                                this.bannerOrFullScreenError(errorResponse)
-                            )
-                        )
+                                }
+                            })
+                        ),
+                        catchError((errorResponse: HttpErrorResponse) => this.bannerOrFullScreenError(errorResponse))
+                    )
                 )
             )
         )
@@ -98,24 +94,20 @@ export class StatusHistoryEffects {
             map((action) => action.request),
             switchMap((request) =>
                 from(
-                    this.statusHistoryService
-                        .getComponentStatusHistory(request.componentType, request.componentId)
-                        .pipe(
-                            map((response: any) =>
-                                StatusHistoryActions.loadStatusHistorySuccess({
-                                    request,
-                                    response: {
-                                        statusHistory: {
-                                            canRead: response.canRead,
-                                            statusHistory: response.statusHistory
-                                        }
+                    this.getComponentStatusHistory(request).pipe(
+                        map((response: StatusHistoryEntity) =>
+                            StatusHistoryActions.loadStatusHistorySuccess({
+                                request,
+                                response: {
+                                    statusHistory: {
+                                        canRead: response.canRead,
+                                        statusHistory: response.statusHistory
                                     }
-                                })
-                            ),
-                            catchError((errorResponse: HttpErrorResponse) =>
-                                this.snackBarOrFullScreenError(errorResponse)
-                            )
-                        )
+                                }
+                            })
+                        ),
+                        catchError((errorResponse: HttpErrorResponse) => this.snackBarOrFullScreenError(errorResponse))
+                    )
                 )
             )
         )
@@ -208,6 +200,17 @@ export class StatusHistoryEffects {
             )
         )
     );
+
+    private getComponentStatusHistory(request: StatusHistoryRequest): Observable<StatusHistoryEntity> {
+        const statusHistory$ = request.connectorId
+            ? this.statusHistoryService.getConnectorComponentStatusHistory(
+                  request.connectorId,
+                  request.componentType,
+                  request.componentId
+              )
+            : this.statusHistoryService.getComponentStatusHistory(request.componentType, request.componentId);
+        return statusHistory$ as Observable<StatusHistoryEntity>;
+    }
 
     private bannerOrFullScreenError(errorResponse: HttpErrorResponse) {
         if (this.errorHelper.showErrorInContext(errorResponse.status)) {

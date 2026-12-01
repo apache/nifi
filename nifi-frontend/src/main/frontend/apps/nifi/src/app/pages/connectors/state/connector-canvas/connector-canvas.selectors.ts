@@ -102,6 +102,13 @@ export const selectError = createSelector(selectConnectorCanvasState, (state) =>
 
 export const selectSaving = createSelector(selectConnectorCanvasState, (state) => state.saving);
 
+export const selectRefreshRpgDetails = createSelector(selectConnectorCanvasState, (state) => state.refreshRpgDetails);
+
+export const selectRefreshingRemoteProcessGroupId = createSelector(
+    selectRefreshRpgDetails,
+    (details) => details?.request.id ?? null
+);
+
 /**
  * Flow-level permissions for the current process group, from
  * `ProcessGroupFlowEntity.permissions` on `loadConnectorFlowSuccess`.

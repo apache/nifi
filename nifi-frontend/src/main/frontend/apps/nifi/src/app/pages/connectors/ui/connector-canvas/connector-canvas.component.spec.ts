@@ -1160,13 +1160,15 @@ describe('ConnectorCanvasComponent', () => {
 
                 const items = menu!.menuItems.filter((item) => !item.isSeparator);
                 expect(items.map((i) => i.text)).toEqual([
+                    'Refresh',
+                    'Leave Group',
+                    'Controller Services',
                     'Start',
                     'Stop',
                     'Enable',
                     'Disable',
-                    'Refresh',
-                    'Leave Group',
-                    'Controller Services',
+                    'View Status History',
+                    'Clear Bulletins',
                     'Download Flow Definition',
                     'Empty All Queues',
                     'Drain',
@@ -1186,23 +1188,30 @@ describe('ConnectorCanvasComponent', () => {
 
                 const items = menu!.menuItems.filter((item) => !item.isSeparator);
                 expect(items.map((i) => i.text)).toEqual([
+                    'View Configuration',
+                    'Advanced',
+                    'Controller Services',
+                    'Enter Group',
                     'Start',
                     'Stop',
-                    'Enable',
-                    'Disable',
                     'Run Once',
                     'Terminate',
-                    'Advanced',
-                    'View Configuration',
-                    'Enter Group',
+                    'Enable',
+                    'Disable',
+                    'Enable Transmission',
+                    'Disable Transmission',
                     'View Data Provenance',
+                    'View Status History',
                     'View State',
                     'List Queue',
+                    'Refresh Remote',
+                    'Align',
+                    'Center In View',
+                    'Clear Bulletins',
+                    'Go To',
+                    'Download Flow Definition',
                     'Empty Queue',
                     'Empty All Queues',
-                    'Controller Services',
-                    'Download Flow Definition',
-                    'Center In View',
                     'Delete'
                 ]);
             }));
@@ -2859,8 +2868,8 @@ describe('ConnectorCanvasComponent', () => {
             expect(dispatchSpy).toHaveBeenCalledWith(connectorProvenanceLoadLatest({ componentId: 'proc-88' }));
         }));
 
-        it('should dispatch openProvenanceEventDialog from onProvenanceViewDetails', fakeAsync(() => {
-            const { fixture, component, dispatchSpy } = setup();
+        it('should dispatch openProvenanceEventDialog with replay allowed in troubleshooting', fakeAsync(() => {
+            const { fixture, component, dispatchSpy } = setup({ connectorState: 'TROUBLESHOOTING' });
             fixture.detectChanges();
             tick();
             dispatchSpy.mockClear();
@@ -2868,7 +2877,20 @@ describe('ConnectorCanvasComponent', () => {
             component.onProvenanceViewDetails(SAMPLE_EVENT);
 
             expect(dispatchSpy).toHaveBeenCalledWith(
-                connectorProvenanceOpenEventDialog({ request: { event: SAMPLE_EVENT } })
+                connectorProvenanceOpenEventDialog({ request: { event: SAMPLE_EVENT, canReplay: true } })
+            );
+        }));
+
+        it('should dispatch openProvenanceEventDialog with replay disallowed outside troubleshooting', fakeAsync(() => {
+            const { fixture, component, dispatchSpy } = setup({ connectorState: 'RUNNING' });
+            fixture.detectChanges();
+            tick();
+            dispatchSpy.mockClear();
+
+            component.onProvenanceViewDetails(SAMPLE_EVENT);
+
+            expect(dispatchSpy).toHaveBeenCalledWith(
+                connectorProvenanceOpenEventDialog({ request: { event: SAMPLE_EVENT, canReplay: false } })
             );
         }));
 

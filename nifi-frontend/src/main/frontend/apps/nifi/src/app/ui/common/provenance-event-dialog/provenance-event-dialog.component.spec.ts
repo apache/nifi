@@ -85,4 +85,24 @@ describe('ProvenanceEventDialog', () => {
     it('should create', () => {
         expect(component).toBeTruthy();
     });
+
+    it('should allow replay by default', () => {
+        expect(component.canReplay).toBe(true);
+    });
+
+    it('should not allow replay when the request disallows it', () => {
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({
+            imports: [ProvenanceEventDialog, NoopAnimationsModule],
+            providers: [
+                { provide: MAT_DIALOG_DATA, useValue: { ...data, canReplay: false } },
+                { provide: MatDialogRef, useValue: null }
+            ]
+        });
+
+        const restricted = TestBed.createComponent(ProvenanceEventDialog);
+        restricted.detectChanges();
+
+        expect(restricted.componentInstance.canReplay).toBe(false);
+    });
 });

@@ -844,7 +844,7 @@ export class ConnectorCanvasComponent implements OnInit, OnDestroy {
     onProvenanceViewDetails(event: ProvenanceEvent): void {
         this.store.dispatch(
             ConnectorProvenanceActions.openProvenanceEventDialog({
-                request: { event }
+                request: { event, canReplay: this.inTroubleshooting() }
             })
         );
     }

@@ -16,7 +16,12 @@
  */
 
 import { ComponentType, ProcessorEntity } from '@nifi/shared';
-import { selectConnectorCanvasSelectedComponents, selectMaxLabelZIndex } from './connector-canvas.selectors';
+import {
+    selectConnectorCanvasSelectedComponents,
+    selectMaxLabelZIndex,
+    selectRefreshingRemoteProcessGroupId,
+    selectRefreshRpgDetails
+} from './connector-canvas.selectors';
 import { initialConnectorCanvasState } from './index';
 import { makeLabel } from '../../testing/connector-canvas-entity-fixtures';
 
@@ -64,6 +69,27 @@ describe('selectConnectorCanvasSelectedComponents', () => {
 
     it('returns an empty selection when the route has no selected component parameters', () => {
         expect(project({ processGroupId: 'pg-1' }, [processor('processor-1')])).toEqual([]);
+    });
+});
+
+describe('Remote Process Group refresh selectors', () => {
+    const details = {
+        request: { connectorId: 'connector-1', processGroupId: 'pg-1', id: 'rpg-1', refreshTimestamp: 'then' },
+        polling: true
+    };
+
+    it('selects the refresh session', () => {
+        expect(selectRefreshRpgDetails.projector({ ...initialConnectorCanvasState, refreshRpgDetails: details })).toBe(
+            details
+        );
+    });
+
+    it('selects the id of the refreshing Remote Process Group', () => {
+        expect(selectRefreshingRemoteProcessGroupId.projector(details)).toBe('rpg-1');
+    });
+
+    it('selects null when no refresh is active', () => {
+        expect(selectRefreshingRemoteProcessGroupId.projector(null)).toBeNull();
     });
 });
 

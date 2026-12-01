@@ -110,6 +110,27 @@ export function getStoppable(components: SelectionTarget[]): SelectionTarget[] {
     );
 }
 
+export function areAllRemoteProcessGroups(components: SelectionTarget[]): boolean {
+    return (
+        components.length > 0 &&
+        components.every((component) => component.ui.componentType === ComponentType.RemoteProcessGroup)
+    );
+}
+
+export function areAllStartTransmitting(components: SelectionTarget[]): boolean {
+    return (
+        components.length > 0 &&
+        components.every((component) => canStartTransmitting(component.entity, component.ui.componentType))
+    );
+}
+
+export function areAllStopTransmitting(components: SelectionTarget[]): boolean {
+    return (
+        components.length > 0 &&
+        components.every((component) => canStopTransmitting(component.entity, component.ui.componentType))
+    );
+}
+
 export function areAnyRunnable(components: SelectionTarget[]): boolean {
     return getStartable(components).length > 0;
 }

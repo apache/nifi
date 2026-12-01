@@ -47,6 +47,7 @@ describe('ProvenancePreview', () => {
         error?: string | null;
         connectedToCluster?: boolean;
         contentViewerAvailable?: boolean;
+        canReplay?: boolean;
         storageKey?: string;
         collapsed?: boolean;
     }
@@ -90,6 +91,9 @@ describe('ProvenancePreview', () => {
         }
         if (options.contentViewerAvailable !== undefined) {
             fixture.componentRef.setInput('contentViewerAvailable', options.contentViewerAvailable);
+        }
+        if (options.canReplay !== undefined) {
+            fixture.componentRef.setInput('canReplay', options.canReplay);
         }
         if (options.storageKey !== undefined) {
             fixture.componentRef.setInput('storageKey', options.storageKey);
@@ -274,6 +278,32 @@ describe('ProvenancePreview', () => {
             component.replayClicked(event);
 
             expect(spy).toHaveBeenCalledWith(event);
+        });
+    });
+
+    describe('replay', () => {
+        async function openActionMenuText(canReplay?: boolean): Promise<string> {
+            const { fixture } = await setup({
+                status: 'success',
+                events: [createMockEvent()],
+                collapsed: false,
+                canReplay
+            });
+            fixture.nativeElement.querySelector('button[aria-label="Actions"]').click();
+            fixture.detectChanges();
+            await fixture.whenStable();
+            return document.querySelector('.mat-mdc-menu-panel')?.textContent ?? '';
+        }
+
+        it('offers replay by default', async () => {
+            expect(await openActionMenuText()).toContain('Replay');
+        });
+
+        it('hides replay when replay is not allowed', async () => {
+            const menuText = await openActionMenuText(false);
+
+            expect(menuText).toContain('View details');
+            expect(menuText).not.toContain('Replay');
         });
     });
 

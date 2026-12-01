@@ -23,7 +23,7 @@ import { Store } from '@ngrx/store';
 import { MatDialog } from '@angular/material/dialog';
 import { catchError, from, map, of, switchMap, takeUntil, tap } from 'rxjs';
 
-import { MEDIUM_DIALOG, XL_DIALOG } from '@nifi/shared';
+import { ConnectorEntity, MEDIUM_DIALOG, XL_DIALOG } from '@nifi/shared';
 import * as ConnectorProvenanceActions from './connector-provenance-preview.actions';
 import * as ErrorActions from '../../../../state/error/error.actions';
 import { ErrorHelper } from '../../../../service/error-helper.service';
@@ -34,6 +34,11 @@ import { selectAbout } from '../../../../state/about/about.selectors';
 import { Attribute } from '../../../../state/shared';
 import { NiFiState } from '../../../../state';
 import { ErrorContextKey } from '../../../../state/error';
+import { selectConnectorCanvasEntity } from '../connector-canvas-entity/connector-canvas-entity.selectors';
+
+function isTroubleshooting(connectorEntity: ConnectorEntity | null): boolean {
+    return connectorEntity?.component.state === 'TROUBLESHOOTING';
+}
 
 @Injectable()
 export class ConnectorProvenanceEffects {
@@ -186,9 +191,17 @@ export class ConnectorProvenanceEffects {
     replayEvent$ = createEffect(() =>
         this.actions$.pipe(
             ofType(ConnectorProvenanceActions.replayEvent),
-            map((action) => action.request),
-            switchMap((request) =>
-                this.provenanceService.replay(request.event.eventId, request.event.clusterNodeId).pipe(
+            concatLatestFrom(() => this.store.select(selectConnectorCanvasEntity)),
+            switchMap(([{ request }, connectorEntity]) => {
+                if (!isTroubleshooting(connectorEntity)) {
+                    return of(
+                        ErrorActions.snackBarError({
+                            error: 'Replay is only available while the connector is in troubleshooting.'
+                        })
+                    );
+                }
+
+                return this.provenanceService.replay(request.event.eventId, request.event.clusterNodeId).pipe(
                     map(() =>
                         ConnectorProvenanceActions.showOkDialog({
                             title: 'Provenance',
@@ -205,8 +218,8 @@ export class ConnectorProvenanceEffects {
                             })
                         )
                     )
-                )
-            )
+                );
+            })
         )
     );
 

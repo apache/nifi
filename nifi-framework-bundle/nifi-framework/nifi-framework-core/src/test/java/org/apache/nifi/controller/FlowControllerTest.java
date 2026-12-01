@@ -25,7 +25,9 @@ import org.apache.nifi.cluster.coordination.node.NodeConnectionStatus;
 import org.apache.nifi.cluster.protocol.DataFlow;
 import org.apache.nifi.cluster.protocol.NodeIdentifier;
 import org.apache.nifi.cluster.protocol.NodeProtocolSender;
+import org.apache.nifi.components.connector.ConnectorNode;
 import org.apache.nifi.components.connector.ConnectorRequestReplicator;
+import org.apache.nifi.components.connector.FrameworkFlowContext;
 import org.apache.nifi.components.state.StateManagerProvider;
 import org.apache.nifi.controller.leader.election.LeaderElectionManager;
 import org.apache.nifi.controller.metrics.ComponentMetricReporter;
@@ -35,6 +37,8 @@ import org.apache.nifi.controller.serialization.FlowSynchronizer;
 import org.apache.nifi.controller.status.history.StatusHistoryRepository;
 import org.apache.nifi.events.VolatileBulletinRepository;
 import org.apache.nifi.groups.BundleUpdateStrategy;
+import org.apache.nifi.groups.ProcessGroup;
+import org.apache.nifi.groups.RemoteProcessGroup;
 import org.apache.nifi.nar.ExtensionDiscoveringManager;
 import org.apache.nifi.nar.StandardExtensionDiscoveringManager;
 import org.apache.nifi.nar.SystemBundle;
@@ -238,6 +242,27 @@ class FlowControllerTest {
 
         assertFalse(flowController.isPrimary());
         assertFalse(flowController.isClusterCoordinator());
+    }
+
+    @Test
+    void testFindAllRemoteProcessGroupsIncludesConnectorActiveFlows() {
+        final RemoteProcessGroup rootRemoteProcessGroup = mock(RemoteProcessGroup.class);
+        final ProcessGroup rootGroup = mock(ProcessGroup.class);
+        when(rootGroup.findAllRemoteProcessGroups()).thenReturn(List.of(rootRemoteProcessGroup));
+
+        final RemoteProcessGroup managedRemoteProcessGroup = mock(RemoteProcessGroup.class);
+        final ProcessGroup managedGroup = mock(ProcessGroup.class);
+        when(managedGroup.findAllRemoteProcessGroups()).thenReturn(List.of(managedRemoteProcessGroup));
+        final FrameworkFlowContext activeFlowContext = mock(FrameworkFlowContext.class);
+        when(activeFlowContext.getManagedProcessGroup()).thenReturn(managedGroup);
+        final ConnectorNode connector = mock(ConnectorNode.class);
+        when(connector.getActiveFlowContext()).thenReturn(activeFlowContext);
+
+        final ConnectorNode connectorWithoutActiveFlow = mock(ConnectorNode.class);
+
+        final List<RemoteProcessGroup> remoteProcessGroups = FlowController.findAllRemoteProcessGroups(rootGroup, List.of(connector, connectorWithoutActiveFlow));
+
+        assertEquals(List.of(rootRemoteProcessGroup, managedRemoteProcessGroup), remoteProcessGroups);
     }
 
     private FlowController createStandaloneFlowController() {

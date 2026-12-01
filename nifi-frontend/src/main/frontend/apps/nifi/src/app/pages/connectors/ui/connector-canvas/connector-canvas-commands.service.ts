@@ -19,6 +19,10 @@ import { Injectable, inject } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { ComponentType } from '@nifi/shared';
 import { Client } from '../../../../service/client.service';
+import { ContextMenuContext } from '../../../../ui/common/canvas/canvas.types';
+import { AlignAxis, buildAlignUpdates } from '../../../../ui/common/canvas/utils/align.utils';
+import { ClearBulletinsRequest } from '../../../../state/shared';
+import { ClearBulletinsForGroupRequest } from '../../../../state/flow-shared';
 import { SelectionTarget } from '../../../../ui/common/canvas/utils/selection.utils';
 import {
     getDisableable,
@@ -172,5 +176,43 @@ export class ConnectorCanvasCommands {
 
     openAdvancedProcessor(id: string): void {
         this.store.dispatch(ConnectorCanvasActions.navigateToAdvancedProcessorUi({ id }));
+    }
+
+    refreshRemote(connectorId: string, processGroupId: string, id: string, refreshTimestamp?: string): void {
+        this.store.dispatch(
+            ConnectorCanvasActions.requestRefreshRemoteProcessGroup({
+                request: { connectorId, processGroupId, id, refreshTimestamp }
+            })
+        );
+    }
+
+    align(context: ContextMenuContext, axis: AlignAxis): void {
+        if (!context.processGroupId) {
+            return;
+        }
+        const updates = buildAlignUpdates(
+            context.selectedComponents,
+            context.allConnections,
+            context.processGroupId,
+            axis,
+            (entity) => this.client.getRevision(entity)
+        );
+        if (updates.length > 0) {
+            this.store.dispatch(
+                ConnectorCanvasActions.updateComponentPositionsBulk({
+                    processGroupId: context.processGroupId,
+                    updates,
+                    delta: { x: 0, y: 0 }
+                })
+            );
+        }
+    }
+
+    clearBulletinsForComponent(request: ClearBulletinsRequest): void {
+        this.store.dispatch(ConnectorCanvasActions.clearBulletinsForComponent({ request }));
+    }
+
+    clearBulletinsForProcessGroup(request: ClearBulletinsForGroupRequest): void {
+        this.store.dispatch(ConnectorCanvasActions.clearBulletinsForProcessGroup({ request }));
     }
 }
