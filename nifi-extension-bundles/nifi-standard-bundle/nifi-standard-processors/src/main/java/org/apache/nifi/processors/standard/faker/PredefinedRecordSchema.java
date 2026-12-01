@@ -35,13 +35,13 @@ import java.sql.Time;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 
 /**
@@ -153,7 +153,7 @@ public enum PredefinedRecordSchema implements DescribedValue {
             values.put("customerName", generateNullableValue(nullPercentage, faker, f -> f.name().fullName()));
             values.put("customerEmail", generateNullableValue(nullPercentage, faker, f -> f.internet().emailAddress()));
 
-            Instant orderInstant = faker.timeAndDate().past(365, TimeUnit.DAYS);
+            Instant orderInstant = faker.timeAndDate().past(365, ChronoUnit.DAYS);
             values.put("orderDate", generateNullableValue(nullPercentage, faker, f -> new Date(orderInstant.toEpochMilli())));
             values.put("orderTime", generateNullableValue(nullPercentage, faker, f -> new Time(orderInstant.toEpochMilli())));
             values.put("orderDelivery", generateNullableValue(nullPercentage, faker, f -> new Timestamp(orderInstant.toEpochMilli())));
@@ -235,7 +235,7 @@ public enum PredefinedRecordSchema implements DescribedValue {
             values.put("additionalType", generateNullableValue(nullPercentage, faker, f ->
                     f.hacker().verb().toUpperCase() + "_" + f.hacker().noun().toUpperCase()));
 
-            Instant eventInstant = faker.timeAndDate().past(30, TimeUnit.DAYS);
+            Instant eventInstant = faker.timeAndDate().past(30, ChronoUnit.DAYS);
             values.put("startDate", generateNullableValue(nullPercentage, faker, f -> new Date(eventInstant.toEpochMilli())));
             values.put("startTime", generateNullableValue(nullPercentage, faker, f -> new Time(eventInstant.toEpochMilli())));
             values.put("endDate", generateNullableValue(nullPercentage, faker, f -> new Timestamp(eventInstant.toEpochMilli())));
@@ -262,7 +262,7 @@ public enum PredefinedRecordSchema implements DescribedValue {
             // Generate additionalProperty map using Faker providers
             Map<String, String> additionalProperty = new HashMap<>();
             additionalProperty.put("version", faker.app().version());
-            additionalProperty.put("environment", faker.options().option("dev", "staging", "prod"));
+            additionalProperty.put("environment", faker.selection().oneOf("dev", "staging", "prod"));
             // Use Faker's AWS provider for region
             additionalProperty.put("region", faker.aws().region());
             additionalProperty.put("correlationId", UUID.randomUUID().toString());
@@ -391,8 +391,8 @@ public enum PredefinedRecordSchema implements DescribedValue {
             values.put("inventoryLevel", generateNullableValue(nullPercentage, faker, f -> inventoryLevel));
             values.put("ratingValue", generateNullableValue(nullPercentage, faker, f -> f.number().randomDouble(1, 1, 5)));
             values.put("reviewCount", generateNullableValue(nullPercentage, faker, f -> f.number().numberBetween(0, 5000)));
-            values.put("dateCreated", generateNullableValue(nullPercentage, faker, f -> new Date(f.timeAndDate().past(365, TimeUnit.DAYS).toEpochMilli())));
-            values.put("dateModified", generateNullableValue(nullPercentage, faker, f -> new Timestamp(f.timeAndDate().past(30, TimeUnit.DAYS).toEpochMilli())));
+            values.put("dateCreated", generateNullableValue(nullPercentage, faker, f -> new Date(f.timeAndDate().past(365, ChronoUnit.DAYS).toEpochMilli())));
+            values.put("dateModified", generateNullableValue(nullPercentage, faker, f -> new Timestamp(f.timeAndDate().past(30, ChronoUnit.DAYS).toEpochMilli())));
 
             // Generate keywords array using Faker's marketing buzzwords
             int keywordCount = faker.number().numberBetween(0, 4);
@@ -571,10 +571,10 @@ public enum PredefinedRecordSchema implements DescribedValue {
             values.put("position", generateNullableValue(nullPercentage, faker, f -> (short) f.number().numberBetween(1, 1000)));
 
             // Date/Time types per schema.org
-            Instant pastInstant = faker.timeAndDate().past(365, TimeUnit.DAYS);
+            Instant pastInstant = faker.timeAndDate().past(365, ChronoUnit.DAYS);
             values.put("dateCreated", generateNullableValue(nullPercentage, faker, f -> new Date(pastInstant.toEpochMilli())));
-            values.put("lastLogin", generateNullableValue(nullPercentage, faker, f -> new Time(f.timeAndDate().past(1, TimeUnit.DAYS).toEpochMilli())));
-            values.put("dateModified", generateNullableValue(nullPercentage, faker, f -> new Timestamp(f.timeAndDate().past(7, TimeUnit.DAYS).toEpochMilli())));
+            values.put("lastLogin", generateNullableValue(nullPercentage, faker, f -> new Time(f.timeAndDate().past(1, ChronoUnit.DAYS).toEpochMilli())));
+            values.put("dateModified", generateNullableValue(nullPercentage, faker, f -> new Timestamp(f.timeAndDate().past(7, ChronoUnit.DAYS).toEpochMilli())));
 
             // Array of strings (keywords) using Faker's word provider
             int keywordCount = faker.number().numberBetween(1, 5);
@@ -596,7 +596,7 @@ public enum PredefinedRecordSchema implements DescribedValue {
             Map<String, String> additionalProperty = new HashMap<>();
             additionalProperty.put("source", faker.app().name().toLowerCase().replace(" ", "-"));
             additionalProperty.put("version", faker.app().version());
-            additionalProperty.put("environment", faker.options().option("dev", "staging", "prod"));
+            additionalProperty.put("environment", faker.selection().oneOf("dev", "staging", "prod"));
             // Use Faker's AWS provider for region
             additionalProperty.put("region", faker.aws().region());
             values.put("additionalProperty", generateNullableValue(nullPercentage, faker, f -> additionalProperty));
@@ -662,7 +662,7 @@ public enum PredefinedRecordSchema implements DescribedValue {
                     orderValues.put("totalPrice", faker.number().randomDouble(2, 10, 500));
                     // Use Faker's money provider for currency codes
                     orderValues.put("priceCurrency", faker.money().currencyCode());
-                    orderValues.put("orderDate", new Date(faker.timeAndDate().past(90, TimeUnit.DAYS).toEpochMilli()));
+                    orderValues.put("orderDate", new Date(faker.timeAndDate().past(90, ChronoUnit.DAYS).toEpochMilli()));
                     orderValues.put("isGift", faker.bool().bool());
                     orders[i] = new MapRecord(finalOrderSchema, orderValues);
                 }
