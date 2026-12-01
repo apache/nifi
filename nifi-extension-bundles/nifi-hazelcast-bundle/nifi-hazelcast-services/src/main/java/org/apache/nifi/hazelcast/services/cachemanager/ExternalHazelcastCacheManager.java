@@ -18,6 +18,7 @@ package org.apache.nifi.hazelcast.services.cachemanager;
 
 import com.hazelcast.core.HazelcastInstance;
 import org.apache.nifi.annotation.documentation.CapabilityDescription;
+import org.apache.nifi.annotation.documentation.DeprecationNotice;
 import org.apache.nifi.annotation.documentation.Tags;
 import org.apache.nifi.components.PropertyDescriptor;
 import org.apache.nifi.components.ValidationContext;
@@ -36,6 +37,7 @@ import java.util.concurrent.TimeUnit;
 
 @Tags({"hazelcast", "cache"})
 @CapabilityDescription("A service that provides cache instances backed by Hazelcast running outside of NiFi.")
+@DeprecationNotice(reason = "Hazelcast Community Edition bundles shaded third-party libraries that cannot be updated without a new Hazelcast release")
 public class ExternalHazelcastCacheManager extends IMapBasedHazelcastCacheManager {
 
     public static final PropertyDescriptor HAZELCAST_SERVER_ADDRESS = new PropertyDescriptor.Builder()

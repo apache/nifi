@@ -17,6 +17,7 @@
 package org.apache.nifi.hazelcast.services.cacheclient;
 
 import org.apache.nifi.annotation.documentation.CapabilityDescription;
+import org.apache.nifi.annotation.documentation.DeprecationNotice;
 import org.apache.nifi.annotation.documentation.Tags;
 import org.apache.nifi.annotation.lifecycle.OnDisabled;
 import org.apache.nifi.annotation.lifecycle.OnEnabled;
@@ -52,6 +53,13 @@ import java.util.concurrent.TimeUnit;
 @Tags({"hazelcast", "cache", "map"})
 @CapabilityDescription("An implementation of DistributedMapCacheClient that uses Hazelcast as the backing cache. This service relies on " +
         "an other controller service, manages the actual Hazelcast calls, set in Hazelcast Cache Manager.")
+@DeprecationNotice(
+        reason = "Hazelcast Community Edition bundles shaded third-party libraries that cannot be updated without a new Hazelcast release",
+        classNames = {
+                "org.apache.nifi.redis.service.RedisDistributedMapCacheClientService",
+                "org.apache.nifi.distributed.cache.client.MapCacheClientService"
+        }
+)
 public class HazelcastMapCacheClient extends AbstractControllerService implements AtomicDistributedMapCacheClient<Long> {
 
     public static final PropertyDescriptor HAZELCAST_CACHE_MANAGER = new PropertyDescriptor.Builder()

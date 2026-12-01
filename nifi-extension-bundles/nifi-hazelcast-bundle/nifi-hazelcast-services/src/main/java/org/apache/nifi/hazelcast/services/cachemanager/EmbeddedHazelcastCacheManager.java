@@ -22,6 +22,7 @@ import com.hazelcast.config.TcpIpConfig;
 import com.hazelcast.core.Hazelcast;
 import com.hazelcast.core.HazelcastInstance;
 import org.apache.nifi.annotation.documentation.CapabilityDescription;
+import org.apache.nifi.annotation.documentation.DeprecationNotice;
 import org.apache.nifi.annotation.documentation.Tags;
 import org.apache.nifi.components.AllowableValue;
 import org.apache.nifi.components.PropertyDescriptor;
@@ -45,6 +46,7 @@ import java.util.stream.Collectors;
 @Tags({"hazelcast", "cache"})
 @CapabilityDescription("A service that runs embedded Hazelcast and provides cache instances backed by that." +
         " The server does not ask for authentication, it is recommended to run it within secured network.")
+@DeprecationNotice(reason = "Hazelcast Community Edition bundles shaded third-party libraries that cannot be updated without a new Hazelcast release")
 public class EmbeddedHazelcastCacheManager extends IMapBasedHazelcastCacheManager {
 
     private static final int DEFAULT_HAZELCAST_PORT = 5701;
