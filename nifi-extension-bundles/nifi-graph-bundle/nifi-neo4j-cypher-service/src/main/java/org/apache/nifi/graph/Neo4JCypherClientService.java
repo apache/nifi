@@ -89,7 +89,7 @@ public class Neo4JCypherClientService extends AbstractControllerService implemen
 
     public static final PropertyDescriptor CONNECTION_TIMEOUT = new PropertyDescriptor.Builder()
             .name("Connection Timeout")
-            .description("The maximum time for establishing a connection to the Neo4j")
+            .description("The maximum time allowed to establish a connection to Neo4j")
             .defaultValue("5 seconds")
             .required(true)
             .addValidator(StandardValidators.TIME_PERIOD_VALIDATOR)
