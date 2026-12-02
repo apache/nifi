@@ -81,7 +81,7 @@ public class Neo4JCypherClientService extends AbstractControllerService implemen
 
     public static final PropertyDescriptor PASSWORD = new PropertyDescriptor.Builder()
             .name("Password")
-            .description("Password for Neo4J user. A dummy non-blank password is required even if it is disabled on the server.")
+            .description("Password for the Neo4J user. A dummy non-blank password is required even if it is disabled on the server.")
             .required(true)
             .sensitive(true)
             .addValidator(StandardValidators.NON_BLANK_VALIDATOR)
