@@ -22,6 +22,7 @@ import org.apache.nifi.security.ssl.StandardSslContextBuilder;
 import org.apache.nifi.util.NiFiProperties;
 import org.eclipse.jetty.alpn.server.ALPNServerConnectionFactory;
 import org.eclipse.jetty.http2.server.HTTP2ServerConnectionFactory;
+import org.eclipse.jetty.server.HttpConfiguration;
 import org.eclipse.jetty.server.HttpConnectionFactory;
 import org.eclipse.jetty.server.Server;
 import org.eclipse.jetty.server.ServerConnector;
@@ -47,6 +48,7 @@ import javax.security.auth.x500.X500Principal;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -133,6 +135,13 @@ class FrameworkServerConnectorFactoryTest {
         final ServerConnector serverConnector = factory.getServerConnector();
 
         assertHttpConnectionFactoryFound(serverConnector);
+
+        final long idleTimeout = serverConnector.getIdleTimeout();
+        assertNotSame(0, idleTimeout);
+
+        final HttpConnectionFactory connectionFactory = serverConnector.getConnectionFactory(HttpConnectionFactory.class);
+        final HttpConfiguration httpConfiguration = connectionFactory.getHttpConfiguration();
+        assertEquals(idleTimeout, httpConfiguration.getIdleTimeout());
     }
 
     @Test
