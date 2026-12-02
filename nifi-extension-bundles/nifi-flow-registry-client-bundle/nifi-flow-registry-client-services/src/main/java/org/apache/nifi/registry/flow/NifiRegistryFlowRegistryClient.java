@@ -53,7 +53,7 @@ public class NifiRegistryFlowRegistryClient extends AbstractFlowRegistryClient {
     static final PropertyDescriptor SSL_CONTEXT_SERVICE = new PropertyDescriptor.Builder()
             .name("ssl-context-service")
             .displayName("SSL Context Service")
-            .description("Specifies the SSL Context Service to use for communicating with NiFiRegistry")
+            .description("Specifies the SSL Context Service to use for communicating with NiFi Registry")
             .required(false)
             .identifiesControllerService(SSLContextProvider.class)
             .build();

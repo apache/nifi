@@ -46,15 +46,15 @@ import java.util.concurrent.TimeUnit;
 @InputRequirement(Requirement.INPUT_REQUIRED)
 @CapabilityDescription("Looks up ISP information for an IP address and adds the information to FlowFile attributes. The "
         + "ISP data is provided as a MaxMind ISP database. (Note that this is NOT the same as the GeoLite database utilized " +
-        "by some geo enrichment tools). The attribute that contains the IP address to lookup is provided by the " +
+        "by some geo enrichment tools). The attribute that contains the IP address to look up is provided by the " +
         "'IP Address Attribute' property. If the name of the attribute provided is 'X', then the attributes added by" +
         " enrichment will take the form X.isp.<fieldName>")
 @WritesAttributes({
     @WritesAttribute(attribute = "X.isp.lookup.micros", description = "The number of microseconds that the geo lookup took"),
     @WritesAttribute(attribute = "X.isp.asn", description = "The Autonomous System Number (ASN) identified for the IP address"),
-    @WritesAttribute(attribute = "X.isp.asn.organization", description = "The Organization Associated with the ASN identified"),
-    @WritesAttribute(attribute = "X.isp.name", description = "The name of the ISP associated with the IP address provided"),
-    @WritesAttribute(attribute = "X.isp.organization", description = "The Organization associated with the IP address provided"), })
+    @WritesAttribute(attribute = "X.isp.asn.organization", description = "The organization associated with the identified ASN"),
+    @WritesAttribute(attribute = "X.isp.name", description = "The name of the ISP associated with the provided IP address"),
+    @WritesAttribute(attribute = "X.isp.organization", description = "The organization associated with the provided IP address"), })
 public class ISPEnrichIP extends AbstractEnrichIP {
 
     @Override

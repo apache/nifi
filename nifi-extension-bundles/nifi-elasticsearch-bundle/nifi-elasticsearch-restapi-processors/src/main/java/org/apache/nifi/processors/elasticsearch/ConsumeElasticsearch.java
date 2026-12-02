@@ -78,7 +78,7 @@ import java.util.stream.Stream;
                 value = "A Record Path expression to retrieve the HTTP request header value",
                 expressionLanguageScope = ExpressionLanguageScope.ENVIRONMENT,
                 description = "Prefix: " + ElasticsearchRestProcessor.DYNAMIC_PROPERTY_PREFIX_REQUEST_HEADER +
-                        " - adds the specified property name/value as a HTTP request header in the Elasticsearch request. " +
+                        " - adds the specified property name/value as an HTTP request header in the Elasticsearch request. " +
                         "If the Record Path expression results in a null or blank value, the HTTP request header will be omitted."),
         @DynamicProperty(
                 name = "The name of a URL query parameter to add",

@@ -38,7 +38,7 @@ import java.util.OptionalLong;
 import java.util.Set;
 
 @CapabilityDescription("""
-        Database Dialect Service supporting ANSI SQL.
+        Provides a database dialect service that supports ANSI SQL.
         Supported Statement Types: ALTER, CREATE, SELECT
         """
 )

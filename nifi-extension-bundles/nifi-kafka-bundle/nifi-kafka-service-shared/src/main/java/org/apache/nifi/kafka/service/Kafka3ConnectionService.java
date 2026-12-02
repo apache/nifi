@@ -97,8 +97,8 @@ import static org.apache.nifi.kafka.shared.util.SaslExtensionUtil.removeSaslExte
 
 @Tags({"Apache", "Kafka", "Message", "Publish", "Consume"})
 @DynamicProperty(name = "The name of a Kafka configuration property or a SASL extension property.", value = "The value of the given property.",
-        description = "Kafka configuration properties will be added on the Kafka configuration after loading any provided configuration properties."
-                + " In the event a dynamic property represents a property that was already set, its value will be ignored and WARN message logged."
+        description = "Kafka configuration properties will be added to the Kafka configuration after loading any provided configuration properties."
+                + " In the event a dynamic property represents a property that was already set, its value will be ignored and a WARN message will be logged."
                 + " For the list of available Kafka properties please refer to: http://kafka.apache.org/documentation.html#configuration."
                 + " SASL extension properties can be specified in " + SASL_EXTENSION_PROPERTY_PREFIX + "propertyName format (e.g. " + SASL_EXTENSION_PROPERTY_PREFIX + "logicalCluster).",
         expressionLanguageScope = ExpressionLanguageScope.ENVIRONMENT)

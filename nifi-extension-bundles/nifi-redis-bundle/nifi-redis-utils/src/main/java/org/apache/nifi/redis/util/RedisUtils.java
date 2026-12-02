@@ -130,7 +130,7 @@ public class RedisUtils {
 
     public static final PropertyDescriptor SENTINEL_MASTER = new PropertyDescriptor.Builder()
             .name("Sentinel Master")
-            .description("The name of the sentinel master, require when Mode is set to Sentinel")
+            .description("The name of the sentinel master, required when Mode is set to Sentinel")
             .addValidator(StandardValidators.NON_BLANK_VALIDATOR)
             .expressionLanguageSupported(ExpressionLanguageScope.ENVIRONMENT)
             .build();
@@ -227,7 +227,7 @@ public class RedisUtils {
 
     public static final PropertyDescriptor POOL_NUM_TESTS_PER_EVICTION_RUN = new PropertyDescriptor.Builder()
             .name("Pool - Num Tests Per Eviction Run")
-            .description("The number of connections to tests per eviction attempt. A negative value indicates to test all connections.")
+            .description("The number of connections to test per eviction attempt. A negative value indicates to test all connections.")
             .addValidator(StandardValidators.INTEGER_VALIDATOR)
             .defaultValue("-1")
             .required(true)

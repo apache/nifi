@@ -56,13 +56,14 @@ import java.util.concurrent.atomic.AtomicReference;
 @SupportsBatching
 @InputRequirement(Requirement.INPUT_REQUIRED)
 @Tags({"logs", "windows", "event", "evtx", "message", "file"})
-@CapabilityDescription("Parses the contents of a Windows Event Log file (evtx) and writes the resulting XML to the FlowFile")
+@CapabilityDescription("Parses the contents of a Windows Event Log file (EVTX) and writes the resulting XML to the FlowFile.")
 @ReadsAttributes({
-        @ReadsAttribute(attribute = "filename", description = "The filename of the evtx file")
+        @ReadsAttribute(attribute = "filename", description = "The filename of the EVTX file")
 })
 @WritesAttributes({
         @WritesAttribute(attribute = "filename", description = "The output filename"),
-        @WritesAttribute(attribute = "mime.type", description = "The output filetype (application/xml for success and failure relationships, original value for bad chunk and original relationships)"),
+        @WritesAttribute(attribute = "mime.type", description = "The output file type (application/xml for success and failure relationships, " +
+                "original value for bad chunk and original relationships)"),
 })
 @DeprecationNotice(reason = "NIFI-15688: Predates Record-oriented processing and has received minimal maintenance since initial implementation")
 public class ParseEvtx extends AbstractProcessor {

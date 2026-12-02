@@ -48,7 +48,7 @@ import java.util.Set;
 
 @Tags({"schema", "registry", "database", "table"})
 @CapabilityDescription("Provides a service for generating a record schema from a database table definition. The service is configured "
-        + "to use a table name and a database connection fetches the table metadata (i.e. table definition) such as column names, data types, "
+        + "to use a table name and a database connection, and it fetches the table metadata (i.e. table definition) such as column names, data types, "
         + "nullability, etc.")
 public class DatabaseTableSchemaRegistry extends AbstractControllerService implements SchemaRegistry {
 
