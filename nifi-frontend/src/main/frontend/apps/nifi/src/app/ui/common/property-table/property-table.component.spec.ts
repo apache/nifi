@@ -109,5 +109,61 @@ describe('PropertyTable', () => {
 
             expect(component.canGoToParameter(mockItem)).toBe(true);
         });
+
+        it('canGoToParameter returns false when supportsParameters is false, even with a readable parameterContext and a matching item.value', () => {
+            component.parameterContext = readableParameterContext;
+            component.supportsParameters = false;
+            component.goToParameter = vi.fn();
+
+            expect(component.canGoToParameter(mockItem)).toBe(false);
+        });
+
+        it('canConvertToParameter returns false when supportsParameters is false, even with a read/write parameterContext', () => {
+            component.parameterContext = {
+                ...readableParameterContext,
+                permissions: { canRead: true, canWrite: true }
+            };
+            component.supportsParameters = false;
+            component.convertToParameter = vi.fn();
+
+            // A plain value isolates the supportsParameters guard from the existing parameter-reference check.
+            const plainItem: PropertyItem = { ...mockItem, value: 'some-plain-value' };
+            expect(component.canConvertToParameter(plainItem)).toBe(false);
+        });
+
+        it('should no-op convertToParameterClicked when convertToParameter callback is not supplied', () => {
+            expect(component.convertToParameter).toBeUndefined();
+            expect(() => component.convertToParameterClicked(mockItem)).not.toThrow();
+        });
+
+        it('should hide the convert-to-parameter affordance when no convertToParameter callback is supplied', () => {
+            // The connector edit dialogs don't wire `convertToParameter` because editing
+            // the parameter context is out of scope for the connector canvas. Even when a
+            // parameter context with full permissions is bound, the menu entry should stay
+            // hidden so users don't see a dead affordance.
+            expect(component.convertToParameter).toBeUndefined();
+            component.supportsParameters = true;
+            component.parameterContext = {
+                ...readableParameterContext,
+                permissions: { canRead: true, canWrite: true }
+            };
+
+            const itemWithLiteralValue: PropertyItem = { ...mockItem, value: 'plain-value' };
+
+            expect(component.canConvertToParameter(itemWithLiteralValue)).toBe(false);
+        });
+
+        it('should show the convert-to-parameter affordance when a callback and parameter context are supplied', () => {
+            component.convertToParameter = vi.fn();
+            component.supportsParameters = true;
+            component.parameterContext = {
+                ...readableParameterContext,
+                permissions: { canRead: true, canWrite: true }
+            };
+
+            const itemWithLiteralValue: PropertyItem = { ...mockItem, value: 'plain-value' };
+
+            expect(component.canConvertToParameter(itemWithLiteralValue)).toBe(true);
+        });
     });
 });

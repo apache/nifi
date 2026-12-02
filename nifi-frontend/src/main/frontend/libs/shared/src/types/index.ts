@@ -204,7 +204,8 @@ export enum ConnectorState {
     PREPARING_FOR_UPDATE = 'PREPARING_FOR_UPDATE',
     UPDATING = 'UPDATING',
     UPDATE_FAILED = 'UPDATE_FAILED',
-    UPDATED = 'UPDATED'
+    UPDATED = 'UPDATED',
+    TROUBLESHOOTING = 'TROUBLESHOOTING'
 }
 
 export interface ConnectorComponent {

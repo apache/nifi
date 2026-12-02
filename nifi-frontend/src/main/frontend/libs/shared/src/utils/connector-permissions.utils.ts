@@ -29,6 +29,10 @@ export function canOperateConnector(entity: ConnectorEntity): boolean {
     return canModifyConnector(entity) || !!entity.operatePermissions?.canWrite;
 }
 
+export function isConnectorInTroubleshooting(entity: ConnectorEntity): boolean {
+    return entity.component.state === ConnectorState.TROUBLESHOOTING;
+}
+
 export function getConnectorAction(
     entity: ConnectorEntity,
     actionName: ConnectorActionName

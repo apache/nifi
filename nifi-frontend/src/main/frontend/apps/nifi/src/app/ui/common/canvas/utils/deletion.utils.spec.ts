@@ -15,12 +15,14 @@
  * limitations under the License.
  */
 
-import { ComponentType } from '@nifi/shared';
+import { ComponentType, PortEntity, ProcessorEntity } from '@nifi/shared';
 import { describe, expect, it } from 'vitest';
 import { SelectionTarget } from './selection.utils';
-import { areDeletable, isDeletable } from './deletion.utils';
+import { areDeletable, CanvasRunnables, isDeletable } from './deletion.utils';
 
 const PG = 'pg-current';
+
+const NO_RUNNABLES: CanvasRunnables = { processors: [], inputPorts: [], outputPorts: [] };
 
 interface Endpoint {
     type?: string;
@@ -86,56 +88,97 @@ function connection(source: Endpoint, destination: Endpoint, readable = true): S
     } as SelectionTarget;
 }
 
+function canvasEndpoint(id: string, runStatus: string, activeThreadCount = 0): ProcessorEntity & PortEntity {
+    return { id, status: { aggregateSnapshot: { runStatus, activeThreadCount } } } as unknown as ProcessorEntity &
+        PortEntity;
+}
+
+function canvas({
+    processor = canvasEndpoint('PROCESSOR-endpoint', 'Stopped'),
+    inputPort = canvasEndpoint('INPUT_PORT-endpoint', 'Stopped'),
+    outputPort = canvasEndpoint('OUTPUT_PORT-endpoint', 'Stopped')
+}: { processor?: ProcessorEntity; inputPort?: PortEntity; outputPort?: PortEntity } = {}): CanvasRunnables {
+    return { processors: [processor], inputPorts: [inputPort], outputPorts: [outputPort] };
+}
+
 describe('deletion utilities', () => {
     it('requires write permission', () => {
-        expect(isDeletable(runnable(ComponentType.Processor, 'Stopped', 0, false), PG)).toBe(false);
+        expect(isDeletable(runnable(ComponentType.Processor, 'Stopped', 0, false), PG, NO_RUNNABLES)).toBe(false);
     });
 
     it('allows stopped runnables and rejects running or active ones', () => {
-        expect(isDeletable(runnable(ComponentType.Processor), PG)).toBe(true);
-        expect(isDeletable(runnable(ComponentType.InputPort, 'Running'), PG)).toBe(false);
-        expect(isDeletable(runnable(ComponentType.OutputPort, 'Stopped', 1), PG)).toBe(false);
+        expect(isDeletable(runnable(ComponentType.Processor), PG, NO_RUNNABLES)).toBe(true);
+        expect(isDeletable(runnable(ComponentType.InputPort, 'Running'), PG, NO_RUNNABLES)).toBe(false);
+        expect(isDeletable(runnable(ComponentType.OutputPort, 'Stopped', 1), PG, NO_RUNNABLES)).toBe(false);
     });
 
     it('rejects a transmitting or active remote process group', () => {
-        expect(isDeletable(remoteProcessGroup(), PG)).toBe(true);
-        expect(isDeletable(remoteProcessGroup('Transmitting'), PG)).toBe(false);
-        expect(isDeletable(remoteProcessGroup('NotTransmitting', 2), PG)).toBe(false);
+        expect(isDeletable(remoteProcessGroup(), PG, NO_RUNNABLES)).toBe(true);
+        expect(isDeletable(remoteProcessGroup('Transmitting'), PG, NO_RUNNABLES)).toBe(false);
+        expect(isDeletable(remoteProcessGroup('NotTransmitting', 2), PG, NO_RUNNABLES)).toBe(false);
     });
 
     it('allows writable process groups, funnels, and labels', () => {
-        expect(isDeletable(simple(ComponentType.ProcessGroup), PG)).toBe(true);
-        expect(isDeletable(simple(ComponentType.Funnel), PG)).toBe(true);
-        expect(isDeletable(simple(ComponentType.Label), PG)).toBe(true);
+        expect(isDeletable(simple(ComponentType.ProcessGroup), PG, NO_RUNNABLES)).toBe(true);
+        expect(isDeletable(simple(ComponentType.Funnel), PG, NO_RUNNABLES)).toBe(true);
+        expect(isDeletable(simple(ComponentType.Label), PG, NO_RUNNABLES)).toBe(true);
     });
 
-    it('rejects a connection with a running local endpoint', () => {
-        expect(isDeletable(connection({}, {}), PG)).toBe(true);
-        expect(isDeletable(connection({ running: true }, {}), PG)).toBe(false);
-        expect(isDeletable(connection({}, { running: true }), PG)).toBe(false);
+    it('allows a connection whose endpoints are stopped on the canvas, even when its copy says running', () => {
+        const staleCopy = connection({ running: true }, { type: 'OUTPUT_PORT', running: true });
+        expect(isDeletable(staleCopy, PG, canvas())).toBe(true);
+    });
+
+    it('rejects a connection whose endpoint is running on the canvas, even when its copy says stopped', () => {
+        const toOutputPort = connection({}, { type: 'OUTPUT_PORT' });
+        const fromInputPort = connection({ type: 'INPUT_PORT' }, {});
+
+        expect(
+            isDeletable(toOutputPort, PG, canvas({ processor: canvasEndpoint('PROCESSOR-endpoint', 'Running') }))
+        ).toBe(false);
+        expect(
+            isDeletable(toOutputPort, PG, canvas({ outputPort: canvasEndpoint('OUTPUT_PORT-endpoint', 'Running') }))
+        ).toBe(false);
+        expect(
+            isDeletable(fromInputPort, PG, canvas({ inputPort: canvasEndpoint('INPUT_PORT-endpoint', 'Stopped', 1) }))
+        ).toBe(false);
+    });
+
+    it('falls back to the connection copy for an endpoint that is not on the canvas', () => {
+        expect(isDeletable(connection({}, {}), PG, NO_RUNNABLES)).toBe(true);
+        expect(isDeletable(connection({ running: true }, {}), PG, NO_RUNNABLES)).toBe(false);
+        expect(isDeletable(connection({}, { running: true }), PG, NO_RUNNABLES)).toBe(false);
     });
 
     it('allows a connection to or from a running local funnel', () => {
-        expect(isDeletable(connection({ type: 'FUNNEL', running: true }, {}), PG)).toBe(true);
-        expect(isDeletable(connection({}, { type: 'FUNNEL', running: true }), PG)).toBe(true);
+        expect(isDeletable(connection({ type: 'FUNNEL', running: true }, {}), PG, NO_RUNNABLES)).toBe(true);
+        expect(isDeletable(connection({}, { type: 'FUNNEL', running: true }), PG, NO_RUNNABLES)).toBe(true);
     });
 
     it('treats child and remote process group endpoints as configurable', () => {
-        expect(isDeletable(connection({ type: 'OUTPUT_PORT', groupId: 'pg-child', running: true }, {}), PG)).toBe(true);
-        expect(isDeletable(connection({}, { type: 'REMOTE_INPUT_PORT', groupId: 'rpg-1', running: true }), PG)).toBe(
-            true
-        );
+        expect(
+            isDeletable(connection({ type: 'OUTPUT_PORT', groupId: 'pg-child', running: true }, {}), PG, NO_RUNNABLES)
+        ).toBe(true);
+        expect(
+            isDeletable(
+                connection({}, { type: 'REMOTE_INPUT_PORT', groupId: 'rpg-1', running: true }),
+                PG,
+                NO_RUNNABLES
+            )
+        ).toBe(true);
     });
 
     it('defers to the server for an unreadable connection', () => {
-        expect(isDeletable(connection({}, {}, false), PG)).toBe(true);
+        expect(isDeletable(connection({}, {}, false), PG, NO_RUNNABLES)).toBe(true);
     });
 
     it('requires a non-empty selection where every target is deletable', () => {
-        expect(areDeletable([], PG)).toBe(false);
-        expect(areDeletable([simple(ComponentType.Funnel), runnable(ComponentType.Processor)], PG)).toBe(true);
-        expect(areDeletable([simple(ComponentType.Funnel), runnable(ComponentType.Processor, 'Running')], PG)).toBe(
-            false
+        expect(areDeletable([], PG, NO_RUNNABLES)).toBe(false);
+        expect(areDeletable([simple(ComponentType.Funnel), runnable(ComponentType.Processor)], PG, NO_RUNNABLES)).toBe(
+            true
         );
+        expect(
+            areDeletable([simple(ComponentType.Funnel), runnable(ComponentType.Processor, 'Running')], PG, NO_RUNNABLES)
+        ).toBe(false);
     });
 });

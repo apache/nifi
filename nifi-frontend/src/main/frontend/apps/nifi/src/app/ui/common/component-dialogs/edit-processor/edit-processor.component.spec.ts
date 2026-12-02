@@ -26,6 +26,7 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { ComponentType } from '@nifi/shared';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ClusterConnectionService } from '../../../../service/cluster-connection.service';
+import { By } from '@angular/platform-browser';
 
 import { MockComponent } from 'ng-mocks';
 import { ContextErrorBanner } from '../../context-error-banner/context-error-banner.component';
@@ -777,6 +778,41 @@ describe('EditProcessor', () => {
                 postUpdateNavigationState: { highlightedParameterName: 'my-param' }
             })
         );
+    });
+
+    describe('supportsParameters', () => {
+        // Properties tab (index 2) hosts the embedded property-table; switch to it before querying.
+        const PROPERTIES_TAB_INDEX = 2;
+
+        it('should default supportsParameters to true', () => {
+            expect(component.supportsParameters).toBe(true);
+        });
+
+        it('should propagate supportsParameters=false to the embedded property table', () => {
+            component.supportsParameters = false;
+            component.selectedIndex = PROPERTIES_TAB_INDEX;
+            fixture.detectChanges();
+
+            const propertyTable = fixture.debugElement.query(By.css('property-table'));
+            expect(propertyTable).toBeTruthy();
+            expect(propertyTable.componentInstance.supportsParameters).toBe(false);
+        });
+
+        it('should propagate supportsParameters=true to the embedded property table by default', () => {
+            component.selectedIndex = PROPERTIES_TAB_INDEX;
+            fixture.detectChanges();
+
+            const propertyTable = fixture.debugElement.query(By.css('property-table'));
+            expect(propertyTable).toBeTruthy();
+            expect(propertyTable.componentInstance.supportsParameters).toBe(true);
+        });
+
+        it('should accept undefined parameter callbacks without runtime errors', () => {
+            component.supportsParameters = false;
+            component.goToParameter = undefined;
+            component.convertToParameter = undefined;
+            expect(() => fixture.detectChanges()).not.toThrow();
+        });
     });
 });
 

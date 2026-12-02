@@ -20,7 +20,7 @@ import { EventEmitter } from '@angular/core';
 import { provideMockActions } from '@ngrx/effects/testing';
 import { Action } from '@ngrx/store';
 import { Router } from '@angular/router';
-import { firstValueFrom, Observable, of, Subject, throwError, toArray } from 'rxjs';
+import { firstValueFrom, NEVER, Observable, of, Subject, throwError, toArray } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
     BulletinEntity,
@@ -28,6 +28,7 @@ import {
     ComponentTypeNamePipe,
     ConnectionDTO,
     ConnectionEntity,
+    ConnectorEntity,
     Position,
     ProcessorEntity
 } from '@nifi/shared';
@@ -36,11 +37,13 @@ import { ParameterContextEntity, ProcessGroupFlowEntity, UpdateConnectionRequest
 import { CreateConnection, CreateConnectionRequest } from '../../../../state/flow-shared';
 import { createParameterContextFixture } from '../../testing/parameter-context-fixture';
 import {
+    makeConnectableDto,
     makeConnection as makeConnectionEntity,
     makeConnectionDto,
     makeFunnel,
     makeLabel,
     makeLabelDto,
+    makePort,
     makeProcessGroup,
     makeProcessor,
     makeProcessorDto,
@@ -53,7 +56,11 @@ import type {
     RefreshRemoteProcessGroupPollingDetailsRequest,
     RefreshRemoteProcessGroupRequest
 } from './index';
-import { MAX_REMOTE_PROCESS_GROUP_REFRESH_POLLS } from './index';
+import {
+    connectorCanvasFeatureKey,
+    initialConnectorCanvasState,
+    MAX_REMOTE_PROCESS_GROUP_REFRESH_POLLS
+} from './index';
 import { ConnectorCanvasEffects } from './connector-canvas.effects';
 import { ConnectorService } from '../../service/connector.service';
 import { ConnectorEditService } from '../../service/connector-edit.service';
@@ -109,6 +116,7 @@ import * as ErrorActions from '../../../../state/error/error.actions';
 import { queueEmptied } from '../../../../state/empty-queue/empty-queue.actions';
 import {
     selectBreadcrumbs,
+    selectCanvasRunnables,
     selectConnections,
     selectConnectorId,
     selectConnectorIdFromRoute,
@@ -130,6 +138,12 @@ import { DocumentVisibility } from '../../../../state/document-visibility';
 import type { Mock } from 'vitest';
 import { selectPrioritizerTypes } from '../../../../state/extension-types/extension-types.selectors';
 import { EditConnectionComponent } from '../../../../ui/common/component-dialogs/edit-connection/edit-connection.component';
+import { EditProcessor } from '../../../../ui/common/component-dialogs/edit-processor/edit-processor.component';
+import { EditPort } from '../../../../ui/common/component-dialogs/edit-port/edit-port.component';
+import { EditRemoteProcessGroup } from '../../../../ui/common/component-dialogs/edit-remote-process-group/edit-remote-process-group.component';
+import { EditProcessGroup } from '../../../../ui/common/component-dialogs/edit-process-group/edit-process-group.component';
+import { EditLabel } from '../../../../ui/common/component-dialogs/edit-label/edit-label.component';
+import { CanvasRunnables } from '../../../../ui/common/canvas/utils/deletion.utils';
 import { CreatePort } from '../../../../ui/common/component-dialogs/create-port/create-port.component';
 import { CreateProcessGroup } from '../../../../ui/common/component-dialogs/create-process-group/create-process-group.component';
 import { CreateProcessor } from '../../../../ui/common/component-dialogs/create-processor/create-processor.component';
@@ -139,6 +153,11 @@ import { selectConnectedStateChanged } from '../../../../state/cluster-summary/c
 import { FlowService } from '../../../flow-designer/service/flow.service';
 import * as ConnectorCanvasActions from './connector-canvas.actions';
 import * as StatusHistoryActions from '../../../../state/status-history/status-history.actions';
+import * as VerificationActions from '../../../../state/property-verification/property-verification.actions';
+import { selectConnectorCanvasEntity } from '../connector-canvas-entity/connector-canvas-entity.selectors';
+import { Client } from '../../../../service/client.service';
+import { ControllerServiceService } from '../../../flow-designer/service/controller-service.service';
+import { PropertyTableHelperService } from '../../../../service/property-table-helper.service';
 
 describe('ConnectorCanvasEffects', () => {
     // Setup function following SIFERS pattern
@@ -158,6 +177,8 @@ describe('ConnectorCanvasEffects', () => {
             parameterContext?: ParameterContextEntity | null;
             parameterContextResponse?: ParameterContextEntity | null;
             parameterContextError?: unknown;
+            connectorEntity?: ConnectorEntity | null;
+            canvasRunnables?: CanvasRunnables;
         } = {}
     ) {
         let actions$: Observable<Action>;
@@ -225,7 +246,16 @@ describe('ConnectorCanvasEffects', () => {
             terminateThreads: vi.fn().mockReturnValue(of(makeProcessor('proc-1', { revision: { version: 2 } }))),
             goToRemoteProcessGroup: vi.fn(),
             clearBulletinForComponent: vi.fn().mockReturnValue(of({})),
-            clearBulletinsForProcessGroup: vi.fn().mockReturnValue(of({}))
+            clearBulletinsForProcessGroup: vi.fn().mockReturnValue(of({})),
+            getProcessor: vi.fn()
+        };
+        const mockControllerServiceService = {
+            getControllerService: vi.fn()
+        };
+        const mockPropertyTableHelperService = {
+            getComponentHistory: vi.fn().mockReturnValue(of({ componentHistory: { componentId: 'proc-1' } })),
+            createNewProperty: vi.fn().mockReturnValue(() => NEVER),
+            createNewService: vi.fn().mockReturnValue(() => NEVER)
         };
 
         const mockRouter = {
@@ -245,7 +275,9 @@ describe('ConnectorCanvasEffects', () => {
         };
         const mockDialog = {
             open: vi.fn().mockReturnValue(mockDialogRef),
-            closeAll: vi.fn()
+            closeAll: vi.fn(),
+            getDialogById: vi.fn(),
+            openDialogs: [] as MatDialogRef<unknown>[]
         };
 
         await TestBed.configureTestingModule({
@@ -261,6 +293,10 @@ describe('ConnectorCanvasEffects', () => {
                         { selector: selectProcessGroupId, value: processGroupId },
                         { selector: selectProcessGroupIdFromRoute, value: processGroupIdFromRoute },
                         { selector: selectConnections, value: [] },
+                        {
+                            selector: selectCanvasRunnables,
+                            value: options.canvasRunnables ?? { processors: [], inputPorts: [], outputPorts: [] }
+                        },
                         { selector: selectBreadcrumbs, value: null },
                         { selector: selectSaving, value: false },
                         { selector: selectMaxConnectionZIndex, value: 4 },
@@ -286,7 +322,8 @@ describe('ConnectorCanvasEffects', () => {
                         {
                             selector: selectConnectorParameterContext,
                             value: options.parameterContext ?? null
-                        }
+                        },
+                        { selector: selectConnectorCanvasEntity, value: options.connectorEntity ?? null }
                     ]
                 }),
                 { provide: ConnectorService, useValue: mockConnectorService },
@@ -296,6 +333,9 @@ describe('ConnectorCanvasEffects', () => {
                 { provide: ErrorHelper, useValue: mockErrorHelper },
                 { provide: Router, useValue: mockRouter },
                 { provide: MatDialog, useValue: mockDialog },
+                { provide: Client, useValue: { getClientId: () => 'client-1' } },
+                { provide: ControllerServiceService, useValue: mockControllerServiceService },
+                { provide: PropertyTableHelperService, useValue: mockPropertyTableHelperService },
                 ComponentTypeNamePipe
             ]
         }).compileComponents();
@@ -316,7 +356,9 @@ describe('ConnectorCanvasEffects', () => {
             mockRouter,
             mockDialog,
             mockDialogRef,
-            afterClosed$
+            afterClosed$,
+            mockControllerServiceService,
+            mockPropertyTableHelperService
         };
     }
 
@@ -774,7 +816,7 @@ describe('ConnectorCanvasEffects', () => {
         });
 
         it('saves the dialog payload and reports dialog failures in the connection context', async () => {
-            const { effects, actions$, mockConnectorEditService } = await setup();
+            const { effects, actions$, mockConnectorEditService, mockDialog } = await setup();
             const saved = makeConnectionEntity('conn-1', { revision: { version: 2 } });
             mockConnectorEditService.updateComponent.mockReturnValue(of(saved));
             const request: UpdateConnectionRequest = {
@@ -800,6 +842,9 @@ describe('ConnectorCanvasEffects', () => {
             mockConnectorEditService.updateComponent.mockReturnValue(
                 throwError(() => new HttpErrorResponse({ status: 500 }))
             );
+            mockDialog.openDialogs = [
+                { componentInstance: Object.create(EditConnectionComponent.prototype) } as MatDialogRef<unknown>
+            ];
             const emitted: Action[] = [];
             actions$(of(saveEditedConnection({ request })));
             effects.saveEditedConnection$.subscribe((action) => emitted.push(action));
@@ -817,6 +862,33 @@ describe('ConnectorCanvasEffects', () => {
                     }
                 })
             ]);
+        });
+
+        it('reports a failure on the canvas banner once the connection dialog has closed', async () => {
+            const { effects, actions$, mockConnectorEditService } = await setup();
+            mockConnectorEditService.updateComponent.mockReturnValue(
+                throwError(() => new HttpErrorResponse({ status: 500 }))
+            );
+            const request: UpdateConnectionRequest = {
+                id: 'conn-1',
+                type: ComponentType.Connection,
+                uri: connection.uri,
+                payload: { revision: { version: 1 }, component: { id: 'conn-1' } },
+                errorStrategy: 'banner',
+                previousDestination
+            };
+            const emitted: Action[] = [];
+            actions$(of(saveEditedConnection({ request })));
+            effects.saveEditedConnection$.subscribe((action) => emitted.push(action));
+
+            expect(emitted).toContainEqual(
+                ErrorActions.addBannerError({
+                    errorContext: {
+                        errors: ['Error message'],
+                        context: ErrorContextKey.CONNECTOR_CANVAS
+                    }
+                })
+            );
         });
     });
 
@@ -1323,13 +1395,6 @@ describe('ConnectorCanvasEffects', () => {
             expect(config.data.entity.permissions.canWrite).toBe(false);
         });
 
-        it('opens the label dialog with read-only permissions', async () => {
-            const { mockDialog } = await dispatchView(ComponentType.Label);
-            const [, config] = (mockDialog.open as Mock).mock.calls[0];
-            expect(config.data.type).toBe(ComponentType.Label);
-            expect(config.data.entity.permissions.canWrite).toBe(false);
-        });
-
         it('opens the process group dialog with the current user observable wired', async () => {
             const { effects, actions$, mockDialog } = await setup();
             const componentInstance: Record<string, unknown> = {};
@@ -1363,7 +1428,6 @@ describe('ConnectorCanvasEffects', () => {
 
         it.each([
             ['connection', ComponentType.Connection, makeConnectionEntity('comp-1')],
-            ['label', ComponentType.Label, makeLabel('comp-1', { component: makeLabelDto({ id: 'comp-1' }) })],
             ['process group', ComponentType.ProcessGroup, makeProcessGroup('comp-1')],
             // Funnel has no configuration dialog, so the processor dialog carries the entity.
             ['funnel', ComponentType.Processor, makeFunnel('comp-1')]
@@ -1390,15 +1454,13 @@ describe('ConnectorCanvasEffects', () => {
             await firstValueFrom(effects.viewComponentConfiguration$);
 
             expect(mockDialogRef.componentInstance.parameterContext).toBe(parameterContext);
-            // Read-only mode in nifi-frontend deliberately does NOT set supportsParameters
-            // on EditProcessor (EditProcessor lacks that input). Pin this behavior.
-            expect(mockDialogRef.componentInstance.supportsParameters).toBeUndefined();
+            expect(mockDialogRef.componentInstance.supportsParameters).toBe(true);
             // The property table hides "Go to Parameter" when this callback is undefined,
             // while still rendering parameter values in the value tip.
             expect(mockDialogRef.componentInstance.goToParameter).toBeUndefined();
         });
 
-        it('leaves parameterContext undefined on the EditProcessor dialog when no PC is bound', async () => {
+        it('clears parameterContext and sets supportsParameters to false when no PC is bound', async () => {
             const { effects, actions$, mockDialogRef } = await setup({ parameterContext: null });
 
             actions$(
@@ -1411,6 +1473,7 @@ describe('ConnectorCanvasEffects', () => {
             await firstValueFrom(effects.viewComponentConfiguration$);
 
             expect(mockDialogRef.componentInstance.parameterContext).toBeUndefined();
+            expect(mockDialogRef.componentInstance.supportsParameters).toBe(false);
             expect(mockDialogRef.componentInstance.goToParameter).toBeUndefined();
         });
 
@@ -1531,6 +1594,621 @@ describe('ConnectorCanvasEffects', () => {
                     }
                 })
             );
+        });
+    });
+
+    describe('configure from the connector canvas', () => {
+        const troubleshooting = { id: 'connector-1', component: { state: 'TROUBLESHOOTING' } } as ConnectorEntity;
+        const stopped = { id: 'connector-1', component: { state: 'STOPPED' } } as ConnectorEntity;
+
+        function dialogWithOutputs(...outputs: string[]) {
+            const closed$ = new Subject<unknown>();
+            const componentInstance: Record<string, unknown> = {};
+            outputs.forEach((output) => (componentInstance[output] = new EventEmitter<unknown>()));
+            const dialogRef = {
+                componentInstance,
+                afterClosed: () => closed$.asObservable(),
+                close: vi.fn(() => closed$.next(undefined))
+            };
+            return { dialogRef, componentInstance, closed$ };
+        }
+
+        async function configure(
+            componentType: ComponentType,
+            entity: ConnectorCanvasComponentEntity,
+            outputs: string[],
+            connectorEntity: ConnectorEntity | null = troubleshooting,
+            canvasRunnables?: CanvasRunnables
+        ) {
+            const context = await setup({ connectorEntity, processGroupId: 'pg-current', canvasRunnables });
+            const dialog = dialogWithOutputs(...outputs);
+            context.mockDialog.open.mockReturnValue(dialog.dialogRef);
+            const dispatch = vi.spyOn(context.store, 'dispatch');
+            context.actions$(of(viewComponentConfiguration({ request: { entity, componentType } })));
+            await firstValueFrom(context.effects.viewComponentConfiguration$);
+            return { ...context, ...dialog, dispatch };
+        }
+
+        it('opens a writable port editable and dispatches updatePort with the port error context', async () => {
+            const port = makePort('port-1');
+            const { mockDialog, componentInstance, dispatch } = await configure(ComponentType.InputPort, port, [
+                'editPort'
+            ]);
+            const [, config] = (mockDialog.open as Mock).mock.calls[0];
+            expect(config.data.entity.permissions.canWrite).toBe(true);
+
+            const updateRequest = { id: 'port-1', type: ComponentType.InputPort, uri: port.uri, payload: {} };
+            (componentInstance['editPort'] as EventEmitter<unknown>).emit(updateRequest);
+
+            expect(dispatch).toHaveBeenCalledWith(
+                ConnectorCanvasActions.updatePort({
+                    request: { ...updateRequest, errorContextKey: ErrorContextKey.PORT }
+                })
+            );
+        });
+
+        it('opens a running processor read-only while troubleshooting', async () => {
+            const processor = makeProcessor('proc-1', {
+                status: { aggregateSnapshot: { runStatus: 'Running', activeThreadCount: 1 } }
+            } as Partial<ProcessorEntity>);
+            const { mockDialog, mockFlowService } = await configure(ComponentType.Processor, processor, []);
+
+            expect(mockFlowService.getProcessor).not.toHaveBeenCalled();
+            const [, config] = (mockDialog.open as Mock).mock.calls[0];
+            expect(config.data.entity.permissions.canWrite).toBe(false);
+        });
+
+        it('opens a writable port read-only outside of troubleshooting', async () => {
+            const { mockDialog } = await configure(ComponentType.InputPort, makePort('port-1'), ['editPort'], stopped);
+
+            const [, config] = (mockDialog.open as Mock).mock.calls[0];
+            expect(config.data.entity.permissions.canWrite).toBe(false);
+        });
+
+        it('fetches the processor and its history before opening it editable', async () => {
+            const context = await setup({ connectorEntity: troubleshooting });
+            const dialog = dialogWithOutputs(
+                'verify',
+                'editProcessor',
+                'stopComponentRequest',
+                'startComponentRequest',
+                'disableComponentRequest',
+                'enableComponentRequest'
+            );
+            context.mockDialog.open.mockReturnValue(dialog.dialogRef);
+            const freshProcessor = makeProcessor('proc-1', { revision: { version: 7 } });
+            context.mockFlowService.getProcessor.mockReturnValue(of(freshProcessor));
+            context.store.setState({ [connectorCanvasFeatureKey]: initialConnectorCanvasState });
+            const dispatch = vi.spyOn(context.store, 'dispatch');
+
+            context.actions$(
+                of(
+                    viewComponentConfiguration({
+                        request: { entity: makeProcessor('proc-1'), componentType: ComponentType.Processor }
+                    })
+                )
+            );
+            await firstValueFrom(context.effects.viewComponentConfiguration$);
+
+            expect(context.mockFlowService.getProcessor).toHaveBeenCalledWith('proc-1');
+            expect(context.mockPropertyTableHelperService.getComponentHistory).toHaveBeenCalledWith('proc-1');
+            const [, config] = (context.mockDialog.open as Mock).mock.calls[0];
+            expect(config.data.entity).toBe(freshProcessor);
+            expect(config.data.history).toEqual({ componentId: 'proc-1' });
+            expect(dialog.componentInstance['goToParameter']).toBeUndefined();
+            expect(dialog.componentInstance['supportsParameters']).toBe(false);
+            expect(dialog.componentInstance['convertToParameter']).toBeUndefined();
+
+            const updateRequest = { id: 'proc-1', type: ComponentType.Processor, uri: 'uri', payload: {} };
+            (dialog.componentInstance['editProcessor'] as EventEmitter<unknown>).emit(updateRequest);
+            expect(dispatch).toHaveBeenCalledWith(
+                ConnectorCanvasActions.updateProcessor({
+                    request: { ...updateRequest, errorContextKey: ErrorContextKey.PROCESSOR }
+                })
+            );
+
+            dialog.dialogRef.close();
+            expect(dispatch).toHaveBeenCalledWith(VerificationActions.resetPropertyVerificationState());
+        });
+
+        async function openEditableProcessor() {
+            const context = await setup({ connectorEntity: troubleshooting });
+            const dialog = dialogWithOutputs(
+                'verify',
+                'editProcessor',
+                'stopComponentRequest',
+                'startComponentRequest',
+                'disableComponentRequest',
+                'enableComponentRequest'
+            );
+            context.mockDialog.open.mockReturnValue(dialog.dialogRef);
+            context.mockFlowService.getProcessor.mockReturnValue(of(makeProcessor('proc-1')));
+            context.store.setState({ [connectorCanvasFeatureKey]: initialConnectorCanvasState });
+            const dispatch = vi.spyOn(context.store, 'dispatch');
+            context.actions$(
+                of(
+                    viewComponentConfiguration({
+                        request: { entity: makeProcessor('proc-1'), componentType: ComponentType.Processor }
+                    })
+                )
+            );
+            await firstValueFrom(context.effects.viewComponentConfiguration$);
+            const goToService = dialog.componentInstance['goToService'] as (serviceId: string) => void;
+            return { ...context, dispatch, goToService };
+        }
+
+        const openProcessorDialog = () =>
+            [{ componentInstance: Object.create(EditProcessor.prototype) }] as MatDialogRef<unknown>[];
+
+        it('does not open a second editable dialog for a processor whose dialog is already open', async () => {
+            const context = await setup({ connectorEntity: troubleshooting });
+            context.mockFlowService.getProcessor.mockReturnValue(of(makeProcessor('proc-1')));
+            context.mockDialog.getDialogById.mockReturnValue({} as MatDialogRef<unknown>);
+            context.actions$(
+                of(
+                    viewComponentConfiguration({
+                        request: { entity: makeProcessor('proc-1'), componentType: ComponentType.Processor }
+                    })
+                )
+            );
+
+            await firstValueFrom(context.effects.viewComponentConfiguration$);
+
+            expect(context.mockDialog.getDialogById).toHaveBeenCalledWith('proc-1');
+            expect(context.mockDialog.open).not.toHaveBeenCalled();
+        });
+
+        it('wires the editable goToService to navigate to the controller service', async () => {
+            const { mockControllerServiceService, dispatch, goToService } = await openEditableProcessor();
+            mockControllerServiceService.getControllerService.mockReturnValue(
+                of({ id: 'svc-1', parentGroupId: 'pg-2' })
+            );
+
+            goToService('svc-1');
+
+            expect(mockControllerServiceService.getControllerService).toHaveBeenCalledWith('svc-1');
+            expect(dispatch).toHaveBeenCalledWith(
+                ConnectorCanvasActions.navigateToControllerService({ processGroupId: 'pg-2', serviceId: 'svc-1' })
+            );
+        });
+
+        it('shows a banner instead of navigating when the editable target service has no parent group', async () => {
+            const { mockControllerServiceService, mockDialog, dispatch, goToService } = await openEditableProcessor();
+            mockControllerServiceService.getControllerService.mockReturnValue(of({ id: 'svc-1' }));
+            mockDialog.openDialogs = openProcessorDialog();
+
+            goToService('svc-1');
+
+            expect(dispatch).toHaveBeenCalledWith(
+                ErrorActions.addBannerError({
+                    errorContext: {
+                        errors: ['Unable to determine the Controller Service parent group.'],
+                        context: ErrorContextKey.PROCESSOR
+                    }
+                })
+            );
+            expect(dispatch).not.toHaveBeenCalledWith(
+                expect.objectContaining({ type: ConnectorCanvasActions.navigateToControllerService.type })
+            );
+        });
+
+        it('shows a failed editable Controller Service fetch in the processor dialog while it is open', async () => {
+            const { mockControllerServiceService, mockDialog, dispatch, goToService } = await openEditableProcessor();
+            mockControllerServiceService.getControllerService.mockReturnValue(
+                throwError(() => new HttpErrorResponse({ status: 409 }))
+            );
+            mockDialog.openDialogs = openProcessorDialog();
+
+            goToService('svc-1');
+
+            expect(dispatch).toHaveBeenCalledWith(
+                ErrorActions.addBannerError({
+                    errorContext: { errors: ['Error message'], context: ErrorContextKey.PROCESSOR }
+                })
+            );
+        });
+
+        it('shows a failed editable Controller Service fetch on the canvas once the processor dialog has closed', async () => {
+            const { mockControllerServiceService, mockDialog, dispatch, goToService } = await openEditableProcessor();
+            mockControllerServiceService.getControllerService.mockReturnValue(
+                throwError(() => new HttpErrorResponse({ status: 409 }))
+            );
+            mockDialog.openDialogs = [];
+
+            goToService('svc-1');
+
+            expect(dispatch).toHaveBeenCalledWith(
+                ErrorActions.addBannerError({
+                    errorContext: { errors: ['Error message'], context: ErrorContextKey.CONNECTOR_CANVAS }
+                })
+            );
+        });
+
+        it('reports a failure to fetch the processor on the canvas banner', async () => {
+            const context = await setup({ connectorEntity: troubleshooting });
+            context.mockFlowService.getProcessor.mockReturnValue(throwError(() => new HttpErrorResponse({})));
+            const dispatch = vi.spyOn(context.store, 'dispatch');
+
+            context.actions$(
+                of(
+                    viewComponentConfiguration({
+                        request: { entity: makeProcessor('proc-1'), componentType: ComponentType.Processor }
+                    })
+                )
+            );
+            await firstValueFrom(context.effects.viewComponentConfiguration$);
+
+            expect(context.mockDialog.open).not.toHaveBeenCalled();
+            expect(dispatch).toHaveBeenCalledWith(
+                ErrorActions.addBannerError({
+                    errorContext: { errors: ['Error message'], context: ErrorContextKey.CONNECTOR_CANVAS }
+                })
+            );
+        });
+
+        it('saves an edited connection with its previous destination', async () => {
+            const connection = makeConnectionEntity('conn-1', {
+                component: makeConnectionDto({ id: 'conn-1' })
+            });
+            const { componentInstance, dialogRef, dispatch } = await configure(ComponentType.Connection, connection, [
+                'editConnection'
+            ]);
+
+            const updateRequest = { id: 'conn-1', type: ComponentType.Connection, uri: 'uri', payload: {} };
+            (componentInstance['editConnection'] as EventEmitter<unknown>).emit(updateRequest);
+
+            expect(dispatch).toHaveBeenCalledWith(
+                saveEditedConnection({
+                    request: {
+                        ...updateRequest,
+                        previousDestination: connection.component?.destination
+                    } as UpdateConnectionRequest
+                })
+            );
+            expect(dialogRef.close).not.toHaveBeenCalled();
+        });
+
+        it('opens a connection read-only while one of its endpoints is running on the canvas', async () => {
+            const connection = makeConnectionEntity('conn-1', {
+                component: makeConnectionDto({ id: 'conn-1', source: makeConnectableDto({ id: 'proc-1' }) })
+            });
+            const runningSource = makeProcessor('proc-1', {
+                status: { aggregateSnapshot: { runStatus: 'Running', activeThreadCount: 0 } }
+            } as Partial<ProcessorEntity>);
+            const { mockDialog } = await configure(
+                ComponentType.Connection,
+                connection,
+                ['editConnection'],
+                troubleshooting,
+                {
+                    processors: [runningSource],
+                    inputPorts: [],
+                    outputPorts: []
+                }
+            );
+
+            const [, config] = (mockDialog.open as Mock).mock.calls[0];
+            expect(config.data.entity.permissions.canWrite).toBe(false);
+        });
+
+        it('opens a writable process group without parameter support and dispatches updateProcessGroup', async () => {
+            const processGroup = makeProcessGroup('pg-2');
+            const { componentInstance, dispatch } = await configure(ComponentType.ProcessGroup, processGroup, [
+                'editProcessGroup'
+            ]);
+
+            expect(componentInstance['supportsParameters']).toBe(false);
+            expect(componentInstance['parameterContexts']).toEqual([]);
+
+            const payload = { component: { id: 'pg-2', name: 'Renamed' } };
+            (componentInstance['editProcessGroup'] as EventEmitter<unknown>).emit(payload);
+
+            expect(dispatch).toHaveBeenCalledWith(
+                ConnectorCanvasActions.updateProcessGroup({
+                    request: {
+                        id: 'pg-2',
+                        type: ComponentType.ProcessGroup,
+                        payload,
+                        errorContextKey: ErrorContextKey.PROCESS_GROUP
+                    }
+                })
+            );
+        });
+
+        it('dispatches updateRemoteProcessGroup with the remote process group error context', async () => {
+            const { componentInstance, dispatch } = await configure(
+                ComponentType.RemoteProcessGroup,
+                makeRemoteProcessGroup('rpg-1'),
+                ['editRemoteProcessGroup']
+            );
+
+            const payload = { component: { id: 'rpg-1' } };
+            (componentInstance['editRemoteProcessGroup'] as EventEmitter<unknown>).emit(payload);
+
+            expect(dispatch).toHaveBeenCalledWith(
+                ConnectorCanvasActions.updateRemoteProcessGroup({
+                    request: {
+                        id: 'rpg-1',
+                        type: ComponentType.RemoteProcessGroup,
+                        payload,
+                        errorContextKey: ErrorContextKey.REMOTE_PROCESS_GROUP
+                    }
+                })
+            );
+        });
+
+        it('dispatches updateLabel with the label error context', async () => {
+            const label = makeLabel('label-1', { component: makeLabelDto({ id: 'label-1' }) });
+            const { componentInstance, dispatch } = await configure(ComponentType.Label, label, ['editLabel']);
+
+            const updateRequest = { id: 'label-1', type: ComponentType.Label, uri: 'uri', payload: {} };
+            (componentInstance['editLabel'] as EventEmitter<unknown>).emit(updateRequest);
+
+            expect(dispatch).toHaveBeenCalledWith(
+                ConnectorCanvasActions.updateLabel({
+                    request: { ...updateRequest, errorContextKey: ErrorContextKey.LABEL }
+                })
+            );
+        });
+
+        it('closes an editable dialog when the Connector leaves troubleshooting', async () => {
+            const { dialogRef, store } = await configure(ComponentType.InputPort, makePort('port-1'), ['editPort']);
+            expect(dialogRef.close).not.toHaveBeenCalled();
+
+            store.overrideSelector(selectConnectorCanvasEntity, stopped);
+            store.refreshState();
+
+            expect(dialogRef.close).toHaveBeenCalledTimes(1);
+        });
+    });
+
+    describe('saving an edited connection from Configure', () => {
+        it('closes the dialog once the connection destination update persists', async () => {
+            const connection = makeConnectionEntity('conn-1', { component: makeConnectionDto({ id: 'conn-1' }) });
+            const context = await setup({
+                connectorEntity: { id: 'connector-1', component: { state: 'TROUBLESHOOTING' } } as ConnectorEntity,
+                processGroupId: 'pg-current'
+            });
+            const closed$ = new Subject<unknown>();
+            const dialogRef = {
+                componentInstance: { editConnection: new EventEmitter<unknown>() } as Record<string, unknown>,
+                afterClosed: () => closed$.asObservable(),
+                close: vi.fn(() => closed$.next(undefined))
+            };
+            context.mockDialog.open.mockReturnValue(dialogRef);
+            const actions = new Subject<Action>();
+            context.actions$(actions);
+            const subscription = context.effects.viewComponentConfiguration$.subscribe();
+
+            actions.next(
+                viewComponentConfiguration({ request: { entity: connection, componentType: ComponentType.Connection } })
+            );
+            actions.next(updateConnectionDestinationSuccess({ connectionId: 'other', connection }));
+            expect(dialogRef.close).not.toHaveBeenCalled();
+
+            actions.next(updateConnectionDestinationSuccess({ connectionId: 'conn-1', connection }));
+            expect(dialogRef.close).toHaveBeenCalledTimes(1);
+            subscription.unsubscribe();
+        });
+    });
+
+    describe('viewCurrentProcessGroupConfig$', () => {
+        const troubleshooting = { id: 'connector-1', component: { state: 'TROUBLESHOOTING' } } as ConnectorEntity;
+
+        function processGroupDialog() {
+            const closed$ = new Subject<unknown>();
+            const dialogRef = {
+                componentInstance: { editProcessGroup: new EventEmitter<unknown>() } as Record<string, unknown>,
+                afterClosed: () => closed$.asObservable(),
+                close: vi.fn(() => closed$.next(undefined))
+            };
+            return dialogRef;
+        }
+
+        it('opens the current group editable and reloads it once the dialog closes', async () => {
+            const context = await setup({ connectorEntity: troubleshooting });
+            const dialogRef = processGroupDialog();
+            context.mockDialog.open.mockReturnValue(dialogRef);
+            context.mockConnectorService.getProcessGroup.mockReturnValue(of(makeProcessGroup('child-pg')));
+            const dispatch = vi.spyOn(context.store, 'dispatch');
+
+            context.actions$(of(ConnectorCanvasActions.viewCurrentProcessGroupConfig({ processGroupId: 'child-pg' })));
+            await firstValueFrom(context.effects.viewCurrentProcessGroupConfig$);
+
+            expect(context.mockConnectorService.getProcessGroup).toHaveBeenCalledWith('connector-1', 'child-pg');
+            const [, config] = (context.mockDialog.open as Mock).mock.calls[0];
+            expect(config.data.entity.permissions.canWrite).toBe(true);
+            expect(dialogRef.componentInstance['supportsParameters']).toBe(false);
+            expect(dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: loadConnectorFlow.type }));
+
+            dialogRef.close();
+
+            expect(dispatch).toHaveBeenCalledWith(
+                loadConnectorFlow({ connectorId: 'connector-1', processGroupId: 'child-pg' })
+            );
+        });
+
+        it('opens the current group read-only outside of troubleshooting', async () => {
+            const context = await setup({
+                connectorEntity: { id: 'connector-1', component: { state: 'RUNNING' } } as ConnectorEntity
+            });
+            const dialogRef = processGroupDialog();
+            context.mockDialog.open.mockReturnValue(dialogRef);
+            context.mockConnectorService.getProcessGroup.mockReturnValue(of(makeProcessGroup('child-pg')));
+            const dispatch = vi.spyOn(context.store, 'dispatch');
+
+            context.actions$(of(ConnectorCanvasActions.viewCurrentProcessGroupConfig({ processGroupId: 'child-pg' })));
+            await firstValueFrom(context.effects.viewCurrentProcessGroupConfig$);
+
+            const [, config] = (context.mockDialog.open as Mock).mock.calls[0];
+            expect(config.data.entity.permissions.canWrite).toBe(false);
+            expect(dialogRef.componentInstance['supportsParameters']).toBe(false);
+
+            dialogRef.close();
+            expect(dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: loadConnectorFlow.type }));
+        });
+
+        it('reports a failure to load the current group on the canvas banner', async () => {
+            const context = await setup({ connectorEntity: troubleshooting });
+            context.mockConnectorService.getProcessGroup.mockReturnValue(throwError(() => new HttpErrorResponse({})));
+            const dispatch = vi.spyOn(context.store, 'dispatch');
+            const actions = new Subject<Action>();
+            context.actions$(actions);
+            const subscription = context.effects.viewCurrentProcessGroupConfig$.subscribe();
+
+            actions.next(ConnectorCanvasActions.viewCurrentProcessGroupConfig({ processGroupId: 'child-pg' }));
+
+            expect(context.mockDialog.open).not.toHaveBeenCalled();
+            expect(dispatch).toHaveBeenCalledWith(
+                ErrorActions.addBannerError({
+                    errorContext: { errors: ['Error message'], context: ErrorContextKey.CONNECTOR_CANVAS }
+                })
+            );
+            subscription.unsubscribe();
+        });
+    });
+
+    describe('updateCanvasComponent$', () => {
+        it('replaces the component with the accepted entity', async () => {
+            const { effects, actions$, mockConnectorEditService } = await setup();
+            const accepted = makePort('port-1', { revision: { version: 3 } });
+            mockConnectorEditService.updateComponent.mockReturnValue(of(accepted));
+            const request = { id: 'port-1', type: ComponentType.InputPort, payload: { component: { id: 'port-1' } } };
+            actions$(of(ConnectorCanvasActions.updatePort({ request })));
+
+            const result = await firstValueFrom(effects.updateCanvasComponent$);
+
+            expect(mockConnectorEditService.updateComponent).toHaveBeenCalledWith(request);
+            expect(result).toEqual(
+                ConnectorCanvasActions.updateCanvasComponentSuccess({
+                    componentId: 'port-1',
+                    componentType: ComponentType.InputPort,
+                    component: accepted
+                })
+            );
+        });
+
+        const inlineHosts = [
+            { errorContextKey: ErrorContextKey.PROCESSOR, host: EditProcessor },
+            { errorContextKey: ErrorContextKey.PORT, host: EditPort },
+            { errorContextKey: ErrorContextKey.REMOTE_PROCESS_GROUP, host: EditRemoteProcessGroup },
+            { errorContextKey: ErrorContextKey.PROCESS_GROUP, host: EditProcessGroup },
+            { errorContextKey: ErrorContextKey.LABEL, host: EditLabel },
+            { errorContextKey: ErrorContextKey.CONNECTION, host: EditConnectionComponent }
+        ];
+
+        function failedUpdate(errorContextKey: ErrorContextKey) {
+            return ConnectorCanvasActions.updateLabel({
+                request: { id: 'component-1', type: ComponentType.Label, payload: {}, errorContextKey }
+            });
+        }
+
+        it.each(inlineHosts)(
+            'routes a failure to $errorContextKey while its configuration dialog is open',
+            async ({ errorContextKey, host }) => {
+                const { effects, actions$, mockConnectorEditService, mockDialog } = await setup();
+                mockConnectorEditService.updateComponent.mockReturnValue(throwError(() => new HttpErrorResponse({})));
+                mockDialog.openDialogs = [
+                    { componentInstance: Object.create(host.prototype) } as MatDialogRef<unknown>
+                ];
+                actions$(of(failedUpdate(errorContextKey)));
+
+                const result = await firstValueFrom(effects.updateCanvasComponent$);
+
+                expect(result).toEqual(
+                    ConnectorCanvasActions.updateCanvasComponentFailure({
+                        errorContext: { errors: ['Error message'], context: errorContextKey }
+                    })
+                );
+            }
+        );
+
+        it.each(inlineHosts)(
+            'routes a $errorContextKey failure to the canvas banner once its configuration dialog has closed',
+            async ({ errorContextKey }) => {
+                const { effects, actions$, mockConnectorEditService, mockDialog } = await setup();
+                mockConnectorEditService.updateComponent.mockReturnValue(throwError(() => new HttpErrorResponse({})));
+                mockDialog.openDialogs = [{ componentInstance: {} } as MatDialogRef<unknown>];
+                actions$(of(failedUpdate(errorContextKey)));
+
+                const result = await firstValueFrom(effects.updateCanvasComponent$);
+
+                expect(result).toEqual(
+                    ConnectorCanvasActions.updateCanvasComponentFailure({
+                        errorContext: { errors: ['Error message'], context: ErrorContextKey.CONNECTOR_CANVAS }
+                    })
+                );
+            }
+        );
+
+        it('routes a failure to the canvas banner when the request names no error context', async () => {
+            const { effects, actions$, mockConnectorEditService } = await setup();
+            mockConnectorEditService.updateComponent.mockReturnValue(throwError(() => new HttpErrorResponse({})));
+            actions$(
+                of(
+                    ConnectorCanvasActions.updateProcessGroup({
+                        request: { id: 'pg-2', type: ComponentType.ProcessGroup, payload: {} }
+                    })
+                )
+            );
+
+            const result = await firstValueFrom(effects.updateCanvasComponent$);
+
+            expect(result).toEqual(
+                ConnectorCanvasActions.updateCanvasComponentFailure({
+                    errorContext: { errors: ['Error message'], context: ErrorContextKey.CONNECTOR_CANVAS }
+                })
+            );
+        });
+    });
+
+    describe('updateCanvasComponentSuccess$', () => {
+        it('closes the dialog and reloads the connections of an updated processor', async () => {
+            const { effects, actions$, mockDialog } = await setup();
+            actions$(
+                of(
+                    ConnectorCanvasActions.updateCanvasComponentSuccess({
+                        componentId: 'proc-1',
+                        componentType: ComponentType.Processor,
+                        component: makeProcessor('proc-1')
+                    })
+                )
+            );
+
+            const result = await firstValueFrom(effects.updateCanvasComponentSuccess$);
+
+            expect(mockDialog.closeAll).toHaveBeenCalled();
+            expect(result).toEqual(ConnectorCanvasActions.loadConnectionsForComponent({ id: 'proc-1' }));
+        });
+
+        it('closes the dialog without reloading anything else for other components', async () => {
+            const { effects, actions$, mockDialog } = await setup();
+            actions$(
+                of(
+                    ConnectorCanvasActions.updateCanvasComponentSuccess({
+                        componentId: 'port-1',
+                        componentType: ComponentType.InputPort,
+                        component: makePort('port-1')
+                    })
+                )
+            );
+
+            const results = await firstValueFrom(effects.updateCanvasComponentSuccess$.pipe(toArray()));
+
+            expect(mockDialog.closeAll).toHaveBeenCalled();
+            expect(results).toEqual([]);
+        });
+    });
+
+    describe('updateCanvasComponentFailure$', () => {
+        it('shows the error in the banner of its context', async () => {
+            const { effects, actions$ } = await setup();
+            const errorContext = { errors: ['Conflict'], context: ErrorContextKey.PORT };
+            actions$(of(ConnectorCanvasActions.updateCanvasComponentFailure({ errorContext })));
+
+            const result = await firstValueFrom(effects.updateCanvasComponentFailure$);
+
+            expect(result).toEqual(ErrorActions.addBannerError({ errorContext }));
         });
     });
 

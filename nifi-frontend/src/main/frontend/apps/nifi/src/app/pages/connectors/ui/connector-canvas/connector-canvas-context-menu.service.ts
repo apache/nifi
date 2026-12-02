@@ -17,7 +17,14 @@
 
 import { Injectable, computed, inject } from '@angular/core';
 import { Store } from '@ngrx/store';
-import { BulletinEntity, canOperateConnector, ComponentType, isConnectorActionAllowed, NiFiCommon } from '@nifi/shared';
+import {
+    BulletinEntity,
+    canOperateConnector,
+    ComponentType,
+    isConnectorActionAllowed,
+    isConnectorInTroubleshooting,
+    NiFiCommon
+} from '@nifi/shared';
 import { selectCurrentUser } from '../../../../state/current-user/current-user.selectors';
 import { getComponentStateAndOpenDialog } from '../../../../state/component-state/component-state.actions';
 import { getStatusHistoryAndOpenDialog } from '../../../../state/status-history/status-history.actions';
@@ -52,6 +59,7 @@ import {
 import * as ConnectorCanvasActions from '../../state/connector-canvas/connector-canvas.actions';
 import {
     selectAllPorts,
+    selectCanvasRunnables,
     selectConnectorCanvasPermissions,
     selectProcessGroups,
     selectProcessors,
@@ -67,6 +75,10 @@ import {
 } from '../../state/connector-canvas-entity/connector-canvas-entity.selectors';
 import { areDeletable } from '../../../../ui/common/canvas/utils/deletion.utils';
 import { ConnectorCanvasCommands } from './connector-canvas-commands.service';
+import {
+    isComponentConfigurable,
+    isCurrentProcessGroupConfigurable
+} from '../../state/connector-canvas/component-configuration';
 
 /**
  * View-side state the menu cannot derive from the store. The page component
@@ -99,11 +111,15 @@ export class ConnectorCanvasContextMenu implements ContextMenuDefinitionProvider
     private refreshingRemoteProcessGroupId = this.store.selectSignal(selectRefreshingRemoteProcessGroupId);
     private currentUser = this.store.selectSignal(selectCurrentUser);
     private processors = this.store.selectSignal(selectProcessors);
+    private canvasRunnables = this.store.selectSignal(selectCanvasRunnables);
     private ports = this.store.selectSignal(selectAllPorts);
     private processGroups = this.store.selectSignal(selectProcessGroups);
     private remoteProcessGroups = this.store.selectSignal(selectRemoteProcessGroups);
 
-    inTroubleshooting = computed(() => this.connectorEntity()?.component.state === 'TROUBLESHOOTING');
+    inTroubleshooting = computed(() => {
+        const entity = this.connectorEntity();
+        return entity ? isConnectorInTroubleshooting(entity) : false;
+    });
     canEdit = computed(() => this.inTroubleshooting() && this.canvasPermissions()?.canWrite === true);
     canAccessProvenance = computed(() => this.currentUser().provenancePermissions.canRead);
 
@@ -179,7 +195,7 @@ export class ConnectorCanvasContextMenu implements ContextMenuDefinitionProvider
     }
 
     hasDeletableSelection(targets: SelectionTarget[]): boolean {
-        return areDeletable(targets, this.host?.processGroupId() ?? null);
+        return areDeletable(targets, this.host?.processGroupId() ?? null, this.canvasRunnables());
     }
 
     private getCanvasMenuItems(): ContextMenuItemDefinition[] {
@@ -199,6 +215,14 @@ export class ConnectorCanvasContextMenu implements ContextMenuDefinitionProvider
                 shortcut: { code: 'ESC' }
             },
             { isSeparator: true },
+            {
+                text: isCurrentProcessGroupConfigurable(this.canvasPermissions(), this.connectorEntity())
+                    ? 'Configure'
+                    : 'View Configuration',
+                clazz: 'fa fa-gear',
+                condition: () => !!this.processGroupId() && this.canvasPermissions()?.canRead === true,
+                action: () => this.viewCurrentProcessGroupConfigAction()
+            },
             {
                 text: 'Controller Services',
                 clazz: 'fa fa-list',
@@ -287,8 +311,22 @@ export class ConnectorCanvasContextMenu implements ContextMenuDefinitionProvider
             !isConnection &&
             clicked.ui.componentType !== ComponentType.RemoteProcessGroup &&
             clicked.ui.componentType !== ComponentType.Label;
-        const isViewConfigurationTarget =
-            !!clicked && isSingleSelection && !isFunnel && clicked.entity.permissions.canRead === true;
+        const isConfigurable =
+            !!clicked &&
+            isComponentConfigurable(
+                clicked.entity,
+                clicked.ui.componentType,
+                this.connectorEntity(),
+                this.processGroupId(),
+                this.canvasRunnables()
+            );
+        // A read-only Label dialog shows nothing beyond what the canvas already renders.
+        const isConfigurationTarget =
+            !!clicked &&
+            isSingleSelection &&
+            !isFunnel &&
+            clicked.entity.permissions.canRead === true &&
+            (clicked.ui.componentType !== ComponentType.Label || isConfigurable);
         const operationCandidates = (
             clicked && !context.selectedComponents.some((selected) => selected.entity.id === clicked.entity.id)
                 ? [clicked]
@@ -297,9 +335,9 @@ export class ConnectorCanvasContextMenu implements ContextMenuDefinitionProvider
 
         return [
             {
-                text: 'View Configuration',
+                text: isConfigurable ? 'Configure' : 'View Configuration',
                 clazz: 'fa fa-gear',
-                condition: () => isViewConfigurationTarget,
+                condition: () => isConfigurationTarget,
                 action: () => this.viewConfigurationAction(clicked!.entity, clicked!.ui.componentType)
             },
             {
@@ -511,6 +549,13 @@ export class ConnectorCanvasContextMenu implements ContextMenuDefinitionProvider
                 request: { entity, componentType }
             })
         );
+    }
+
+    private viewCurrentProcessGroupConfigAction(): void {
+        const processGroupId = this.processGroupId();
+        if (processGroupId) {
+            this.store.dispatch(ConnectorCanvasActions.viewCurrentProcessGroupConfig({ processGroupId }));
+        }
     }
 
     viewDataProvenanceAction(componentId: string, componentType: ComponentType): void {

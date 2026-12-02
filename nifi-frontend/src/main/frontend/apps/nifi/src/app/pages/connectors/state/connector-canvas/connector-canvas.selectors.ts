@@ -19,6 +19,7 @@ import { createFeatureSelector, createSelector } from '@ngrx/store';
 import { ComponentType, ConnectionEntity, Position, selectRouteParams } from '@nifi/shared';
 import { SelectionTarget } from '../../../../ui/common/canvas/utils/selection.utils';
 import { ConnectorCanvasState, connectorCanvasFeatureKey } from './index';
+import { CanvasRunnables } from '../../../../ui/common/canvas/utils/deletion.utils';
 
 export const selectConnectorCanvasState = createFeatureSelector<ConnectorCanvasState>(connectorCanvasFeatureKey);
 
@@ -46,6 +47,13 @@ export const selectAllPorts = createSelector(selectInputPorts, selectOutputPorts
     ...inputPorts,
     ...outputPorts
 ]);
+
+export const selectCanvasRunnables = createSelector(
+    selectProcessors,
+    selectInputPorts,
+    selectOutputPorts,
+    (processors, inputPorts, outputPorts): CanvasRunnables => ({ processors, inputPorts, outputPorts })
+);
 
 export const selectRemoteProcessGroups = createSelector(
     selectConnectorCanvasState,

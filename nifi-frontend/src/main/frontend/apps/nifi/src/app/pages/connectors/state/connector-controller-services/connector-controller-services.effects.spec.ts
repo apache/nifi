@@ -767,6 +767,7 @@ describe('ConnectorControllerServicesEffects', () => {
             const [component, config] = mockDialog.open.mock.calls[0];
             expect(component).toBe(EditControllerService);
             expect(config.data).toEqual({ ...open.request, history: {} });
+            expect(mockDialogInstance.convertToParameter).toBeUndefined();
 
             const verification: VerifyPropertiesRequestContext = {
                 entity: service,

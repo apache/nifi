@@ -136,6 +136,12 @@ export class EditProcessGroup extends TabbedDialog {
 
     @Input() saving$!: Observable<boolean>;
     @Input() currentUser$!: Observable<CurrentUser>;
+    /**
+     * Whether the host supports binding a Parameter Context. Hosts that own the Parameter
+     * Context (e.g. the connector canvas) pass `false`, which hides the section and omits the
+     * Parameter Context and update strategy from the submitted payload.
+     */
+    @Input() supportsParameters = true;
     @Output() editProcessGroup: EventEmitter<any> = new EventEmitter<any>();
     @Output() openNewParameterContext: EventEmitter<ParameterContextEntity[]> = new EventEmitter<
         ParameterContextEntity[]
@@ -341,15 +347,9 @@ export class EditProcessGroup extends TabbedDialog {
     }
 
     submitForm() {
-        let updateStrategy = 'DIRECT_CHILDREN';
-        if (this.editProcessGroupForm.get('applyParameterContextRecursively')?.value) {
-            updateStrategy = 'ALL_DESCENDANTS';
-        }
-
         const payload: any = {
             revision: this.client.getRevision(this.request.entity),
             disconnectedNodeAcknowledged: this.clusterConnectionService.isDisconnectionAcknowledged(),
-            processGroupUpdateStrategy: updateStrategy,
             component: {
                 id: this.request.entity.id,
                 name: this.editProcessGroupForm.get('name')?.value,
@@ -363,12 +363,19 @@ export class EditProcessGroup extends TabbedDialog {
                     'defaultBackPressureDataSizeThreshold'
                 )?.value,
                 logFileSuffix: this.editProcessGroupForm.get('logFileSuffix')?.value,
-                parameterContext: {
-                    id: this.editProcessGroupForm.get('parameterContext')?.value
-                },
                 comments: this.editProcessGroupForm.get('comments')?.value
             }
         };
+
+        if (this.supportsParameters) {
+            payload.component.parameterContext = {
+                id: this.editProcessGroupForm.get('parameterContext')?.value
+            };
+            payload.processGroupUpdateStrategy = this.editProcessGroupForm.get('applyParameterContextRecursively')
+                ?.value
+                ? 'ALL_DESCENDANTS'
+                : 'DIRECT_CHILDREN';
+        }
 
         if (this.editProcessGroupForm.get('executionEngine')?.value === this.STATELESS) {
             payload.component.maxConcurrentTasks = this.editProcessGroupForm.get('maxConcurrentTasks')?.value;

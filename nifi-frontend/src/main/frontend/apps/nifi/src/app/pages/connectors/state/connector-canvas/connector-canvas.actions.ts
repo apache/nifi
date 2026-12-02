@@ -44,6 +44,7 @@ import {
 } from '../../../../state/shared';
 import { ErrorContext, ErrorContextKey } from '../../../../state/error';
 import type {
+    CanvasComponentUpdateRequest,
     ConnectorCanvasComponentEntity,
     ConnectorCanvasCreatedComponent,
     ConnectorCanvasCreateRequest,
@@ -266,6 +267,16 @@ export const navigateToQueueListing = createAction(
 export const viewComponentConfiguration = createAction(
     '[Connector Canvas] View Component Configuration',
     props<{ request: { entity: ConnectorCanvasComponentEntity; componentType: ComponentType } }>()
+);
+
+/**
+ * View the configuration of the process group currently displayed on the canvas (i.e. the
+ * group whose contents are visible, not a selected child group). The effect fetches the
+ * process group entity before opening the EditProcessGroup dialog.
+ */
+export const viewCurrentProcessGroupConfig = createAction(
+    '[Connector Canvas] View Current Process Group Config',
+    props<{ processGroupId: string }>()
 );
 
 export interface BulkPositionUpdate {
@@ -760,6 +771,49 @@ export const loadConnection = createAction('[Connector Canvas] Load Connection',
 export const loadConnectionSuccess = createAction(
     '[Connector Canvas] Load Connection Success',
     props<{ id: string; connection: ConnectionEntity }>()
+);
+
+/**
+ * Per-component-type single-component updates dispatched from the configuration dialogs.
+ * The shared `updateCanvasComponent$` effect forwards each through
+ * `ConnectorEditService.updateComponent`. Connection edits go through `saveEditedConnection`.
+ */
+export const updateProcessor = createAction(
+    '[Connector Canvas] Update Processor',
+    props<{ request: CanvasComponentUpdateRequest }>()
+);
+
+export const updatePort = createAction(
+    '[Connector Canvas] Update Port',
+    props<{ request: CanvasComponentUpdateRequest }>()
+);
+
+export const updateRemoteProcessGroup = createAction(
+    '[Connector Canvas] Update Remote Process Group',
+    props<{ request: CanvasComponentUpdateRequest }>()
+);
+
+export const updateProcessGroup = createAction(
+    '[Connector Canvas] Update Process Group',
+    props<{ request: CanvasComponentUpdateRequest }>()
+);
+
+export const updateLabel = createAction(
+    '[Connector Canvas] Update Label',
+    props<{ request: CanvasComponentUpdateRequest }>()
+);
+
+/**
+ * Replaces the updated component with the server's accepted entity.
+ */
+export const updateCanvasComponentSuccess = createAction(
+    '[Connector Canvas] Update Canvas Component Success',
+    props<{ componentId: string; componentType: ComponentType; component: ConnectorCanvasComponentEntity }>()
+);
+
+export const updateCanvasComponentFailure = createAction(
+    '[Connector Canvas] Update Canvas Component Failure',
+    props<{ errorContext: ErrorContext }>()
 );
 
 export const resetConnectorCanvasState = createAction('[Connector Canvas] Reset State');
