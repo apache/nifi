@@ -20,6 +20,11 @@ package org.apache.nifi.components.connector;
 import org.apache.nifi.asset.AssetManager;
 import org.apache.nifi.components.connector.components.FlowContext;
 import org.apache.nifi.components.connector.secrets.SecretsManager;
+import org.apache.nifi.controller.metrics.ComponentMetricContext;
+import org.apache.nifi.controller.metrics.ComponentMetricReporter;
+import org.apache.nifi.controller.metrics.CounterRecord;
+import org.apache.nifi.controller.metrics.GaugeRecord;
+import org.apache.nifi.controller.repository.CounterRepository;
 import org.apache.nifi.flow.Bundle;
 import org.apache.nifi.flow.VersionedControllerService;
 import org.apache.nifi.flow.VersionedExternalFlow;
@@ -27,7 +32,10 @@ import org.apache.nifi.flow.VersionedProcessGroup;
 import org.apache.nifi.flow.VersionedProcessor;
 import org.apache.nifi.logging.ComponentLog;
 
+import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.function.Consumer;
 
 public class StandardConnectorInitializationContext implements FrameworkConnectorInitializationContext {
@@ -37,7 +45,9 @@ public class StandardConnectorInitializationContext implements FrameworkConnecto
     private final SecretsManager secretsManager;
     private final AssetManager assetManager;
     private final ComponentBundleLookup componentBundleLookup;
-
+    private final CounterRepository counterRepository;
+    private final ComponentMetricReporter componentMetricReporter;
+    private final ConnectorNode connectorNode;
 
     protected StandardConnectorInitializationContext(final Builder builder) {
         this.identifier = builder.identifier;
@@ -46,6 +56,9 @@ public class StandardConnectorInitializationContext implements FrameworkConnecto
         this.secretsManager = builder.secretsManager;
         this.assetManager = builder.assetManager;
         this.componentBundleLookup = builder.componentBundleLookup;
+        this.counterRepository = builder.counterRepository;
+        this.componentMetricReporter = builder.componentMetricReporter;
+        this.connectorNode = builder.connectorNode;
     }
 
     @Override
@@ -76,6 +89,35 @@ public class StandardConnectorInitializationContext implements FrameworkConnecto
     @Override
     public AssetManager getAssetManager() {
         return assetManager;
+    }
+
+    @Override
+    public CounterRepository getCounterRepository() {
+        return counterRepository;
+    }
+
+    @Override
+    public ComponentMetricReporter getComponentMetricReporter() {
+        return componentMetricReporter;
+    }
+
+    @Override
+    public void adjustCounter(final String counterName, final long delta, final Map<String, String> attributes) {
+        Objects.requireNonNull(attributes, "Attributes required");
+
+        final String connectorName = connectorNode.getName();
+        final String componentType = connectorNode.getComponentType();
+        counterRepository.adjustCounter(connectorName + " (" + identifier + ")", counterName, delta);
+        counterRepository.adjustCounter("All " + componentType + "'s", counterName, delta);
+
+        final ComponentMetricContext metricContext = new ComponentMetricContext(identifier, connectorName, componentType, connectorNode.getLoggingAttributes());
+        componentMetricReporter.recordCounter(new CounterRecord(counterName, delta, attributes, Instant.now(), metricContext));
+    }
+
+    @Override
+    public void recordGauge(final String gaugeName, final double value, final Map<String, String> attributes) {
+        final ComponentMetricContext metricContext = new ComponentMetricContext(identifier, connectorNode.getName(), connectorNode.getComponentType(), connectorNode.getLoggingAttributes());
+        componentMetricReporter.recordGauge(new GaugeRecord(gaugeName, value, attributes, Instant.now(), metricContext));
     }
 
     @Override
@@ -174,6 +216,9 @@ public class StandardConnectorInitializationContext implements FrameworkConnecto
         private SecretsManager secretsManager;
         private AssetManager assetManager;
         private ComponentBundleLookup componentBundleLookup;
+        private CounterRepository counterRepository;
+        private ComponentMetricReporter componentMetricReporter;
+        private ConnectorNode connectorNode;
 
         @Override
         public Builder identifier(final String identifier) {
@@ -208,6 +253,24 @@ public class StandardConnectorInitializationContext implements FrameworkConnecto
         @Override
         public Builder componentBundleLookup(final ComponentBundleLookup bundleLookup) {
             this.componentBundleLookup = bundleLookup;
+            return this;
+        }
+
+        @Override
+        public Builder counterRepository(final CounterRepository counterRepository) {
+            this.counterRepository = counterRepository;
+            return this;
+        }
+
+        @Override
+        public Builder componentMetricReporter(final ComponentMetricReporter componentMetricReporter) {
+            this.componentMetricReporter = componentMetricReporter;
+            return this;
+        }
+
+        @Override
+        public Builder connectorNode(final ConnectorNode connectorNode) {
+            this.connectorNode = connectorNode;
             return this;
         }
 
