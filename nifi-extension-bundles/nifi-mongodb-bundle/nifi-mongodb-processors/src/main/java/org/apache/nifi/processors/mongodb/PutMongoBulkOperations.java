@@ -66,7 +66,7 @@ import java.util.stream.Stream;
 
 @Tags({ "mongodb", "insert", "update", "write", "put", "bulk" })
 @InputRequirement(Requirement.INPUT_REQUIRED)
-@CapabilityDescription("Writes the contents of a FlowFile to MongoDB as bulk-update")
+@CapabilityDescription("Writes the contents of a FlowFile to MongoDB as a bulk update.")
 @SystemResourceConsideration(resource = SystemResource.MEMORY)
 public class PutMongoBulkOperations extends AbstractMongoProcessor {
     static final Relationship REL_SUCCESS = new Relationship.Builder().name("success")

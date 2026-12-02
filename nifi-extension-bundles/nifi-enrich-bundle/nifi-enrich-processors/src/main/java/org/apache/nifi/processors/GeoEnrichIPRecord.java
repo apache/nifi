@@ -59,7 +59,7 @@ import java.util.concurrent.locks.Lock;
 @InputRequirement(InputRequirement.Requirement.INPUT_REQUIRED)
 @Tags({"geo", "enrich", "ip", "maxmind", "record"})
 @CapabilityDescription("Looks up geolocation information for an IP address and adds the geo information to FlowFile attributes. The "
-        + "geo data is provided as a MaxMind database. This version uses the NiFi Record API to allow large scale enrichment of record-oriented data sets. "
+        + "geo data is provided as a MaxMind database. This version uses the NiFi Record API to allow large-scale enrichment of record-oriented data sets. "
         + "Each field provided by the MaxMind database can be directed to a field of the user's choosing by providing a record path for that field configuration. ")
 public class GeoEnrichIPRecord extends AbstractEnrichIP {
     public static final PropertyDescriptor READER = new PropertyDescriptor.Builder()
@@ -121,14 +121,14 @@ public class GeoEnrichIPRecord extends AbstractEnrichIP {
             .build();
     public static final PropertyDescriptor GEO_COUNTRY_ISO = new PropertyDescriptor.Builder()
             .name("Country ISO Code Record Path")
-            .description("Record path for putting the ISO Code for the country identified")
+            .description("Record path for putting the ISO code for the identified country")
             .required(false)
             .addValidator(StandardValidators.NON_EMPTY_EL_VALIDATOR)
             .expressionLanguageSupported(ExpressionLanguageScope.FLOWFILE_ATTRIBUTES)
             .build();
     public static final PropertyDescriptor GEO_POSTAL_CODE = new PropertyDescriptor.Builder()
             .name("Country Postal Code Record Path")
-            .description("Record path for putting the postal code for the country identified")
+            .description("Record path for putting the postal code for the identified country")
             .required(false)
             .addValidator(StandardValidators.NON_EMPTY_EL_VALIDATOR)
             .expressionLanguageSupported(ExpressionLanguageScope.FLOWFILE_ATTRIBUTES)

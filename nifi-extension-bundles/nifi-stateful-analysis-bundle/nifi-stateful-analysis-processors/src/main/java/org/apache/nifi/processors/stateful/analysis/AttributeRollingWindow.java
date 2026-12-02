@@ -83,7 +83,7 @@ public class AttributeRollingWindow extends AbstractProcessor {
 
     // relationships
     public static final Relationship REL_SUCCESS = new Relationship.Builder()
-            .description("All FlowFiles are successfully processed are routed here")
+            .description("All successfully processed FlowFiles are routed here")
             .name("success")
             .build();
     public static final Relationship REL_FAILED_SET_STATE = new Relationship.Builder()
@@ -97,7 +97,7 @@ public class AttributeRollingWindow extends AbstractProcessor {
 
     static final PropertyDescriptor VALUE_TO_TRACK = new PropertyDescriptor.Builder()
             .name("Value to Track")
-            .description("The expression on which to evaluate each FlowFile. The result of the expression will be added to the rolling window value.")
+            .description("The expression to evaluate against each FlowFile. The result of the expression will be added to the rolling window value.")
             .expressionLanguageSupported(ExpressionLanguageScope.FLOWFILE_ATTRIBUTES)
             .addValidator(StandardValidators.ATTRIBUTE_EXPRESSION_LANGUAGE_VALIDATOR)
             .required(true)

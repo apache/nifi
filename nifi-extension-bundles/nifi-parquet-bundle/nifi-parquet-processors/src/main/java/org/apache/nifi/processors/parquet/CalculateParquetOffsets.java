@@ -57,7 +57,7 @@ import java.util.Set;
 @WritesAttributes({
         @WritesAttribute(
                 attribute = ParquetAttribute.RECORD_OFFSET,
-                description = "Sets the index of first record of the parquet file."
+                description = "Sets the index of the first record of the parquet file."
         ),
         @WritesAttribute(
                 attribute = ParquetAttribute.RECORD_COUNT,
@@ -67,7 +67,7 @@ import java.util.Set;
 @ReadsAttributes({
         @ReadsAttribute(
                 attribute = ParquetAttribute.RECORD_OFFSET,
-                description = "Gets the index of first record in the input."
+                description = "Gets the index of the first record in the input."
         ),
         @ReadsAttribute(
                 attribute = ParquetAttribute.RECORD_COUNT,
@@ -95,7 +95,7 @@ public class CalculateParquetOffsets extends AbstractProcessor {
 
     static final PropertyDescriptor PROP_ZERO_CONTENT_OUTPUT = new PropertyDescriptor.Builder()
             .name("Zero Content Output")
-            .description("Whether to do, or do not copy the content of input FlowFile.")
+            .description("Whether to copy the content of the input FlowFile.")
             .allowableValues("true", "false")
             .defaultValue("false")
             .required(true)
@@ -103,7 +103,7 @@ public class CalculateParquetOffsets extends AbstractProcessor {
 
     static final Relationship REL_SUCCESS = new Relationship.Builder()
             .name("success")
-            .description("FlowFiles, with special attributes that represent a chunk of the input file.")
+            .description("FlowFiles with special attributes that represent a chunk of the input file.")
             .build();
 
     private static final List<PropertyDescriptor> PROPERTY_DESCRIPTORS = List.of(

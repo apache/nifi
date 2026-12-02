@@ -57,9 +57,9 @@ import java.util.regex.Pattern;
 @CapabilityDescription("Extract the content metadata from FlowFiles containing audio, video, image, and other file "
         + "types.  This processor relies on the Apache Tika project for file format detection and parsing.  It "
         + "extracts a long list of metadata types for media files including audio, video, and print media "
-        + "formats."
-        + "NOTE: the attribute names and content extracted may vary across upgrades because parsing is performed by "
-        + "the external Tika tools which in turn depend on other projects for metadata extraction.  For the more "
+        + "formats. "
+        + "NOTE: The attribute names and content extracted may vary across upgrades because parsing is performed by "
+        + "the external Tika tools which in turn depend on other projects for metadata extraction. For more "
         + "details and the list of supported file types, visit the library's website at http://tika.apache.org/.")
 @WritesAttributes({@WritesAttribute(attribute = "<Metadata Key Prefix><attribute>", description = "The extracted content metadata "
         + "will be inserted with the attribute name \"<Metadata Key Prefix><attribute>\", or \"<attribute>\" if "

@@ -49,7 +49,7 @@ import java.util.concurrent.atomic.AtomicReference;
 @CapabilityDescription("Extract the image metadata from FlowFiles containing images. This processor relies on this "
         + "metadata extractor library https://github.com/drewnoakes/metadata-extractor. It extracts a long list of "
         + "metadata types including but not limited to EXIF, IPTC, XMP and Photoshop fields. For the full list visit "
-        + "the library's website."
+        + "the library's website. "
         + "NOTE: The library being used loads the images into memory so extremely large images may cause problems.")
 @WritesAttributes({@WritesAttribute(attribute = "<directory name>.<tag name>", description = "The extracted image metadata "
         + "will be inserted with the attribute name \"<directory name>.<tag name>\". ")})

@@ -50,8 +50,8 @@ import java.util.concurrent.ConcurrentMap;
 @Tags({"lookup", "cache", "enrich", "join", "csv", "reloadable", "key", "value", "record"})
 @CapabilityDescription(
         "A reloadable CSV file-based lookup service. When the lookup key is found in the CSV file, " +
-        "the columns are returned as a Record. All returned fields will be strings. The first line of the csv file " +
-        "is considered as header."
+        "the columns are returned as a Record. All returned fields will be strings. The first line of the CSV file " +
+        "is considered the header."
 )
 
 public class CSVRecordLookupService extends AbstractCSVLookupService implements RecordLookupService {

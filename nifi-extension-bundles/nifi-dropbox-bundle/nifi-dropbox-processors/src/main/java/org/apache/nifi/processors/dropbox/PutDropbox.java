@@ -90,7 +90,7 @@ import static org.apache.nifi.processors.dropbox.DropboxAttributes.TIMESTAMP_DES
 @SeeAlso({ListDropbox.class, FetchDropbox.class})
 @InputRequirement(Requirement.INPUT_REQUIRED)
 @Tags({"dropbox", "storage", "put"})
-@CapabilityDescription("Puts content to a Dropbox folder.")
+@CapabilityDescription("Uploads content to a Dropbox folder.")
 @ReadsAttribute(attribute = "filename", description = "Uses the FlowFile's filename as the filename for the Dropbox object.")
 @WritesAttributes({
         @WritesAttribute(attribute = ERROR_MESSAGE, description = ERROR_MESSAGE_DESC),
@@ -144,7 +144,7 @@ public class PutDropbox extends AbstractProcessor implements DropboxTrait {
     public static final PropertyDescriptor CHUNKED_UPLOAD_SIZE = new PropertyDescriptor.Builder()
             .name("Chunked Upload Size")
             .description("Defines the size of a chunk. Used when a FlowFile's size exceeds 'Chunked Upload Threshold' and content is uploaded in smaller chunks. "
-                    + "It is recommended to specify chunked upload size smaller than 'Chunked Upload Threshold' and as multiples of 4 MB. "
+                    + "It is recommended to specify a chunked upload size that is smaller than 'Chunked Upload Threshold' and is a multiple of 4 MB. "
                     + "Maximum allowed value is 150 MB.")
             .defaultValue("8 MB")
             .addValidator(StandardValidators.createDataSizeBoundsValidator(1, SINGLE_UPLOAD_LIMIT_IN_BYTES))

@@ -34,7 +34,7 @@ import java.util.List;
 import static org.apache.nifi.processors.gcp.util.GoogleUtils.GCP_CREDENTIALS_PROVIDER_SERVICE;
 
 @Tags({"Google", "Cloud", "Machine Learning", "Vision"})
-@CapabilityDescription("Trigger a Vision operation on file input. It should be followed by GetGcpVisionAnnotateFilesOperationStatus processor in order to monitor operation status.")
+@CapabilityDescription("Triggers a Vision operation on file input. It should be followed by the GetGcpVisionAnnotateFilesOperationStatus processor in order to monitor the operation status.")
 @SeeAlso({GetGcpVisionAnnotateFilesOperationStatus.class})
 @WritesAttributes({
         @WritesAttribute(attribute = "operationKey", description = "A unique identifier of the operation returned by the Vision server.")
@@ -42,7 +42,7 @@ import static org.apache.nifi.processors.gcp.util.GoogleUtils.GCP_CREDENTIALS_PR
 public class StartGcpVisionAnnotateFilesOperation extends AbstractStartGcpVisionOperation<AsyncBatchAnnotateFilesRequest.Builder> {
     public static final PropertyDescriptor JSON_PAYLOAD = new PropertyDescriptor.Builder()
             .name("JSON Payload")
-            .description("JSON request for AWS Machine Learning services. The Processor will use FlowFile content for the request when this property is not specified.")
+            .description("JSON request for Google Cloud Vision services. The processor will use FlowFile content for the request when this property is not specified.")
             .expressionLanguageSupported(ExpressionLanguageScope.FLOWFILE_ATTRIBUTES)
             .required(false)
             .defaultValue("""

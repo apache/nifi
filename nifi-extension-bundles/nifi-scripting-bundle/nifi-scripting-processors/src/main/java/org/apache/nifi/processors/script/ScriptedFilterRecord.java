@@ -27,8 +27,8 @@ import java.util.Set;
 @Tags({"record", "filter", "script", "groovy"})
 @CapabilityDescription(
     "This processor provides the ability to filter records out from FlowFiles using the user-provided script. " +
-    "Every record will be evaluated by the script which must return with a boolean value. " +
-    "Records with \"true\" result will be routed to the \"matching\" relationship in a batch. " +
+    "Every record will be evaluated by the script which must return a boolean value. " +
+    "Records with a \"true\" result will be routed to the \"matching\" relationship in a batch. " +
     "Other records will be filtered out."
 )
 @SeeAlso(classNames = {
@@ -48,8 +48,8 @@ public class ScriptedFilterRecord extends ScriptedRouterProcessor<Boolean> {
     static final Relationship RELATIONSHIP_ORIGINAL = new Relationship.Builder()
             .name("original")
             .description(
-                "After successful procession, the incoming FlowFile will be transferred to this relationship. " +
-                "This happens regardless the number of filtered or remaining records.")
+                "After successful processing, the incoming FlowFile will be transferred to this relationship. " +
+                "This happens regardless of the number of filtered or remaining records.")
             .build();
 
     static final Relationship RELATIONSHIP_FAILURE = new Relationship.Builder()

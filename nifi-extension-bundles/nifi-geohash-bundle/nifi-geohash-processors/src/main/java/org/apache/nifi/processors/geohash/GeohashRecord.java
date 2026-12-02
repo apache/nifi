@@ -163,7 +163,7 @@ public class GeohashRecord extends AbstractProcessor {
 
     public static final PropertyDescriptor GEOHASH_LEVEL = new PropertyDescriptor.Builder()
             .name("Geohash Level")
-            .description("The integer precision level(1-12) desired for encoding geohash")
+            .description("The integer precision level (1-12) desired for encoding geohash")
             .required(true)
             .addValidator(StandardValidators.createLongValidator(1, 12, true))
             .expressionLanguageSupported(ExpressionLanguageScope.FLOWFILE_ATTRIBUTES)
@@ -182,12 +182,12 @@ public class GeohashRecord extends AbstractProcessor {
 
     public static final Relationship REL_FAILURE = new Relationship.Builder()
             .name("failure")
-            .description("Flowfiles that cannot be encoded or decoded will be routed to failure")
+            .description("FlowFiles that cannot be encoded or decoded will be routed to failure")
             .build();
 
     public static final Relationship REL_SUCCESS = new Relationship.Builder()
             .name("success")
-            .description("Flowfiles that are successfully encoded or decoded will be routed to success")
+            .description("FlowFiles that are successfully encoded or decoded will be routed to success")
             .build();
 
     public static final Relationship REL_ORIGINAL = new Relationship.Builder()

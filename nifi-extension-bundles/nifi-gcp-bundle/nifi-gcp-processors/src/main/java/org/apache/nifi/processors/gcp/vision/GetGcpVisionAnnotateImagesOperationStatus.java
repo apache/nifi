@@ -28,7 +28,7 @@ import org.apache.nifi.annotation.documentation.SeeAlso;
 import org.apache.nifi.annotation.documentation.Tags;
 
 @Tags({"Google", "Cloud", "Vision", "Machine Learning"})
-@CapabilityDescription("Retrieves the current status of an Google Vision operation.")
+@CapabilityDescription("Retrieves the current status of a Google Vision operation.")
 @SeeAlso({StartGcpVisionAnnotateImagesOperation.class})
 @ReadsAttributes({
         @ReadsAttribute(attribute = "operationKey", description = "A unique identifier of the operation designated by the Vision server.")

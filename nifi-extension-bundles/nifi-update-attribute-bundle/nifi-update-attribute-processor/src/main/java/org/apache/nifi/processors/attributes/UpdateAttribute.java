@@ -86,7 +86,7 @@ import java.util.regex.Pattern;
 @DynamicProperty(name = "A FlowFile attribute to update", value = "The value to set it to", expressionLanguageScope = ExpressionLanguageScope.FLOWFILE_ATTRIBUTES,
         description = "Updates a FlowFile attribute specified by the Dynamic Property's key with the value specified by the Dynamic Property's value")
 @WritesAttribute(attribute = "See additional details", description = "This processor may write or remove zero or more attributes as described in additional details")
-@Stateful(scopes = {Scope.LOCAL}, description = "Gives the option to store values not only on the FlowFile but as stateful variables to be referenced in a recursive manner.")
+@Stateful(scopes = {Scope.LOCAL}, description = "Gives the option to store values not only on the FlowFile but also as stateful variables to be referenced in a recursive manner.")
 @UseCase(
     description = "Add a new FlowFile attribute",
     configuration = """
@@ -203,7 +203,7 @@ public class UpdateAttribute extends AbstractProcessor implements Searchable {
     public static final PropertyDescriptor STORE_STATE = new PropertyDescriptor.Builder()
         .name(STORE_STATE_NAME)
         .description("Select whether or not state will be stored. Selecting 'Stateless' will offer the default functionality of purely updating the attributes on a " +
-                "FlowFile in a stateless manner. Selecting a stateful option will not only store the attributes on the FlowFile but also in the Processors " +
+                "FlowFile in a stateless manner. Selecting a stateful option will not only store the attributes on the FlowFile but also in the Processor's " +
                 "state. See the 'Stateful Usage' topic of the 'Additional Details' section of this processor's documentation for more information")
         .required(true)
         .allowableValues(DO_NOT_STORE_STATE, STORE_STATE_LOCALLY)

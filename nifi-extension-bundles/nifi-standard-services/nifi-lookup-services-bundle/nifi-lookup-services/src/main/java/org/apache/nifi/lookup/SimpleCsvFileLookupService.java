@@ -43,8 +43,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
 @Tags({"lookup", "cache", "enrich", "join", "csv", "reloadable", "key", "value"})
-@CapabilityDescription("A reloadable CSV file-based lookup service. The first line of the csv file is considered as " +
-        "header.")
+@CapabilityDescription("A reloadable CSV file-based lookup service. The first line of the CSV file is considered the header.")
 
 public class SimpleCsvFileLookupService extends AbstractCSVLookupService implements StringLookupService {
 

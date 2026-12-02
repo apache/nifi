@@ -81,7 +81,7 @@ public class Neo4JCypherClientService extends AbstractControllerService implemen
 
     public static final PropertyDescriptor PASSWORD = new PropertyDescriptor.Builder()
             .name("Password")
-            .description("Password for Neo4J user. A dummy non-blank password is required even if it disabled on the server.")
+            .description("Password for Neo4J user. A dummy non-blank password is required even if it is disabled on the server.")
             .required(true)
             .sensitive(true)
             .addValidator(StandardValidators.NON_BLANK_VALIDATOR)
@@ -89,7 +89,7 @@ public class Neo4JCypherClientService extends AbstractControllerService implemen
 
     public static final PropertyDescriptor CONNECTION_TIMEOUT = new PropertyDescriptor.Builder()
             .name("Connection Timeout")
-            .description("The maximum time for establishing connection to the Neo4j")
+            .description("The maximum time for establishing a connection to the Neo4j")
             .defaultValue("5 seconds")
             .required(true)
             .addValidator(StandardValidators.TIME_PERIOD_VALIDATOR)

@@ -82,7 +82,7 @@ import static org.apache.nifi.web.client.api.HttpResponseStatus.OK;
 @InputRequirement(INPUT_FORBIDDEN)
 @DefaultSettings(yieldDuration = "20 sec")
 @Tags({"zendesk"})
-@CapabilityDescription("Incrementally fetches data from Zendesk API.")
+@CapabilityDescription("Incrementally fetches data from the Zendesk API.")
 @Stateful(scopes = CLUSTER, description = "Paging cursor for Zendesk API is stored. Cursor is updated after each successful request.")
 @WritesAttributes({
     @WritesAttribute(attribute = RECORD_COUNT_ATTRIBUTE_NAME, description = "The number of records fetched by the processor.")})
