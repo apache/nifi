@@ -62,7 +62,7 @@ public class PutIoTDBRecord extends AbstractIoTDB {
 
     static final PropertyDescriptor TIME_FIELD = new PropertyDescriptor.Builder()
             .name("Time Field")
-            .description("The name of field containing the timestamp in FlowFile Records")
+            .description("The name of the field containing the timestamp in FlowFile Records")
             .expressionLanguageSupported(ExpressionLanguageScope.FLOWFILE_ATTRIBUTES)
             .addValidator(StandardValidators.NON_EMPTY_VALIDATOR)
             .defaultValue("Time")
@@ -99,7 +99,7 @@ public class PutIoTDBRecord extends AbstractIoTDB {
     static final PropertyDescriptor SCHEMA_TEMPLATE = new PropertyDescriptor.Builder()
             .name("Schema Template")
             .description("Apache IoTDB Schema Template defined using JSON. " +
-                    "The Processor will infer the IoTDB Schema when this property is not configured. " +
+                    "The processor will infer the IoTDB Schema when this property is not configured. " +
                     "See the Apache IoTDB Documentation for more details: https://iotdb.apache.org/UserGuide/Master/Ecosystem-Integration/NiFi-IoTDB.html")
             .expressionLanguageSupported(ExpressionLanguageScope.FLOWFILE_ATTRIBUTES)
             .addValidator(StandardValidators.NON_EMPTY_VALIDATOR)

@@ -96,7 +96,7 @@ public class ZendeskRecordSink extends AbstractControllerService implements Reco
 
     static final PropertyDescriptor CACHE_SIZE = new PropertyDescriptor.Builder()
             .name("Cache Size")
-            .description("Specifies how many Zendesk ticket should be cached.")
+            .description("Specifies how many Zendesk tickets should be cached.")
             .addValidator(StandardValidators.NON_NEGATIVE_INTEGER_VALIDATOR)
             .defaultValue("1000")
             .required(true)
