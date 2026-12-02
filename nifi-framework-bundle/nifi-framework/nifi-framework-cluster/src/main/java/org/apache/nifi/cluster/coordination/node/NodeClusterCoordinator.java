@@ -587,7 +587,12 @@ public class NodeClusterCoordinator implements ClusterCoordinator, ProtocolHandl
 
         logger.info("Requesting that {} disconnect due to {}", nodeId, explanation == null ? disconnectionCode : explanation);
 
-        updateNodeStatus(new NodeConnectionStatus(nodeId, disconnectionCode, explanation));
+        // A node that is already disconnected for the same reason keeps its current status. Replacing it would create a status with a newer
+        // Update Identifier that is not sent to the other nodes because the state does not change. A later status update from another node,
+        // such as the Offload request from a newly elected Cluster Coordinator, would then be rejected as older than the status of this node.
+        if (!isAlreadyDisconnected(nodeId, disconnectionCode, explanation)) {
+            updateNodeStatus(new NodeConnectionStatus(nodeId, disconnectionCode, explanation));
+        }
 
         // There is no need to tell the node that it's disconnected if it is due to being
         // shutdown, as we will not be able to connect to the node anyway.
@@ -601,6 +606,17 @@ public class NodeClusterCoordinator implements ClusterCoordinator, ProtocolHandl
 
         addNodeEvent(nodeId, "Disconnection requested due to " + explanation);
         return disconnectAsynchronously(request, 10, 5);
+    }
+
+    private boolean isAlreadyDisconnected(final NodeIdentifier nodeId, final DisconnectionCode disconnectionCode, final String explanation) {
+        final NodeConnectionStatus currentStatus = nodeStatuses.get(nodeId.getId());
+        if (currentStatus == null || currentStatus.getState() != NodeConnectionState.DISCONNECTED) {
+            return false;
+        }
+
+        return disconnectionCode != null
+            && disconnectionCode == currentStatus.getDisconnectCode()
+            && Objects.equals(explanation, currentStatus.getReason());
     }
 
     @Override
