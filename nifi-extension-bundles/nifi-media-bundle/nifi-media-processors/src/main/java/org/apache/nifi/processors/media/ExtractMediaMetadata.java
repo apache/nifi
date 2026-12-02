@@ -54,7 +54,7 @@ import java.util.regex.Pattern;
 
 @InputRequirement(Requirement.INPUT_REQUIRED)
 @Tags({"media", "file", "format", "metadata", "audio", "video", "image", "document", "pdf"})
-@CapabilityDescription("Extract the content metadata from FlowFiles containing audio, video, image, and other file "
+@CapabilityDescription("Extracts the content metadata from FlowFiles containing audio, video, image, and other file "
         + "types.  This processor relies on the Apache Tika project for file format detection and parsing.  It "
         + "extracts a long list of metadata types for media files including audio, video, and print media "
         + "formats. "
@@ -80,7 +80,7 @@ public class ExtractMediaMetadata extends AbstractProcessor {
             .name("Max Attribute Length")
             .description("Specifies the maximum length of a single attribute value.  When a metadata item has multiple"
                     + " values, they will be merged until this length is reached and then \", ...\" will be added as"
-                    + " an indicator that additional values where dropped.  If a single value is longer than this, it"
+                    + " an indicator that additional values were dropped.  If a single value is longer than this, it"
                     + " will be truncated and \"(truncated)\" appended to indicate that truncation occurred.")
             .required(true)
             .defaultValue("100")

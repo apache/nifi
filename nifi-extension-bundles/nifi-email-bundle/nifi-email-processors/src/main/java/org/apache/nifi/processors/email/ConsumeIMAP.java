@@ -30,7 +30,7 @@ import java.util.stream.Stream;
 
 @InputRequirement(Requirement.INPUT_FORBIDDEN)
 @CapabilityDescription("Consumes messages from an email server using the IMAP protocol. "
-        + "The raw bytes of each received email message are written to the FlowFile content.")
+        + "The raw bytes of each received email message are written to the FlowFile as its content.")
 @Tags({ "Email", "Imap", "Get", "Ingest", "Ingress", "Message", "Consume" })
 public class ConsumeIMAP extends AbstractEmailProcessor<ImapMailReceiver> {
 

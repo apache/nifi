@@ -75,7 +75,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class TinkerpopClientService extends AbstractControllerService implements GraphClientService {
     public static final String NOT_SUPPORTED = "NOT_SUPPORTED";
     private static final AllowableValue BYTECODE_SUBMISSION = new AllowableValue("bytecode-submission", "ByteCode Submission",
-            "Groovy scripts are compiled within NiFi, with the GraphTraversalSource injected as a variable 'g'. Effectively allowing " +
+            "Groovy scripts are compiled within NiFi, with the GraphTraversalSource injected as a variable 'g'. This effectively allows " +
                     "your logic to directly manipulate the graph without string serialization overhead."
             );
 

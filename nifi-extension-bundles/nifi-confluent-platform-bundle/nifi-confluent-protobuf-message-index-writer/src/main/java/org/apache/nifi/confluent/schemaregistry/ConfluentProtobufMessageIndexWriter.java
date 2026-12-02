@@ -39,7 +39,7 @@ import java.util.Map;
 @Tags({"confluent", "schema", "registry", "protobuf", "message", "index", "writer"})
 @CapabilityDescription("""
     Writes Protobuf message index information in Confluent Schema Registry wire format by encoding the declaration-order path to a given message name within the schema definition.
-    For a reference to the Confluent wire format see: https://docs.confluent.io/platform/current/schema-registry/fundamentals/serdes-develop/index.html#wire-format
+    For a reference to the Confluent wire format, see: https://docs.confluent.io/platform/current/schema-registry/fundamentals/serdes-develop/index.html#wire-format
     """)
 public class ConfluentProtobufMessageIndexWriter extends AbstractControllerService implements MessageIndexWriter {
 

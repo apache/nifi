@@ -42,7 +42,7 @@ public class CouchbaseRecordLookupService extends AbstractCouchbaseService imple
 
     static final PropertyDescriptor RECORD_READER = new PropertyDescriptor.Builder()
             .name("Record Reader")
-            .description("The Record Reader to use for parsing the fetched document from Couchbase Server.")
+            .description("The Record Reader to use for parsing the fetched document from Couchbase Server")
             .identifiesControllerService(RecordReaderFactory.class)
             .required(true)
             .build();

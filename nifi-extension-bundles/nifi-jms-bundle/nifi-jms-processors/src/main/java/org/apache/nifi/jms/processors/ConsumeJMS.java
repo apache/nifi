@@ -84,7 +84,7 @@ import java.util.stream.Stream;
         @WritesAttribute(attribute = JmsHeaders.TYPE, description = "The JMSType from the message header."),
         @WritesAttribute(attribute = JmsHeaders.REPLY_TO, description = "The JMSReplyTo from the message header."),
         @WritesAttribute(attribute = JmsHeaders.DESTINATION, description = "The JMSDestination from the message header."),
-        @WritesAttribute(attribute = ConsumeJMS.JMS_MESSAGETYPE, description = "The JMS message type, can be TextMessage, BytesMessage, ObjectMessage, MapMessage or StreamMessage."),
+        @WritesAttribute(attribute = ConsumeJMS.JMS_MESSAGETYPE, description = "The JMS message type can be TextMessage, BytesMessage, ObjectMessage, MapMessage or StreamMessage."),
         @WritesAttribute(attribute = "other attributes", description = "Each message property is written to an attribute.")
 })
 @DynamicProperty(name = "The name of a Connection Factory configuration property.", value = "The value of a given Connection Factory configuration property.",

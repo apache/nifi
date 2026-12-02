@@ -52,11 +52,11 @@ import java.util.stream.Stream;
 @Tags({"hadoop", "HCFS", "HDFS", "delete", "remove", "filesystem"})
 @CapabilityDescription("Deletes one or more files or directories from HDFS. The path can be provided as an attribute from an incoming FlowFile, "
         + "or a statically set path that is periodically removed. If this processor has an incoming connection, it "
-        + "will ignore running on a periodic basis and instead rely on incoming FlowFiles to trigger a delete. "
+        + "will not run periodically; instead, it will rely on incoming FlowFiles to trigger a delete. "
         + "Note that you may use a wildcard character to match multiple files or directories. If there are "
         + "no incoming connections, no FlowFiles will be transferred to any output relationships. If there is an incoming "
         + "FlowFile, then, provided there are no detected failures, it will be transferred to success; otherwise, it will be sent to failure. If "
-        + "knowledge of globbed files deleted is necessary use ListHDFS first to produce a specific list of files to delete.")
+        + "knowledge of which globbed files were deleted is necessary, use ListHDFS first to produce a specific list of files to delete.")
 
 @WritesAttributes({
         @WritesAttribute(attribute = "hdfs.filename", description = "HDFS file to be deleted. "
