@@ -1655,6 +1655,9 @@ public class StandardConnectorNode implements ConnectorNode, GroupedComponent {
             .secretsManager(initializationContext.getSecretsManager())
             .assetManager(initializationContext.getAssetManager())
             .componentBundleLookup(initializationContext.getComponentBundleLookup())
+            .counterRepository(initializationContext.getCounterRepository())
+            .componentMetricReporter(initializationContext.getComponentMetricReporter())
+            .connectorNode(this)
             .build();
 
         try (final NarCloseable ignored = NarCloseable.withComponentNarLoader(replacement.getClass().getClassLoader())) {
