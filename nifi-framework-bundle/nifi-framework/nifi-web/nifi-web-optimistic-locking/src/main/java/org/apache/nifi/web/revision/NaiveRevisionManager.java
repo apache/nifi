@@ -30,6 +30,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
@@ -46,6 +47,11 @@ public class NaiveRevisionManager implements RevisionManager {
 
     private final ConcurrentMap<String, Revision> revisionMap = new ConcurrentHashMap<>();
     private final AtomicLong revisionUpdateCounter = new AtomicLong(0L);
+
+    // Number of calls to updateRevision/deleteRevision that have started and not yet completed. This is incremented before the call
+    // waits for the lock held by any other update, and decremented only after the revisionUpdateCounter has been incremented, so
+    // the counter is never behind for an update that is no longer counted here.
+    private final AtomicInteger revisionUpdatesInProgress = new AtomicInteger(0);
 
     @Override
     public synchronized void reset(final RevisionSnapshot revisionSnapshot) {
@@ -73,12 +79,26 @@ public class NaiveRevisionManager implements RevisionManager {
     }
 
     @Override
+    public boolean isRevisionUpdateInProgress() {
+        return revisionUpdatesInProgress.get() > 0;
+    }
+
+    @Override
     public synchronized Revision getRevision(final String componentId) {
         return revisionMap.computeIfAbsent(componentId, id -> new Revision(0L, null, componentId));
     }
 
     @Override
-    public synchronized <T> T deleteRevision(final RevisionClaim claim, final NiFiUser user, final DeleteRevisionTask<T> task) throws ExpiredRevisionClaimException {
+    public <T> T deleteRevision(final RevisionClaim claim, final NiFiUser user, final DeleteRevisionTask<T> task) throws ExpiredRevisionClaimException {
+        revisionUpdatesInProgress.incrementAndGet();
+        try {
+            return performDeleteRevision(claim, user, task);
+        } finally {
+            revisionUpdatesInProgress.decrementAndGet();
+        }
+    }
+
+    private synchronized <T> T performDeleteRevision(final RevisionClaim claim, final NiFiUser user, final DeleteRevisionTask<T> task) throws ExpiredRevisionClaimException {
         Objects.requireNonNull(user);
         logger.debug("Attempting to delete revision using {}", claim);
         final List<Revision> revisionList = new ArrayList<>(claim.getRevisions());
@@ -106,7 +126,17 @@ public class NaiveRevisionManager implements RevisionManager {
     }
 
     @Override
-    public synchronized <T> RevisionUpdate<T> updateRevision(final RevisionClaim originalClaim, final NiFiUser user, final UpdateRevisionTask<T> task) throws ExpiredRevisionClaimException {
+    public <T> RevisionUpdate<T> updateRevision(final RevisionClaim originalClaim, final NiFiUser user, final UpdateRevisionTask<T> task) throws ExpiredRevisionClaimException {
+        revisionUpdatesInProgress.incrementAndGet();
+        try {
+            return performUpdateRevision(originalClaim, user, task);
+        } finally {
+            revisionUpdatesInProgress.decrementAndGet();
+        }
+    }
+
+    private synchronized <T> RevisionUpdate<T> performUpdateRevision(final RevisionClaim originalClaim, final NiFiUser user, final UpdateRevisionTask<T> task)
+            throws ExpiredRevisionClaimException {
         Objects.requireNonNull(user);
         logger.debug("Attempting to update revision using {}", originalClaim);
 
