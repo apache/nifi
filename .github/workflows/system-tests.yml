@@ -49,6 +49,8 @@ env:
     -Duser.language=en
     -Duser.country=GB
     -Duser.timezone=UTC
+    -Daether.connector.http.retryHandler.count=5
+    -Daether.connector.http.connectionMaxTtl=30
   MAVEN_COMMAND: >-
     ./mvnw
     -V
@@ -96,6 +98,8 @@ jobs:
           df
       - name: Checkout Code
         uses: actions/checkout@v6
+      - name: Cache Shibboleth Artifacts
+        uses: ./.github/actions/cache-shibboleth
       - name: Set up Java ${{ matrix.version }}
         uses: actions/setup-java@v5
         with:

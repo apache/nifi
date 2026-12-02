@@ -103,6 +103,8 @@ jobs:
     steps:
       - name: Checkout Code
         uses: actions/checkout@v6
+      - name: Cache Shibboleth Artifacts
+        uses: ./.github/actions/cache-shibboleth
       - name: Set up Java Zulu 21
         uses: actions/setup-java@v5
         with:
