@@ -227,7 +227,7 @@ public class RedisUtils {
 
     public static final PropertyDescriptor POOL_NUM_TESTS_PER_EVICTION_RUN = new PropertyDescriptor.Builder()
             .name("Pool - Num Tests Per Eviction Run")
-            .description("The number of connections to test per eviction attempt. A negative value indicates to test all connections.")
+            .description("The number of connections to test per eviction attempt. A negative value indicates that all connections should be tested.")
             .addValidator(StandardValidators.INTEGER_VALIDATOR)
             .defaultValue("-1")
             .required(true)

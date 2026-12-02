@@ -163,7 +163,7 @@ public class GeohashRecord extends AbstractProcessor {
 
     public static final PropertyDescriptor GEOHASH_LEVEL = new PropertyDescriptor.Builder()
             .name("Geohash Level")
-            .description("The integer precision level (1-12) desired for encoding geohash")
+            .description("The integer precision level (1-12) desired for encoding a geohash")
             .required(true)
             .addValidator(StandardValidators.createLongValidator(1, 12, true))
             .expressionLanguageSupported(ExpressionLanguageScope.FLOWFILE_ATTRIBUTES)
