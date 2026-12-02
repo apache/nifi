@@ -51,7 +51,7 @@ import java.util.stream.Stream;
 @InputRequirement(InputRequirement.Requirement.INPUT_ALLOWED)
 @Tags({"hadoop", "HCFS", "HDFS", "delete", "remove", "filesystem"})
 @CapabilityDescription("Deletes one or more files or directories from HDFS. The path can be provided as an attribute from an incoming FlowFile, "
-        + "or a statically set path that is periodically removed. If this processor has an incoming connection, it "
+        + "or as a statically set path that is periodically removed. If this processor has an incoming connection, it "
         + "will not run periodically; instead, it will rely on incoming FlowFiles to trigger a delete. "
         + "Note that you may use a wildcard character to match multiple files or directories. If there are "
         + "no incoming connections, no FlowFiles will be transferred to any output relationships. If there is an incoming "

@@ -65,7 +65,7 @@ import static org.apache.nifi.processors.hadoop.GetHDFSFileInfo.HDFSFileInfoRequ
 @InputRequirement(Requirement.INPUT_ALLOWED)
 @Tags({"hadoop", "HCFS", "HDFS", "get", "list", "ingest", "source", "filesystem"})
 @CapabilityDescription("Retrieves a listing of files and directories from HDFS. "
-        + "This processor creates FlowFiles that represent the HDFS file/dir with relevant information. "
+        + "This processor creates FlowFiles that represent HDFS files or directories and contain relevant information. "
         + "The main purpose of this processor is to provide functionality similar to the HDFS Client, i.e. count, du, ls, test, etc. "
         + "Unlike ListHDFS, this processor is stateless, supports incoming connections and provides information at the directory level. "
 )
