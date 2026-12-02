@@ -63,7 +63,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 @SideEffectFree
 @Tags({"split", "email"})
 @InputRequirement(Requirement.INPUT_REQUIRED)
-@CapabilityDescription("Using the FlowFile content as the source of data, extracts headers from an RFC-compliant email file, adding the relevant attributes to the FlowFile. " +
+@CapabilityDescription("Extracts headers from an RFC-compliant email file using the FlowFile content as the source of data and adds the relevant attributes to the FlowFile. " +
         "This processor does not perform extensive RFC validation but still requires a bare minimum compliance with RFC 2822")
 @WritesAttributes({
         @WritesAttribute(attribute = "email.headers.bcc.*", description = "Each individual BCC recipient (if available)"),
