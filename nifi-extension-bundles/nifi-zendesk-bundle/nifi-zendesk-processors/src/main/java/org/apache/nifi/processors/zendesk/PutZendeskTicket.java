@@ -90,7 +90,7 @@ import static org.apache.nifi.web.client.api.HttpResponseStatus.OK;
         description = "Additional property to be added to the Zendesk request object.")
 @WritesAttributes({
         @WritesAttribute(attribute = RECORD_COUNT_ATTRIBUTE_NAME, description = "The number of records processed."),
-        @WritesAttribute(attribute = ERROR_CODE_ATTRIBUTE_NAME, description = "The error code of from the response."),
+        @WritesAttribute(attribute = ERROR_CODE_ATTRIBUTE_NAME, description = "The error code from the response."),
         @WritesAttribute(attribute = ERROR_MESSAGE_ATTRIBUTE_NAME, description = "The error message from the response.")})
 public class PutZendeskTicket extends AbstractZendesk {
 

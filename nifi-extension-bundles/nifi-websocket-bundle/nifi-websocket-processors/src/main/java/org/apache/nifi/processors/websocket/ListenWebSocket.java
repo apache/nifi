@@ -69,7 +69,7 @@ public class ListenWebSocket extends AbstractWebSocketGatewayProcessor {
 
     public static final PropertyDescriptor PROP_SERVER_URL_PATH = new PropertyDescriptor.Builder()
             .name("Server URL Path")
-            .description("The WebSocket URL path on which this processor listens to. Must start with '/', e.g. '/example'.")
+            .description("The WebSocket URL path on which this processor listens. The path must start with '/', e.g. '/example'.")
             .required(true)
             .addValidator(StandardValidators.NON_BLANK_VALIDATOR)
             .addValidator((subject, input, context) -> {
