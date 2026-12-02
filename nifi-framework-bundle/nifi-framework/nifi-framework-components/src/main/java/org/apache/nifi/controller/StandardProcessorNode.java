@@ -468,7 +468,7 @@ public class StandardProcessorNode extends ProcessorNode implements Connectable 
      *            strategy
      *
      * @throws IllegalArgumentException
-     *             if the SchedulingStrategy is not not applicable for this
+     *             if the SchedulingStrategy is not applicable for this
      *             Processor
      */
     @Override

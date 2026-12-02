@@ -132,7 +132,7 @@ public abstract class AbstractEventAccess implements EventAccess {
      * @param group group id
      * @param statusReport report
      * @param checkAuthorization is authorized check
-     * @param recursiveStatusDepth the number of levels deep we should recurse and still include the the processors' statuses, the groups' statuses, etc. in the returned ProcessGroupStatus
+     * @param recursiveStatusDepth the number of levels deep we should recurse and still include the processors' statuses, the groups' statuses, etc. in the returned ProcessGroupStatus
      * @param currentDepth the current number of levels deep that we have recursed
      * @param includeConnectionDetails whether or not to include the details of the connections that may be expensive to calculate and/or require locks be obtained
      * @return the component status

@@ -71,7 +71,7 @@ public interface AuthorizableLookup {
     Authorizable getProvenance();
 
     /**
-     * Get the authorizable for viewing/reseting Counters.
+     * Get the authorizable for viewing/resetting Counters.
      *
      * @return authorizable
      */

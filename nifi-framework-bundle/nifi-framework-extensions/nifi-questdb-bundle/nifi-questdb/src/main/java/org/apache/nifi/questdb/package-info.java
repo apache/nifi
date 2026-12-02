@@ -57,7 +57,7 @@
  *
  * <p>
  *     For ease of use, the bundle supports "mapping" between "rows" (representation of data within QuestDB) and "entries" (representation
- *     of data within NiFi) when executing queries. In order to utilize this capability a declerative description of the mapping is needed
+ *     of data within NiFi) when executing queries. In order to utilize this capability a declarative description of the mapping is needed
  *     using the <code>RequestMappingBuilder</code>. It can be wrapped by <code>RequestMapping#getResultProcessor</code> and used as any
  *     <code>QueryResultProcessor</code>.
  * </p>

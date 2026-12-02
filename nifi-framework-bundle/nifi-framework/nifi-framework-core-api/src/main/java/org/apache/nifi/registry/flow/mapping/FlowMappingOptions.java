@@ -190,7 +190,7 @@ public class FlowMappingOptions {
          * If set to <code>false</code>, the VersionedProcessor's property value will match that of the processor itself, mapping to the ID of the
          * instantiated Controller Service.
          *
-         * @param mapControllerServiceReferencesToVersionedId whether or not to map Controller Service References to hte Versioned Component ID
+         * @param mapControllerServiceReferencesToVersionedId whether or not to map Controller Service References to the Versioned Component ID
          * @return the builder
          */
         public Builder mapControllerServiceReferencesToVersionedId(final boolean mapControllerServiceReferencesToVersionedId) {

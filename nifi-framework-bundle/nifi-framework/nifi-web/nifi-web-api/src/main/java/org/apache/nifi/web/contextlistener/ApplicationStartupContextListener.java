@@ -84,7 +84,7 @@ public class ApplicationStartupContextListener implements ServletContextListener
         }
 
         try {
-            // attempt to get a few beans that we want to to ensure properly created since they are lazily initialized
+            // attempt to get a few beans that we want to ensure properly created since they are lazily initialized
             ctx.getBean("loginIdentityProvider");
             ctx.getBean("authorizer");
         } catch (final BeansException e) {

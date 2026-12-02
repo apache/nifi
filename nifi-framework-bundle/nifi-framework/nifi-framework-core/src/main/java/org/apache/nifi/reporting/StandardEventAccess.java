@@ -201,7 +201,7 @@ public class StandardEventAccess extends AbstractEventAccess implements UserAwar
      * @param groupId group id
      * @param statusReport report
      * @param user user making request
-     * @param recursiveStatusDepth the number of levels deep we should recurse and still include the the processors' statuses, the groups' statuses, etc. in the returned ProcessGroupStatus
+     * @param recursiveStatusDepth the number of levels deep we should recurse and still include the processors' statuses, the groups' statuses, etc. in the returned ProcessGroupStatus
      * @return the component status
      */
     @Override

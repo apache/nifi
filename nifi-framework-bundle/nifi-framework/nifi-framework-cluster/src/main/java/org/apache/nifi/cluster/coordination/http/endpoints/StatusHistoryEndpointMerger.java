@@ -195,7 +195,7 @@ public class StatusHistoryEndpointMerger implements EndpointResponseMerger {
         // to all Snapshots for that time. The list will contain one snapshot for each node. However, we can have the case
         // where the NCM has a different value for the componentStatusSnapshotMillis than the nodes have. In this case,
         // we end up with multiple entries in the List<StatusSnapshot> for the same node/timestamp, which skews our aggregate
-        // results. In order to avoid this, we will use only the latest snapshot for a node that falls into the the time range
+        // results. In order to avoid this, we will use only the latest snapshot for a node that falls into the time range
         // of interest.
         // To accomplish this, we have an intermediate data structure, which is a Map of "normalized Date" to an inner Map
         // of Node Identifier to StatusSnapshot. We then will flatten this Map and aggregate the results.

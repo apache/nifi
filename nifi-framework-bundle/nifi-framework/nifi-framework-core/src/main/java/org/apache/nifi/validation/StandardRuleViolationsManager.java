@@ -100,7 +100,7 @@ public class StandardRuleViolationsManager implements RuleViolationsManager {
                 .compute(new RuleViolationKey(groupViolation), (ruleViolationKey, currentViolation) -> groupViolation);
         });
 
-        // Add 'componentToRuleViolations' to the sored map.
+        // Add 'componentToRuleViolations' to the stored map.
         componentToRuleViolations.forEach((component, componentViolations) -> {
             ConcurrentMap<RuleViolationKey, RuleViolation> componentRuleViolations = subjectIdToRuleViolation
                 .computeIfAbsent(component.getIdentifier(), __ -> new ConcurrentHashMap<>());

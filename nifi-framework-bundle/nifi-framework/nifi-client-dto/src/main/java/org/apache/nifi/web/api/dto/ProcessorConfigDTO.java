@@ -130,7 +130,7 @@ public class ProcessorConfigDTO {
     }
 
     /**
-     * @return the level at this this processor will report bulletins
+     * @return the level at which this processor will report bulletins
      */
     @Schema(description = "The level at which the processor will report bulletins."
     )

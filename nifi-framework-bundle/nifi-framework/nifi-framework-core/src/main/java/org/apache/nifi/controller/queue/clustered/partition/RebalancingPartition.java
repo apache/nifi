@@ -28,7 +28,7 @@ import java.util.Collection;
 public interface RebalancingPartition extends QueuePartition {
 
     /**
-     * Inherits all of the FlowFiles, including FlowFiles that have been swaped out, in order to
+     * Inherits all of the FlowFiles, including FlowFiles that have been swapped out, in order to
      * redistribute them across the cluster
      *
      * @param queueContents the contents of a FlowFileQueue (or partition)
