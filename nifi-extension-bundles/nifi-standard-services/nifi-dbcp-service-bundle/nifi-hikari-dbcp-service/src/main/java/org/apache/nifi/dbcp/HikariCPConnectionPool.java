@@ -67,7 +67,7 @@ import static org.apache.nifi.components.ConfigVerificationResult.Outcome.SUCCES
  */
 @RequiresInstanceClassLoading
 @Tags({"dbcp", "hikari", "jdbc", "database", "connection", "pooling", "store"})
-@CapabilityDescription("Provides Database Connection Pooling Service based on HikariCP. Connections can be requested from the pool and returned after use.")
+@CapabilityDescription("Provides a Database Connection Pooling Service based on HikariCP. Connections can be requested from the pool and returned after use.")
 @SupportsSensitiveDynamicProperties
 @DynamicProperty(name = "JDBC property name", value = "JDBC property value", expressionLanguageScope = ExpressionLanguageScope.ENVIRONMENT,
         description = "Specifies a property name and value to be set on the JDBC connection(s). "

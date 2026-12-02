@@ -67,7 +67,7 @@ public final class CEFReader extends SchemaRegistryService implements RecordRead
     static final AllowableValue CUSTOM_EXTENSIONS_INFERRED = new AllowableValue("custom-extensions-inferred", "With custom extensions inferred",
             "Includes all fields into the inferred schema, involving custom extension fields with inferred data types. " +
             "The inference works based on the values in the FlowFile. In some scenarios this might result in unsatisfactory behaviour. " +
-            "In these cases it is suggested to use \"" + CUSTOM_EXTENSIONS_AS_STRINGS.getDisplayName() + "\" Inference Strategy or predefined schema.");
+            "In these cases it is suggested that you use the \"" + CUSTOM_EXTENSIONS_AS_STRINGS.getDisplayName() + "\" Inference Strategy or a predefined schema.");
 
     static final PropertyDescriptor INFERENCE_STRATEGY = new PropertyDescriptor.Builder()
             .name("Inference Strategy")
