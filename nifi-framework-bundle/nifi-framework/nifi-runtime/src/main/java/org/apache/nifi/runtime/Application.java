@@ -127,9 +127,14 @@ public class Application implements Runnable {
 
         final ManagementServer managementServer = ManagementServerProvider.getManagementServer(applicationServer);
 
-        // Start Application Server before Management Server
-        applicationServer.start();
+        // Start Management Server before Application Server so that bind failures stop startup before any components run
         managementServer.start();
+        try {
+            applicationServer.start();
+        } catch (final RuntimeException e) {
+            managementServer.stop();
+            throw e;
+        }
 
         // Add Shutdown Hook after application started
         final Runnable diagnosticsCommand = new DiagnosticsCommand(properties, applicationServer);
