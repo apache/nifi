@@ -29,6 +29,7 @@ import {
 } from '@nifi/shared';
 import { BreadcrumbEntity, ParameterContextEntity, RegistryClientEntity } from '../../../../state/shared';
 import { ErrorContextKey } from '../../../../state/error';
+import type { ConnectorComponentUpdateRequest } from '../../service/connector-edit.service';
 import {
     CreateComponentRequest,
     CreateLabelRequest,
@@ -97,12 +98,7 @@ export const MAX_REMOTE_PROCESS_GROUP_REFRESH_POLLS = 20;
  * of the dialog that submitted it; the failure is shown there while that dialog is open,
  * otherwise on the canvas banner.
  */
-export interface CanvasComponentUpdateRequest {
-    id: string;
-    type: ComponentType;
-    payload: unknown;
-    errorContextKey?: ErrorContextKey;
-}
+export type CanvasComponentUpdateRequest = ConnectorComponentUpdateRequest & { errorContextKey?: ErrorContextKey };
 
 /**
  * A Remote Process Group refresh session. The session belongs to the Connector and

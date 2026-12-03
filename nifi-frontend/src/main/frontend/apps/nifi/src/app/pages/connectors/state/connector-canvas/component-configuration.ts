@@ -66,6 +66,30 @@ export function isComponentConfigurable(
 }
 
 /**
+ * Whether the configuration dialog of a component opens editable. Every configurable component
+ * does, and so does a running Processor the user can write while the Connector is
+ * troubleshooting. As in the Flow Designer, that dialog stays read-only while the Processor
+ * runs, offers Stop, and unlocks once the Processor stops.
+ */
+export function opensEditableConfiguration(
+    entity: { permissions: Permissions },
+    componentType: ComponentType,
+    connectorEntity: ConnectorEntity | null,
+    processGroupId: string | null,
+    runnables: CanvasRunnables
+): boolean {
+    if (isComponentConfigurable(entity, componentType, connectorEntity, processGroupId, runnables)) {
+        return true;
+    }
+    return (
+        componentType === ComponentType.Processor &&
+        connectorEntity !== null &&
+        isConnectorInTroubleshooting(connectorEntity) &&
+        entity.permissions.canWrite === true
+    );
+}
+
+/**
  * Whether the Process Group currently displayed on the connector canvas can be configured.
  */
 export function isCurrentProcessGroupConfigurable(

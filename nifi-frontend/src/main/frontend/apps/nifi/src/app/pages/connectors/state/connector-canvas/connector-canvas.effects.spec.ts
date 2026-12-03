@@ -64,6 +64,7 @@ import {
 import { ConnectorCanvasEffects } from './connector-canvas.effects';
 import { ConnectorService } from '../../service/connector.service';
 import { ConnectorEditService } from '../../service/connector-edit.service';
+import { TroubleshootingDialogsService } from '../../service/troubleshooting-dialogs.service';
 import { ErrorHelper } from '../../../../service/error-helper.service';
 import { ClusterConnectionService } from '../../../../service/cluster-connection.service';
 import { ErrorContextKey } from '../../../../state/error';
@@ -144,6 +145,7 @@ import { EditRemoteProcessGroup } from '../../../../ui/common/component-dialogs/
 import { EditProcessGroup } from '../../../../ui/common/component-dialogs/edit-process-group/edit-process-group.component';
 import { EditLabel } from '../../../../ui/common/component-dialogs/edit-label/edit-label.component';
 import { CanvasRunnables } from '../../../../ui/common/canvas/utils/deletion.utils';
+import { CreateConnection as CreateConnectionDialog } from '../../../../ui/common/component-dialogs/create-connection/create-connection.component';
 import { CreatePort } from '../../../../ui/common/component-dialogs/create-port/create-port.component';
 import { CreateProcessGroup } from '../../../../ui/common/component-dialogs/create-process-group/create-process-group.component';
 import { CreateProcessor } from '../../../../ui/common/component-dialogs/create-processor/create-processor.component';
@@ -456,9 +458,14 @@ describe('ConnectorCanvasEffects', () => {
             });
             const stream = new Subject<Action>();
             actions$(stream);
+            const closeOnExit = vi.spyOn(TestBed.inject(TroubleshootingDialogsService), 'closeOnTroubleshootingExit');
             effects.openCreateConnectionDialog$.subscribe();
 
             stream.next(action);
+            expect(closeOnExit).toHaveBeenCalledWith(
+                mockDialog.open.mock.results[0].value,
+                ErrorContextKey.CONNECTOR_CANVAS
+            );
             const instance = mockDialog.open.mock.results[0].value.componentInstance;
             expect(await firstValueFrom(instance.saving$)).toBe(false);
             expect(await firstValueFrom(instance.breadcrumbs$)).toBeNull();
@@ -498,25 +505,33 @@ describe('ConnectorCanvasEffects', () => {
             expect(result).toEqual(createConnectionSuccess({ connection }));
         });
 
-        it('surfaces create failures in the connection dialog error context', async () => {
-            const { effects, actions$, mockConnectorEditService } = await setup();
-            mockConnectorEditService.createConnection.mockReturnValue(
-                throwError(() => new HttpErrorResponse({ status: 500 }))
-            );
-            actions$(of(submitCreateConnection({ processGroupId: 'child-pg', request: createRequest })));
+        it.each([
+            ['open', true, ErrorContextKey.CONNECTION],
+            ['closed', false, ErrorContextKey.CONNECTOR_CANVAS]
+        ])(
+            'surfaces create failures while the connection dialog is %s in the %s context',
+            async (_, dialogOpen, context) => {
+                const { effects, actions$, mockConnectorEditService, mockDialog } = await setup();
+                if (dialogOpen) {
+                    mockDialog.openDialogs = [
+                        { componentInstance: Object.create(CreateConnectionDialog.prototype) } as MatDialogRef<unknown>
+                    ];
+                }
+                mockConnectorEditService.createConnection.mockReturnValue(
+                    throwError(() => new HttpErrorResponse({ status: 500 }))
+                );
+                actions$(of(submitCreateConnection({ processGroupId: 'child-pg', request: createRequest })));
 
-            const results = await firstValueFrom(effects.submitCreateConnection$.pipe(toArray()));
+                const results = await firstValueFrom(effects.submitCreateConnection$.pipe(toArray()));
 
-            expect(results[0]).toEqual(createConnectionFailure({ error: 'Error message' }));
-            expect(results[1]).toEqual(
-                ErrorActions.addBannerError({
-                    errorContext: {
-                        errors: ['Error message'],
-                        context: ErrorContextKey.CONNECTION
-                    }
-                })
-            );
-        });
+                expect(results[0]).toEqual(createConnectionFailure({ error: 'Error message' }));
+                expect(results[1]).toEqual(
+                    ErrorActions.addBannerError({
+                        errorContext: { errors: ['Error message'], context }
+                    })
+                );
+            }
+        );
 
         it('closes the dialog and selects the new connection after success', async () => {
             const { effects, actions$, store, mockDialog } = await setup();
@@ -767,6 +782,19 @@ describe('ConnectorCanvasEffects', () => {
                 }
             };
         }
+
+        it('closes the dialog when troubleshooting ends', async () => {
+            const { effects, actions$, mockDialogRef } = await setup();
+            mockDialogRef.componentInstance = {
+                editConnection: new EventEmitter<UpdateConnectionRequest>()
+            } as typeof mockDialogRef.componentInstance;
+            const closeOnExit = vi.spyOn(TestBed.inject(TroubleshootingDialogsService), 'closeOnTroubleshootingExit');
+            actions$(of(openReconnectConnectionDialog({ request: reconnectRequest() })));
+
+            effects.openReconnectConnectionDialog$.subscribe();
+
+            expect(closeOnExit).toHaveBeenCalledWith(mockDialogRef, ErrorContextKey.CONNECTOR_CANVAS);
+        });
 
         it('persists the selected port and keeps the previous destination', async () => {
             const { effects, actions$, store, mockDialog, mockDialogRef, afterClosed$ } = await setup();
@@ -1647,11 +1675,42 @@ describe('ConnectorCanvasEffects', () => {
             );
         });
 
-        it('opens a running processor read-only while troubleshooting', async () => {
+        it('opens a running processor the user can write editable while troubleshooting', async () => {
+            const context = await setup({ connectorEntity: troubleshooting, processGroupId: 'pg-current' });
+            context.mockFlowService.getProcessor.mockReturnValue(NEVER);
             const processor = makeProcessor('proc-1', {
                 status: { aggregateSnapshot: { runStatus: 'Running', activeThreadCount: 1 } }
             } as Partial<ProcessorEntity>);
+
+            context.actions$(
+                of(
+                    viewComponentConfiguration({
+                        request: { entity: processor, componentType: ComponentType.Processor }
+                    })
+                )
+            );
+            await firstValueFrom(context.effects.viewComponentConfiguration$);
+
+            expect(context.mockFlowService.getProcessor).toHaveBeenCalledWith('proc-1');
+        });
+
+        it('opens a running processor the user cannot write read-only while troubleshooting', async () => {
+            const processor = makeProcessor('proc-1', {
+                permissions: { canRead: true, canWrite: false },
+                status: { aggregateSnapshot: { runStatus: 'Running', activeThreadCount: 1 } }
+            } as Partial<ProcessorEntity>);
             const { mockDialog, mockFlowService } = await configure(ComponentType.Processor, processor, []);
+
+            expect(mockFlowService.getProcessor).not.toHaveBeenCalled();
+            const [, config] = (mockDialog.open as Mock).mock.calls[0];
+            expect(config.data.entity.permissions.canWrite).toBe(false);
+        });
+
+        it('opens a running processor read-only outside of troubleshooting', async () => {
+            const processor = makeProcessor('proc-1', {
+                status: { aggregateSnapshot: { runStatus: 'Running', activeThreadCount: 1 } }
+            } as Partial<ProcessorEntity>);
+            const { mockDialog, mockFlowService } = await configure(ComponentType.Processor, processor, [], stopped);
 
             expect(mockFlowService.getProcessor).not.toHaveBeenCalled();
             const [, config] = (mockDialog.open as Mock).mock.calls[0];
@@ -2005,27 +2064,70 @@ describe('ConnectorCanvasEffects', () => {
             return dialogRef;
         }
 
-        it('opens the current group editable and reloads it once the dialog closes', async () => {
+        async function openEditableCurrentGroup() {
             const context = await setup({ connectorEntity: troubleshooting });
             const dialogRef = processGroupDialog();
             context.mockDialog.open.mockReturnValue(dialogRef);
-            context.mockConnectorService.getProcessGroup.mockReturnValue(of(makeProcessGroup('child-pg')));
+            const processGroup = makeProcessGroup('child-pg');
+            context.mockConnectorService.getProcessGroup.mockReturnValue(of(processGroup));
             const dispatch = vi.spyOn(context.store, 'dispatch');
+            const actions = new Subject<Action>();
+            context.actions$(actions);
+            const subscription = context.effects.viewCurrentProcessGroupConfig$.subscribe();
 
-            context.actions$(of(ConnectorCanvasActions.viewCurrentProcessGroupConfig({ processGroupId: 'child-pg' })));
-            await firstValueFrom(context.effects.viewCurrentProcessGroupConfig$);
+            actions.next(ConnectorCanvasActions.viewCurrentProcessGroupConfig({ processGroupId: 'child-pg' }));
+
+            return { context, dialogRef, processGroup, dispatch, actions, subscription };
+        }
+
+        it('opens the current group editable and reloads it once a save succeeds', async () => {
+            const { context, dialogRef, processGroup, dispatch, actions, subscription } =
+                await openEditableCurrentGroup();
 
             expect(context.mockConnectorService.getProcessGroup).toHaveBeenCalledWith('connector-1', 'child-pg');
             const [, config] = (context.mockDialog.open as Mock).mock.calls[0];
             expect(config.data.entity.permissions.canWrite).toBe(true);
             expect(dialogRef.componentInstance['supportsParameters']).toBe(false);
+
+            actions.next(
+                ConnectorCanvasActions.updateCanvasComponentSuccess({
+                    componentId: 'other-pg',
+                    componentType: ComponentType.ProcessGroup,
+                    component: makeProcessGroup('other-pg')
+                })
+            );
             expect(dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: loadConnectorFlow.type }));
 
+            const success = ConnectorCanvasActions.updateCanvasComponentSuccess({
+                componentId: 'child-pg',
+                componentType: ComponentType.ProcessGroup,
+                component: processGroup
+            });
+            actions.next(success);
+            actions.next(success);
             dialogRef.close();
 
-            expect(dispatch).toHaveBeenCalledWith(
-                loadConnectorFlow({ connectorId: 'connector-1', processGroupId: 'child-pg' })
+            const reloads = dispatch.mock.calls
+                .map(([dispatched]) => dispatched as unknown as Action)
+                .filter((dispatched) => dispatched.type === loadConnectorFlow.type);
+            expect(reloads).toEqual([loadConnectorFlow({ connectorId: 'connector-1', processGroupId: 'child-pg' })]);
+            subscription.unsubscribe();
+        });
+
+        it('does not reload the current group when the editable dialog closes without a save', async () => {
+            const { dialogRef, processGroup, dispatch, actions, subscription } = await openEditableCurrentGroup();
+
+            dialogRef.close();
+            actions.next(
+                ConnectorCanvasActions.updateCanvasComponentSuccess({
+                    componentId: 'child-pg',
+                    componentType: ComponentType.ProcessGroup,
+                    component: processGroup
+                })
             );
+
+            expect(dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: loadConnectorFlow.type }));
+            subscription.unsubscribe();
         });
 
         it('opens the current group read-only outside of troubleshooting', async () => {
@@ -3707,6 +3809,57 @@ describe('ConnectorCanvasEffects', () => {
             );
         });
 
+        it.each([
+            [
+                'processor',
+                ['createProcessor'],
+                () =>
+                    ConnectorCanvasActions.openNewProcessorDialog({
+                        request: { request: { ...baseRequest, type: ComponentType.Processor } }
+                    }),
+                'openNewProcessorDialog$'
+            ],
+            [
+                'port',
+                ['createPort'],
+                () =>
+                    ConnectorCanvasActions.openNewPortDialog({
+                        request: { ...baseRequest, type: ComponentType.InputPort }
+                    }),
+                'openNewPortDialog$'
+            ],
+            [
+                'process group',
+                ['createProcessGroup', 'uploadProcessGroup'],
+                () =>
+                    ConnectorCanvasActions.openNewProcessGroupDialog({
+                        request: {
+                            request: { ...baseRequest, type: ComponentType.ProcessGroup },
+                            parameterContexts: []
+                        }
+                    }),
+                'openNewProcessGroupDialog$'
+            ],
+            [
+                'remote process group',
+                ['createRemoteProcessGroup'],
+                () =>
+                    ConnectorCanvasActions.openNewRemoteProcessGroupDialog({
+                        request: { ...baseRequest, type: ComponentType.RemoteProcessGroup }
+                    }),
+                'openNewRemoteProcessGroupDialog$'
+            ]
+        ])('closes the create %s dialog when troubleshooting ends', async (_, outputs, action, effect) => {
+            const { effects, actions$, mockDialogRef } = await setup();
+            const closeOnExit = vi.spyOn(TestBed.inject(TroubleshootingDialogsService), 'closeOnTroubleshootingExit');
+            outputs.forEach((output) => (mockDialogRef.componentInstance[output] = new EventEmitter<unknown>()));
+            actions$(of(action()));
+
+            (effects as unknown as Record<string, Observable<unknown>>)[effect].subscribe();
+
+            expect(closeOnExit).toHaveBeenCalledWith(mockDialogRef, ErrorContextKey.CONNECTOR_CANVAS);
+        });
+
         it('creates a processor from the processor dialog', async () => {
             const { effects, actions$, store, mockDialog, mockDialogRef, afterClosed$ } = await setup();
             const dispatch = vi.spyOn(store, 'dispatch');
@@ -3886,8 +4039,16 @@ describe('ConnectorCanvasEffects', () => {
             expect(action).toEqual(ConnectorCanvasActions.createCanvasComponentSuccess({ response }));
         });
 
-        it('routes a create failure to the request error context', async () => {
-            const { effects, actions$, mockConnectorEditService } = await setup();
+        it.each([
+            ['open', true, ErrorContextKey.PORT],
+            ['closed', false, ErrorContextKey.CONNECTOR_CANVAS]
+        ])('routes a create failure while Create Port is %s to the %s context', async (_, dialogOpen, context) => {
+            const { effects, actions$, mockConnectorEditService, mockDialog } = await setup();
+            if (dialogOpen) {
+                mockDialog.openDialogs = [
+                    { componentInstance: Object.create(CreatePort.prototype) } as MatDialogRef<unknown>
+                ];
+            }
             mockConnectorEditService.createComponent.mockReturnValue(
                 throwError(() => new HttpErrorResponse({ status: 409 }))
             );
@@ -3914,7 +4075,7 @@ describe('ConnectorCanvasEffects', () => {
                     errorContextKey: ErrorContextKey.PORT
                 }),
                 ErrorActions.addBannerError({
-                    errorContext: { errors: ['Error message'], context: ErrorContextKey.PORT }
+                    errorContext: { errors: ['Error message'], context }
                 })
             ]);
         });
@@ -3975,6 +4136,40 @@ describe('ConnectorCanvasEffects', () => {
                 ConnectorCanvasActions.uploadProcessGroupSuccess({ response })
             ]);
         });
+
+        it.each([
+            ['open', true, ErrorContextKey.PROCESS_GROUP],
+            ['closed', false, ErrorContextKey.CONNECTOR_CANVAS]
+        ])(
+            'routes an upload failure while Create Process Group is %s to the %s context',
+            async (_, dialogOpen, context) => {
+                const { effects, actions$, mockConnectorEditService, mockDialog } = await setup();
+                if (dialogOpen) {
+                    mockDialog.openDialogs = [
+                        { componentInstance: Object.create(CreateProcessGroup.prototype) } as MatDialogRef<unknown>
+                    ];
+                }
+                mockConnectorEditService.uploadProcessGroup.mockReturnValue(
+                    throwError(() => new HttpErrorResponse({ status: 409 }))
+                );
+                const request = {
+                    ...baseRequest,
+                    type: ComponentType.ProcessGroup,
+                    name: 'Uploaded',
+                    flowDefinition: new File(['{}'], 'flow.json')
+                } as const;
+                actions$(of(ConnectorCanvasActions.uploadProcessGroup({ request, processGroupId: 'child-pg' })));
+
+                const actions = await firstValueFrom(effects.uploadProcessGroup$.pipe(toArray()));
+
+                expect(actions).toEqual([
+                    ConnectorCanvasActions.uploadProcessGroupFailure({ error: 'Error message' }),
+                    ErrorActions.addBannerError({
+                        errorContext: { errors: ['Error message'], context }
+                    })
+                ]);
+            }
+        );
     });
 
     describe('component delete', () => {

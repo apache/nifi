@@ -45,6 +45,7 @@ import {
     YesNoDialog
 } from '@nifi/shared';
 import { ConnectorService } from '../../service/connector.service';
+import { TroubleshootingDialogsService } from '../../service/troubleshooting-dialogs.service';
 import { ErrorContextKey } from '../../../../state/error';
 import * as ErrorActions from '../../../../state/error/error.actions';
 import { ErrorHelper } from '../../../../service/error-helper.service';
@@ -102,6 +103,7 @@ export class ConnectorControllerServicesEffects {
     private propertyTableHelperService = inject(PropertyTableHelperService);
     private client = inject(Client);
     private errorHelper = inject(ErrorHelper);
+    private troubleshootingDialogs = inject(TroubleshootingDialogsService);
 
     /**
      * Load controller services for a connector's process group. Combines the
@@ -277,6 +279,10 @@ export class ConnectorControllerServicesEffects {
                         data: enrichedRequest,
                         id: serviceId
                     });
+                    this.troubleshootingDialogs.closeOnTroubleshootingExit(
+                        dialogRef,
+                        ErrorContextKey.CONTROLLER_SERVICES
+                    );
 
                     const instance = dialogRef.componentInstance;
 

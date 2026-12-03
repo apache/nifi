@@ -56,6 +56,7 @@ import { selectConnectorParameterContext } from '../connector-canvas/connector-c
 import { navigateToControllerService } from '../connector-canvas/connector-canvas.actions';
 import { selectConnectorIdFromRoute, selectProcessGroupIdFromRoute } from './connector-controller-services.selectors';
 import { ConnectorService } from '../../service/connector.service';
+import { TroubleshootingDialogsService } from '../../service/troubleshooting-dialogs.service';
 import { ErrorHelper } from '../../../../service/error-helper.service';
 import { ErrorContextKey } from '../../../../state/error';
 import * as ErrorActions from '../../../../state/error/error.actions';
@@ -755,6 +756,19 @@ describe('ConnectorControllerServicesEffects', () => {
         const service = buildService({ uri: '/controller-services/svc-1' });
         const open = openConfigureConnectorControllerServiceDialog({
             request: { id: 'svc-1', controllerService: service, readonly: false }
+        });
+
+        it('should close the editable dialog when troubleshooting ends', async () => {
+            const { effects, actions$, mockDialog } = await setup();
+            const closeOnExit = vi.spyOn(TestBed.inject(TroubleshootingDialogsService), 'closeOnTroubleshootingExit');
+            actions$(of(open));
+
+            await firstValueFrom(effects.openConfigureConnectorControllerServiceDialog$);
+
+            expect(closeOnExit).toHaveBeenCalledWith(
+                mockDialog.open.mock.results[0].value,
+                ErrorContextKey.CONTROLLER_SERVICES
+            );
         });
 
         it('should open the editable dialog and wire verification, save, and the verification reset on close', async () => {

@@ -18,7 +18,11 @@
 import { ComponentType, ConnectorEntity, PortEntity, ProcessorEntity } from '@nifi/shared';
 import { describe, expect, it } from 'vitest';
 import { CanvasRunnables } from '../../../../ui/common/canvas/utils/deletion.utils';
-import { isComponentConfigurable, isCurrentProcessGroupConfigurable } from './component-configuration';
+import {
+    isComponentConfigurable,
+    isCurrentProcessGroupConfigurable,
+    opensEditableConfiguration
+} from './component-configuration';
 
 const PG_ID = 'pg-1';
 
@@ -167,6 +171,44 @@ describe('isComponentConfigurable', () => {
             isComponentConfigurable(toRemotePort, ComponentType.Connection, troubleshooting, PG_ID, NO_RUNNABLES)
         ).toBe(true);
     });
+});
+
+describe('opensEditableConfiguration', () => {
+    const running = (canWrite = true) =>
+        entity(canWrite, { aggregateSnapshot: { runStatus: 'Running', activeThreadCount: 1 } });
+
+    it('opens a configurable component editable', () => {
+        expect(opensEditableConfiguration(entity(), ComponentType.Label, troubleshooting, PG_ID, NO_RUNNABLES)).toBe(
+            true
+        );
+    });
+
+    it('opens a running processor the user can write editable while troubleshooting', () => {
+        expect(
+            opensEditableConfiguration(running(), ComponentType.Processor, troubleshooting, PG_ID, NO_RUNNABLES)
+        ).toBe(true);
+    });
+
+    it('opens a running processor the user cannot write read-only', () => {
+        expect(
+            opensEditableConfiguration(running(false), ComponentType.Processor, troubleshooting, PG_ID, NO_RUNNABLES)
+        ).toBe(false);
+    });
+
+    it('opens a running processor read-only outside of troubleshooting', () => {
+        expect(
+            opensEditableConfiguration(running(), ComponentType.Processor, connector('RUNNING'), PG_ID, NO_RUNNABLES)
+        ).toBe(false);
+    });
+
+    it.each([ComponentType.InputPort, ComponentType.OutputPort])(
+        'opens a running %s read-only while troubleshooting',
+        (componentType) => {
+            expect(opensEditableConfiguration(running(), componentType, troubleshooting, PG_ID, NO_RUNNABLES)).toBe(
+                false
+            );
+        }
+    );
 });
 
 describe('isCurrentProcessGroupConfigurable', () => {
