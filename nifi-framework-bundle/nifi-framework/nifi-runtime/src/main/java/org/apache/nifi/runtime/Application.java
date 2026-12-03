@@ -127,7 +127,14 @@ public class Application implements Runnable {
 
         final ManagementServer managementServer = ManagementServerProvider.getManagementServer(applicationServer);
 
-        startServers(applicationServer, managementServer);
+        // Start Management Server before Application Server so that bind failures stop startup before any components run
+        managementServer.start();
+        try {
+            applicationServer.start();
+        } catch (final RuntimeException e) {
+            managementServer.stop();
+            throw e;
+        }
 
         // Add Shutdown Hook after application started
         final Runnable diagnosticsCommand = new DiagnosticsCommand(properties, applicationServer);
@@ -138,22 +145,6 @@ public class Application implements Runnable {
         final Duration duration = Duration.between(started, completed);
         final double durationSeconds = duration.toMillis() / 1000.0;
         logger.info("Started Application in {} seconds ({} ns)", durationSeconds, duration.toNanos());
-    }
-
-    /**
-     * Start Management Server before Application Server so that Management Server bind failures stop startup before any components run
-     *
-     * @param applicationServer Application Server to be started after Management Server
-     * @param managementServer Management Server to be started first and stopped on Application Server start failures
-     */
-    static void startServers(final NiFiServer applicationServer, final ManagementServer managementServer) {
-        managementServer.start();
-        try {
-            applicationServer.start();
-        } catch (final RuntimeException e) {
-            managementServer.stop();
-            throw e;
-        }
     }
 
     private void addShutdownHook(final Runnable shutdownCommand) {
