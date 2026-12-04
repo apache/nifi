@@ -130,12 +130,13 @@ public class NodeConnectionStatus {
     }
 
     /**
-     * Updates the ID Generator so that it is at least equal to the given minimum value
+     * Updates the ID Generator so that the next Update Identifier is greater than the given value
      *
-     * @param minimumValue the minimum value that the ID Generator should be set to
+     * @param lastUsedValue the highest Update Identifier that is known to have been used
      */
-    static void updateIdGenerator(long minimumValue) {
-        idGenerator.updateAndGet(curValue -> Math.max(minimumValue, curValue));
+    static void updateIdGenerator(long lastUsedValue) {
+        final long nextValue = lastUsedValue + 1;
+        idGenerator.updateAndGet(curValue -> Math.max(nextValue, curValue));
     }
 
     @Override

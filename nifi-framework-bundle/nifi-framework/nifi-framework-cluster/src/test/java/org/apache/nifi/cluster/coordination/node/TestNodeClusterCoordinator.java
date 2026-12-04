@@ -397,6 +397,81 @@ public class TestNodeClusterCoordinator {
     }
 
     @Test
+    public void testRepeatedDisconnectRequestKeepsUpdateIdentifierOfDisconnectedNode() {
+        final NodeIdentifier nodeId = createNodeId(1);
+        coordinator.updateNodeStatus(new NodeConnectionStatus(createNodeId(2), NodeConnectionState.CONNECTED));
+        coordinator.requestNodeDisconnect(nodeId, DisconnectionCode.USER_DISCONNECTED, "Unit Test");
+
+        final NodeConnectionStatus disconnectedStatus = coordinator.getConnectionStatus(nodeId);
+        assertEquals(NodeConnectionState.DISCONNECTED, disconnectedStatus.getState());
+
+        // This is what happens when a heartbeat that was sent before the node disconnected is received
+        coordinator.requestNodeDisconnect(nodeId, DisconnectionCode.USER_DISCONNECTED, "Unit Test");
+
+        final NodeConnectionStatus statusAfterRepeatedRequest = coordinator.getConnectionStatus(nodeId);
+        assertEquals(NodeConnectionState.DISCONNECTED, statusAfterRepeatedRequest.getState());
+        assertEquals(disconnectedStatus.getUpdateIdentifier(), statusAfterRepeatedRequest.getUpdateIdentifier(),
+            "Repeating a disconnect request must not create a newer status that other nodes do not know about");
+    }
+
+    @Test
+    public void testDisconnectRequestWithDifferentCodeReplacesDisconnectedStatus() {
+        final NodeIdentifier nodeId = createNodeId(1);
+        coordinator.updateNodeStatus(new NodeConnectionStatus(createNodeId(2), NodeConnectionState.CONNECTED));
+        coordinator.requestNodeDisconnect(nodeId, DisconnectionCode.USER_DISCONNECTED, "Unit Test");
+        final long firstUpdateId = coordinator.getConnectionStatus(nodeId).getUpdateIdentifier();
+
+        coordinator.requestNodeDisconnect(nodeId, DisconnectionCode.LACK_OF_HEARTBEAT, "No heartbeat");
+
+        final NodeConnectionStatus status = coordinator.getConnectionStatus(nodeId);
+        assertEquals(DisconnectionCode.LACK_OF_HEARTBEAT, status.getDisconnectCode());
+        assertTrue(status.getUpdateIdentifier() > firstUpdateId);
+    }
+
+    @Test
+    public void testOffloadRequestAfterRepeatedDisconnectRequestIsAppliedByDisconnectedNode() {
+        // The disconnected node (and former Cluster Coordinator) receives a late heartbeat from itself and repeats the disconnect request.
+        // The new Cluster Coordinator, which only knows the first Disconnected status, then requests the offload with an update identifier
+        // that is not newer than that status. The disconnected node must still apply it.
+        final NodeIdentifier nodeId = createNodeId(1);
+        coordinator.updateNodeStatus(new NodeConnectionStatus(createNodeId(2), NodeConnectionState.CONNECTED));
+        coordinator.requestNodeDisconnect(nodeId, DisconnectionCode.USER_DISCONNECTED, "Unit Test");
+        final long knownUpdateId = coordinator.getConnectionStatus(nodeId).getUpdateIdentifier();
+        coordinator.requestNodeDisconnect(nodeId, DisconnectionCode.USER_DISCONNECTED, "Unit Test");
+
+        final NodeConnectionStatus offloadingStatus = new NodeConnectionStatus(knownUpdateId, nodeId, NodeConnectionState.OFFLOADING,
+            OffloadCode.OFFLOADED, null, "Unit Test", null);
+        final NodeStatusChangeMessage message = new NodeStatusChangeMessage();
+        message.setNodeId(nodeId);
+        message.setNodeConnectionStatus(offloadingStatus);
+        coordinator.handle(message, Collections.emptySet());
+
+        assertEquals(NodeConnectionState.OFFLOADING, coordinator.getConnectionStatus(nodeId).getState());
+    }
+
+    @Test
+    public void testLocallyCreatedStatusIsNewerThanReceivedStatus() {
+        final NodeIdentifier nodeId = createNodeId(1);
+        coordinator.updateNodeStatus(new NodeConnectionStatus(nodeId, DisconnectionCode.USER_DISCONNECTED));
+
+        final long receivedUpdateId = 1_000_000L;
+        final NodeConnectionStatus receivedStatus = new NodeConnectionStatus(receivedUpdateId, nodeId, NodeConnectionState.DISCONNECTED,
+            null, DisconnectionCode.USER_DISCONNECTED, "Unit Test", null);
+        final NodeStatusChangeMessage message = new NodeStatusChangeMessage();
+        message.setNodeId(nodeId);
+        message.setNodeConnectionStatus(receivedStatus);
+        coordinator.handle(message, Collections.emptySet());
+        assertEquals(receivedUpdateId, coordinator.getConnectionStatus(nodeId).getUpdateIdentifier());
+
+        coordinator.requestNodeOffload(nodeId, OffloadCode.OFFLOADED, "Unit Test");
+
+        final NodeConnectionStatus offloadingStatus = coordinator.getConnectionStatus(nodeId);
+        assertEquals(NodeConnectionState.OFFLOADING, offloadingStatus.getState());
+        assertTrue(offloadingStatus.getUpdateIdentifier() > receivedUpdateId,
+            "Status created after receiving update " + receivedUpdateId + " must have a newer update identifier but was " + offloadingStatus.getUpdateIdentifier());
+    }
+
+    @Test
     @Timeout(value = 5)
     public void testUpdateNodeStatusOutOfOrder() throws InterruptedException {
         // Add a connected node
