@@ -16,7 +16,6 @@
  */
 package org.apache.nifi.processors.salesforce.util;
 
-import com.fasterxml.jackson.databind.exc.MismatchedInputException;
 import org.apache.camel.component.salesforce.api.dto.SObjectDescription;
 import org.apache.nifi.processor.exception.ProcessException;
 import org.apache.nifi.processors.salesforce.schema.SalesforceToRecordSchemaConverter;
@@ -25,6 +24,7 @@ import org.apache.nifi.serialization.record.RecordField;
 import org.apache.nifi.serialization.record.RecordFieldType;
 import org.apache.nifi.serialization.record.RecordSchema;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.exc.MismatchedInputException;
 
 import java.io.ByteArrayInputStream;
 import java.io.FileInputStream;
