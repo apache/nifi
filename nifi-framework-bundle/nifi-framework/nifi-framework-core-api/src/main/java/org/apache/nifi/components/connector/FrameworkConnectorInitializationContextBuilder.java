@@ -19,6 +19,8 @@ package org.apache.nifi.components.connector;
 
 import org.apache.nifi.asset.AssetManager;
 import org.apache.nifi.components.connector.secrets.SecretsManager;
+import org.apache.nifi.controller.metrics.ComponentMetricReporter;
+import org.apache.nifi.controller.repository.CounterRepository;
 import org.apache.nifi.logging.ComponentLog;
 
 public interface FrameworkConnectorInitializationContextBuilder {
@@ -34,6 +36,12 @@ public interface FrameworkConnectorInitializationContextBuilder {
     FrameworkConnectorInitializationContextBuilder secretsManager(SecretsManager secretsManager);
 
     FrameworkConnectorInitializationContextBuilder componentBundleLookup(ComponentBundleLookup bundleLookup);
+
+    FrameworkConnectorInitializationContextBuilder counterRepository(CounterRepository counterRepository);
+
+    FrameworkConnectorInitializationContextBuilder componentMetricReporter(ComponentMetricReporter componentMetricReporter);
+
+    FrameworkConnectorInitializationContextBuilder connectorNode(ConnectorNode connectorNode);
 
     FrameworkConnectorInitializationContext build();
 }

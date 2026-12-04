@@ -38,7 +38,10 @@ import org.apache.nifi.connectable.Position;
 import org.apache.nifi.controller.MockStateManagerProvider;
 import org.apache.nifi.controller.ProcessorNode;
 import org.apache.nifi.controller.flow.FlowManager;
+import org.apache.nifi.controller.metrics.ComponentMetricReporter;
 import org.apache.nifi.controller.queue.QueueSize;
+import org.apache.nifi.controller.repository.CounterRepository;
+import org.apache.nifi.controller.repository.StandardCounterRepository;
 import org.apache.nifi.controller.service.ControllerServiceProvider;
 import org.apache.nifi.controller.state.StandardStateMap;
 import org.apache.nifi.engine.FlowEngine;
@@ -146,6 +149,7 @@ public class TestStandardConnectorNode {
     private FlowContextFactory flowContextFactory;
     private StateManagerProvider stateManagerProvider;
     private StartBlockingConnector startBlockingConnector;
+    private CounterRepository counterRepository;
 
     @BeforeEach
     public void setUp() {
@@ -154,6 +158,7 @@ public class TestStandardConnectorNode {
         scheduler = new FlowEngine(2, "flow-engine");
         flowEvolutionExecutor = Executors.newVirtualThreadPerTaskExecutor();
         stateManagerProvider = new MockStateManagerProvider();
+        counterRepository = new StandardCounterRepository();
 
         when(managedProcessGroup.purge()).thenReturn(CompletableFuture.completedFuture(null));
         when(managedProcessGroup.getQueueSize()).thenReturn(new QueueSize(0, 0L));
@@ -974,6 +979,7 @@ public class TestStandardConnectorNode {
     @Test
     public void testReplaceConnectorMigratesConfigurationUsingReplacement() throws FlowUpdateException, IOException {
         final StandardConnectorNode connectorNode = createConnectorNode(new TrackingConnector());
+        connectorNode.setName("Orders Connector");
         connectorNode.setConfiguration("legacy", createStepConfiguration());
 
         // "Obsolete Property" is a value stored by the previous version that the replacement does not declare, and it
@@ -1006,6 +1012,11 @@ public class TestStandardConnectorNode {
         // Discarding the stored value does not reclaim the Asset it referenced. Assets are reclaimed only when the user
         // applies a configuration, so an Asset remains available until then.
         verify(assetManager, never()).deleteAsset(anyString());
+
+        // The replacement records Counters under the Connector's current name and the replacement's type
+        replacement.getInitializationContext().adjustCounter("Rows Copied", 3, Map.of());
+        assertEquals(3L, counterRepository.getCounter("Orders Connector (test-connector-id)", "Rows Copied").getValue());
+        assertEquals(3L, counterRepository.getCounter("All LegacyStepRemovingConnector's", "Rows Copied").getValue());
     }
 
     @Test
@@ -2891,6 +2902,8 @@ public class TestStandardConnectorNode {
         final FrameworkConnectorInitializationContext initializationContext = mock(FrameworkConnectorInitializationContext.class);
         when(initializationContext.getSecretsManager()).thenReturn(initializedSecretsManager);
         when(initializationContext.getAssetManager()).thenReturn(assetManager);
+        when(initializationContext.getCounterRepository()).thenReturn(counterRepository);
+        when(initializationContext.getComponentMetricReporter()).thenReturn(mock(ComponentMetricReporter.class));
 
         node.initializeConnector(initializationContext);
         node.loadInitialFlow();

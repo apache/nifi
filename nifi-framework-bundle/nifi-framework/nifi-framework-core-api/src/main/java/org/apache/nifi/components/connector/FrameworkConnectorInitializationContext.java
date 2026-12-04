@@ -20,6 +20,8 @@ package org.apache.nifi.components.connector;
 import org.apache.nifi.asset.AssetManager;
 import org.apache.nifi.components.connector.components.FlowContext;
 import org.apache.nifi.components.connector.secrets.SecretsManager;
+import org.apache.nifi.controller.metrics.ComponentMetricReporter;
+import org.apache.nifi.controller.repository.CounterRepository;
 import org.apache.nifi.flow.VersionedExternalFlow;
 import org.apache.nifi.flow.VersionedProcessGroup;
 
@@ -28,6 +30,10 @@ public interface FrameworkConnectorInitializationContext extends ConnectorInitia
     SecretsManager getSecretsManager();
 
     AssetManager getAssetManager();
+
+    CounterRepository getCounterRepository();
+
+    ComponentMetricReporter getComponentMetricReporter();
 
     /**
      * Verifies that the given FlowContext's Managed Process Group can be updated to the provided
