@@ -111,4 +111,16 @@ public interface RevisionManager {
      * Returns the number of updates that have occurred
      */
     long getRevisionUpdateCount();
+
+    /**
+     * Indicates whether a call to {@link #updateRevision(RevisionClaim, NiFiUser, UpdateRevisionTask)} or
+     * {@link #deleteRevision(RevisionClaim, NiFiUser, DeleteRevisionTask)} has started but not yet completed, including calls that
+     * are waiting to be performed. The value returned by {@link #getRevisionUpdateCount()} does not account for such a call until
+     * it completes, so a caller that compares that value with the count held by another node should take this into account.
+     *
+     * @return <code>true</code> if at least one revision update or delete is in progress, <code>false</code> otherwise
+     */
+    default boolean isRevisionUpdateInProgress() {
+        return false;
+    }
 }
