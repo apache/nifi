@@ -369,13 +369,14 @@ describe('ConnectorCanvasEntityEffects', () => {
             return { ...context, emitted, subscription, loadEntity };
         }
 
-        it('reloads the flow and shows the exit notice when the connector leaves troubleshooting', async () => {
+        it('reloads the flow authoritatively and shows the exit notice when the connector leaves troubleshooting', async () => {
             const { emitted, subscription, loadEntity, mockSnackBar } = await observe();
 
             loadEntity(withState('TROUBLESHOOTING'));
             loadEntity(withState('STOPPED'));
 
             expect(emitted).toEqual([
+                ConnectorCanvasActions.markAuthoritativeSnapshotPending(),
                 ConnectorCanvasActions.loadConnectorFlow({ connectorId: 'connector-123', processGroupId: 'pg-123' })
             ]);
             expect(mockSnackBar.open).toHaveBeenCalledTimes(1);
@@ -391,7 +392,27 @@ describe('ConnectorCanvasEntityEffects', () => {
             loadEntity(withState('TROUBLESHOOTING'));
 
             expect(mockSnackBarRef.dismiss).toHaveBeenCalledTimes(1);
-            expect(emitted).toHaveLength(1);
+            expect(emitted).toEqual([
+                ConnectorCanvasActions.markAuthoritativeSnapshotPending(),
+                ConnectorCanvasActions.loadConnectorFlow({ connectorId: 'connector-123', processGroupId: 'pg-123' })
+            ]);
+            subscription.unsubscribe();
+        });
+
+        it('reloads the flow authoritatively on each exit when troubleshooting is entered again', async () => {
+            const { emitted, subscription, loadEntity, mockSnackBar } = await observe();
+
+            loadEntity(withState('TROUBLESHOOTING'));
+            loadEntity(withState('STOPPED'));
+            loadEntity(withState('TROUBLESHOOTING'));
+            loadEntity(withState('STOPPED'));
+
+            const exitActions = [
+                ConnectorCanvasActions.markAuthoritativeSnapshotPending(),
+                ConnectorCanvasActions.loadConnectorFlow({ connectorId: 'connector-123', processGroupId: 'pg-123' })
+            ];
+            expect(emitted).toEqual([...exitActions, ...exitActions]);
+            expect(mockSnackBar.open).toHaveBeenCalledTimes(2);
             subscription.unsubscribe();
         });
 

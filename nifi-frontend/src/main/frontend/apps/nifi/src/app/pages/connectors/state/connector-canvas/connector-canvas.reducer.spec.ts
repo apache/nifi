@@ -1435,6 +1435,43 @@ describe('connectorCanvasReducer', () => {
             expect(result.funnels.map((funnel) => funnel.id)).toEqual(['funnel-1']);
         });
 
+        it('drops a created component discarded by the server once the reload after troubleshooting ends is authoritative', () => {
+            const id = 'proc-created-while-troubleshooting';
+            const afterCreate = connectorCanvasReducer(
+                createPopulatedState({ processors: [] }),
+                ConnectorCanvasActions.createCanvasComponentSuccess({
+                    response: { type: ComponentType.Processor, payload: makeProcessor(id) }
+                })
+            );
+            const reconciliationSnapshot = {
+                addedCache: [...afterCreate.addedCache],
+                removedCache: [...afterCreate.removedCache]
+            };
+
+            expect(afterCreate.addedCache).toEqual([id]);
+
+            const afterRoutineReload = connectorCanvasReducer(afterCreate, loadSnapshot({ reconciliationSnapshot }));
+
+            expect(afterRoutineReload.processors.map((processor) => processor.id)).toEqual([id]);
+            expect(afterRoutineReload.addedCache).toEqual([id]);
+
+            const afterExit = connectorCanvasReducer(
+                connectorCanvasReducer(afterRoutineReload, ConnectorCanvasActions.markAuthoritativeSnapshotPending()),
+                ConnectorCanvasActions.loadConnectorFlow({ connectorId: 'connector-1', processGroupId: 'pg-current' })
+            );
+
+            expect(afterExit.pendingAuthoritativeSnapshot).toBe(true);
+
+            const afterAuthoritativeReload = connectorCanvasReducer(
+                afterExit,
+                loadSnapshot({ reconciliationSnapshot, connectedStateChanged: true })
+            );
+
+            expect(afterAuthoritativeReload.processors).toEqual([]);
+            expect(afterAuthoritativeReload.addedCache).toEqual([]);
+            expect(afterAuthoritativeReload.pendingAuthoritativeSnapshot).toBe(false);
+        });
+
         it('clears saving when an upload settles', () => {
             const result = connectorCanvasReducer(
                 createPopulatedState({ saving: true }),

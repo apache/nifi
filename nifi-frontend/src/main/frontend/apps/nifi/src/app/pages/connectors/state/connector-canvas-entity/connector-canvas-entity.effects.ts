@@ -21,7 +21,19 @@ import { concatLatestFrom } from '@ngrx/operators';
 import { Store } from '@ngrx/store';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar, MatSnackBarRef, TextOnlySnackBar } from '@angular/material/snack-bar';
-import { catchError, distinctUntilChanged, filter, map, of, pairwise, startWith, switchMap, take, tap } from 'rxjs';
+import {
+    catchError,
+    distinctUntilChanged,
+    filter,
+    from,
+    map,
+    of,
+    pairwise,
+    startWith,
+    switchMap,
+    take,
+    tap
+} from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ConnectorEntity, isConnectorInTroubleshooting, SMALL_DIALOG, YesNoDialog } from '@nifi/shared';
 import { ConnectorService } from '../../service/connector.service';
@@ -144,7 +156,9 @@ export class ConnectorCanvasEntityEffects {
     /**
      * Reloads the flow when the connector leaves troubleshooting and tells the user why the
      * canvas refreshed. The notice stays until dismissed, or until the connector enters
-     * troubleshooting again, so it does not cover the troubleshooting banner.
+     * troubleshooting again, so it does not cover the troubleshooting banner. The reload is
+     * authoritative because ending troubleshooting reapplies the Connector's flow, discarding
+     * components still held in the optimistic added cache.
      */
     troubleshootingExit$ = createEffect(() =>
         this.troubleshootingEdges$.pipe(
@@ -167,8 +181,14 @@ export class ConnectorCanvasEntityEffects {
                     'Dismiss'
                 );
             }),
-            map(([, connectorId, processGroupId]) =>
-                ConnectorCanvasActions.loadConnectorFlow({ connectorId: connectorId!, processGroupId: processGroupId! })
+            switchMap(([, connectorId, processGroupId]) =>
+                from([
+                    ConnectorCanvasActions.markAuthoritativeSnapshotPending(),
+                    ConnectorCanvasActions.loadConnectorFlow({
+                        connectorId: connectorId!,
+                        processGroupId: processGroupId!
+                    })
+                ])
             )
         )
     );
