@@ -22,6 +22,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.ws.rs.Path;
 import org.apache.nifi.annotation.behavior.InputRequirement;
 import org.apache.nifi.annotation.behavior.InputRequirement.Requirement;
+import org.apache.nifi.annotation.behavior.WritesAttribute;
+import org.apache.nifi.annotation.behavior.WritesAttributes;
 import org.apache.nifi.annotation.documentation.CapabilityDescription;
 import org.apache.nifi.annotation.documentation.MultiProcessorUseCase;
 import org.apache.nifi.annotation.documentation.ProcessorConfiguration;
@@ -104,8 +106,23 @@ import javax.net.ssl.X509TrustManager;
         A Record Reader and Record Writer property can be enabled on the processor to process incoming requests as records.
         Record processing is not allowed for multipart requests or requests in FlowFileV3 format (minifi).
         If the incoming request contains a FlowFileV3 package format, the data will be unpacked automatically into individual
-        FlowFile(s) contained within the package; the original FlowFile names are restored.
+        FlowFile(s) contained within the package; the original FlowFile filenames are restored.
         """)
+@WritesAttributes({
+        @WritesAttribute(attribute = "filename", description = """
+            filename attribute comes from the HTTP request 'filename' header, or, if HTTP request contains FlowFileV3 package
+            content, the original FlowFile filename from the package is used. Filenames are sanitized to replace invalid
+            characters with underscores
+            """),
+        @WritesAttribute(attribute = "restlistener.remote.source.host",
+                description = "the ip address or fully qualified hostname of the remote client"),
+        @WritesAttribute(attribute = "restlistener.request.uri",
+                description = "the request URI; the path portion of the request URL up to the query string"),
+        @WritesAttribute(attribute = "restlistener.remote.user.dn",
+                description = "on secure connections, the subject DN of the client cert if one was sent"),
+        @WritesAttribute(attribute = "restlistener.remote.issuer.dn",
+                description = "on secure connections, the issuer DN of the client cert if one was sent")
+})
 @UseCase(
         description = "Unpack FlowFileV3 content received in a POST",
         keywords = {"flowfile", "flowfilev3", "unpack"},

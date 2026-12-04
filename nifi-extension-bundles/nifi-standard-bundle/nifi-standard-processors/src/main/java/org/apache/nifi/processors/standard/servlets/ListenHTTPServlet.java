@@ -53,6 +53,7 @@ import org.apache.nifi.util.FlowFileUnpackager;
 import org.apache.nifi.util.FlowFileUnpackagerV1;
 import org.apache.nifi.util.FlowFileUnpackagerV2;
 import org.apache.nifi.util.FlowFileUnpackagerV3;
+import org.apache.nifi.util.file.FileUtils;
 import org.eclipse.jetty.ee11.servlet.ServletContextRequest;
 
 import java.io.BufferedInputStream;
@@ -225,17 +226,6 @@ public class ListenHTTPServlet extends HttpServlet {
                 }
             }
 
-            final String destinationVersion = request.getHeader(PROTOCOL_VERSION_HEADER);
-            Integer protocolVersion = null;
-            if (destinationVersion != null) {
-                try {
-                    protocolVersion = Integer.valueOf(destinationVersion);
-                } catch (final NumberFormatException ignored) {
-                    // Value was invalid. Treat as if the header were missing.
-                }
-            }
-
-            final boolean destinationIsLegacyNiFi = (protocolVersion == null);
             final boolean createHold = Boolean.parseBoolean(request.getHeader(FLOWFILE_CONFIRMATION_HEADER));
             final String contentType = request.getContentType();
 
@@ -253,7 +243,7 @@ public class ListenHTTPServlet extends HttpServlet {
                     deleteMultiPartFiles(request);
                 }
             } else {
-                flowFileSet = handleRequest(request, session, foundSubject, foundIssuer, destinationIsLegacyNiFi, contentType, in);
+                flowFileSet = handleRequest(request, session, foundSubject, foundIssuer, contentType, in);
             }
             proceedFlow(request, response, session, foundSubject, foundIssuer, createHold, flowFileSet);
         } catch (final Throwable t) {
@@ -322,7 +312,7 @@ public class ListenHTTPServlet extends HttpServlet {
     }
 
     private Set<FlowFile> handleRequest(final HttpServletRequest request, final ProcessSession session, String foundSubject, String foundIssuer,
-                                        final boolean destinationIsLegacyNiFi, final String contentType, final InputStream in) throws IOException {
+                                        final String contentType, final InputStream in) throws IOException {
         FlowFile flowFile;
         final AtomicBoolean hasMoreData = new AtomicBoolean(false);
         final FlowFileUnpackager unpackager = getFlowFileUnpackager(contentType);
@@ -354,11 +344,18 @@ public class ListenHTTPServlet extends HttpServlet {
             final long transferNanos = System.nanoTime() - startNanos;
             final long transferMillis = TimeUnit.MILLISECONDS.convert(transferNanos, TimeUnit.NANOSECONDS);
 
-            // put metadata on flowfile
             final String nameVal = request.getHeader(CoreAttributes.FILENAME.key());
             // Favor filename extracted from unpackager over filename in header
             if (StringUtils.isBlank(attributes.get(CoreAttributes.FILENAME.key())) && StringUtils.isNotBlank(nameVal)) {
                 attributes.put(CoreAttributes.FILENAME.key(), nameVal);
+            }
+
+            // sanitize filename from request header or FlowFile package attribute to replace invalid characters
+            final String filename = attributes.get(CoreAttributes.FILENAME.key());
+            final String sanitizedFilename = FileUtils.getSanitizedFilename(filename);
+            if (!Strings.CS.equals(filename, sanitizedFilename)) {
+                logger.debug("Sanitizing 'filename' from {} to {}", filename, sanitizedFilename);
+                attributes.put(CoreAttributes.FILENAME.key(), sanitizedFilename);
             }
 
             String sourceSystemFlowFileIdentifier = request.getHeader(CoreAttributes.UUID.key()) == null
@@ -367,6 +364,7 @@ public class ListenHTTPServlet extends HttpServlet {
                 sourceSystemFlowFileIdentifier = "urn:nifi:" + sourceSystemFlowFileIdentifier; //NOPMD
             }
 
+            // put metadata on flowfile
             flowFile = session.putAllAttributes(flowFile, attributes);
             flowFile = saveRequestDetailsAsAttributes(request, session, foundSubject, foundIssuer, flowFile);
             final String details = String.format("Remote DN=%s, Issuer DN=%s", foundSubject, foundIssuer);
