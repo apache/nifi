@@ -24,9 +24,18 @@ import * as fromFlow from '../state/flow/flow.reducer';
 import { transformFeatureKey } from '../state/transform';
 import * as fromTransform from '../state/transform/transform.reducer';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
-import { selectConnections, selectCurrentProcessGroupId, selectFlowState } from '../state/flow/flow.selectors';
+import {
+    selectCanvasPermissions,
+    selectConnections,
+    selectCurrentProcessGroupDrainSummary,
+    selectCurrentProcessGroupId,
+    selectFlowState,
+    selectProcessGroups
+} from '../state/flow/flow.selectors';
 import { controllerServicesFeatureKey } from '../state/controller-services';
 import * as fromControllerServices from '../state/controller-services/controller-services.reducer';
+import { processGroupDrainFeatureKey } from '../state/process-group-drain';
+import * as fromProcessGroupDrain from '../state/process-group-drain/process-group-drain.reducer';
 import { selectCurrentUser } from '../../../state/current-user/current-user.selectors';
 import * as fromUser from '../../../state/current-user/current-user.reducer';
 import { parameterFeatureKey } from '../state/parameter';
@@ -35,11 +44,13 @@ import { selectFlowConfiguration } from '../../../state/flow-configuration/flow-
 import * as fromFlowConfiguration from '../../../state/flow-configuration/flow-configuration.reducer';
 import { flowAnalysisFeatureKey } from '../state/flow-analysis';
 import * as fromFlowAnalysis from '../state/flow-analysis/flow-analysis.reducer';
-import { ComponentType, BulletinEntity } from '@nifi/shared';
+import { BulletinEntity, ComponentType } from '@nifi/shared';
+import { createProcessGroupDrainSummary } from '../../../testing/process-group-drain-fixture';
 import * as d3 from 'd3';
 
 describe('CanvasUtils', () => {
     let service: CanvasUtils;
+    let store: MockStore;
 
     beforeEach(() => {
         const canvasInitialState: CanvasState = {
@@ -47,7 +58,8 @@ describe('CanvasUtils', () => {
             [transformFeatureKey]: fromTransform.initialState,
             [controllerServicesFeatureKey]: fromControllerServices.initialState,
             [parameterFeatureKey]: fromParameter.initialState,
-            [flowAnalysisFeatureKey]: fromFlowAnalysis.initialState
+            [flowAnalysisFeatureKey]: fromFlowAnalysis.initialState,
+            [processGroupDrainFeatureKey]: fromProcessGroupDrain.initialState
         };
 
         TestBed.configureTestingModule({
@@ -74,10 +86,170 @@ describe('CanvasUtils', () => {
             ]
         });
         service = TestBed.inject(CanvasUtils);
+        store = TestBed.inject(MockStore);
+    });
+
+    afterEach(() => {
+        store.resetSelectors();
     });
 
     it('should be created', () => {
         expect(service).toBeTruthy();
+    });
+
+    it('requires read and write to modify the current process group', () => {
+        store.overrideSelector(selectCanvasPermissions, { canRead: true, canWrite: true });
+        store.refreshState();
+        expect(service.canModifyCurrentProcessGroup()).toBe(true);
+        expect(service.canReadCurrentProcessGroup()).toBe(true);
+
+        store.overrideSelector(selectCanvasPermissions, { canRead: true, canWrite: false });
+        store.refreshState();
+        expect(service.canModifyCurrentProcessGroup()).toBe(false);
+        expect(service.canReadCurrentProcessGroup()).toBe(true);
+    });
+
+    it('exposes the current process group drain summary', () => {
+        expect(service.getCurrentProcessGroupDrainRequestId()).toBeNull();
+        expect(service.getCurrentProcessGroupDrainSummary()).toBeNull();
+
+        const drainSummary = createProcessGroupDrainSummary();
+        store.overrideSelector(selectCurrentProcessGroupDrainSummary, drainSummary);
+        store.refreshState();
+        expect(service.getCurrentProcessGroupDrainRequestId()).toBe(drainSummary.id);
+        expect(service.getCurrentProcessGroupDrainSummary()).toEqual(drainSummary);
+    });
+
+    describe('Start and Stop while draining', () => {
+        const emptySelection = () => d3.selectAll<Element, unknown>([]);
+
+        function component(componentClass: string, id: string, runStatus: 'Running' | 'Stopped', extra = {}) {
+            return d3
+                .select(document.createElementNS('http://www.w3.org/2000/svg', 'g'))
+                .classed(componentClass, true)
+                .datum({
+                    id,
+                    permissions: { canRead: true, canWrite: true },
+                    status: { aggregateSnapshot: { runStatus, activeThreadCount: 0 } },
+                    physicalState: runStatus === 'Running' ? 'RUNNING' : 'STOPPED',
+                    ...extra
+                });
+        }
+
+        function drainCurrentGroup(currentCount = 4) {
+            store.overrideSelector(
+                selectCurrentProcessGroupDrainSummary,
+                createProcessGroupDrainSummary({ currentCount })
+            );
+            store.overrideSelector(selectConnections, [
+                { id: 'loop', sourceId: 'source', destinationId: 'source', destinationGroupId: 'current' },
+                { id: 'c1', sourceId: 'source', destinationId: 'downstream', destinationGroupId: 'current' },
+                { id: 'c2', sourceId: 'source', destinationId: 'stateless-in', destinationGroupId: 'fed-stateless' }
+            ] as never);
+            store.refreshState();
+        }
+
+        it('blocks starting a source processor and an input port of the drained group', () => {
+            drainCurrentGroup();
+            const source = component('processor', 'source', 'Stopped');
+            const inputPort = component('input-port', 'in', 'Stopped');
+
+            expect(service.isRunnable(source)).toBe(false);
+            expect(service.isRunnable(inputPort)).toBe(false);
+            expect(service.isStartBlockedByDrain(source)).toBe(true);
+        });
+
+        it('allows starting a processor that receives data from another component', () => {
+            drainCurrentGroup();
+
+            expect(service.isRunnable(component('processor', 'downstream', 'Stopped'))).toBe(true);
+        });
+
+        it('blocks stopping a non-source processor, an output port, and a child process group', () => {
+            drainCurrentGroup();
+            const downstream = component('processor', 'downstream', 'Running');
+            const outputPort = component('output-port', 'out', 'Running');
+            const childGroup = component('process-group', 'child', 'Running');
+
+            expect(service.isStoppable(downstream)).toBe(false);
+            expect(service.isStoppable(outputPort)).toBe(false);
+            expect(service.isStoppable(childGroup)).toBe(false);
+            expect(service.isStopBlockedByDrain(downstream)).toBe(true);
+        });
+
+        it('starts and stops the components the drain allows in a mixed selection', () => {
+            drainCurrentGroup();
+            const source = component('processor', 'source', 'Stopped').node() as Element;
+            const downstream = component('processor', 'downstream', 'Stopped').node() as Element;
+            const selection = d3.selectAll([source, downstream]);
+
+            expect(service.areAnyRunnable(selection)).toBe(true);
+            expect(service.isStartBlockedByDrain(selection)).toBe(false);
+            expect(
+                service
+                    .getStartable(selection)
+                    .data()
+                    .map((d: any) => d.id)
+            ).toEqual(['downstream']);
+        });
+
+        it('blocks starting and stopping the drained current group', () => {
+            drainCurrentGroup();
+
+            expect(service.areAnyRunnable(emptySelection())).toBe(false);
+            expect(service.areAnyStoppable(emptySelection())).toBe(false);
+            expect(service.isStartBlockedByDrain(emptySelection())).toBe(true);
+            expect(service.isStopBlockedByDrain(emptySelection())).toBe(true);
+        });
+
+        it('blocks starting and stopping the current group when a child group is draining', () => {
+            store.overrideSelector(selectCurrentProcessGroupDrainSummary, null);
+            store.overrideSelector(selectProcessGroups, [
+                { id: 'child', drainSummary: createProcessGroupDrainSummary() }
+            ] as never);
+            store.refreshState();
+
+            expect(service.areAnyRunnable(emptySelection())).toBe(false);
+            expect(service.areAnyStoppable(emptySelection())).toBe(false);
+            expect(service.isStartBlockedByDrain(emptySelection())).toBe(true);
+            expect(service.isStopBlockedByDrain(emptySelection())).toBe(true);
+        });
+
+        it('blocks starting and stopping a selected draining process group', () => {
+            const drainingGroup = component('process-group', 'child', 'Stopped', {
+                drainSummary: createProcessGroupDrainSummary()
+            });
+
+            expect(service.isRunnable(drainingGroup)).toBe(false);
+            expect(service.isStoppable(drainingGroup)).toBe(false);
+            expect(service.isStartBlockedByDrain(drainingGroup)).toBe(true);
+        });
+
+        it('allows Start and Stop once the drain has no FlowFiles queued', () => {
+            drainCurrentGroup(0);
+
+            expect(service.isRunnable(component('processor', 'source', 'Stopped'))).toBe(true);
+            expect(service.isStoppable(component('processor', 'downstream', 'Running'))).toBe(true);
+            expect(service.areAnyRunnable(emptySelection())).toBe(true);
+            expect(service.isStartBlockedByDrain(emptySelection())).toBe(false);
+        });
+
+        it('blocks stopping a Stateless child group only while it can receive data', () => {
+            drainCurrentGroup();
+            const statelessComponent = { component: { executionEngine: 'STATELESS' } };
+            const fedGroup = component('process-group', 'fed-stateless', 'Running', statelessComponent);
+            const unfedGroup = component('process-group', 'unfed-stateless', 'Running', statelessComponent);
+
+            expect(service.isStoppable(fedGroup)).toBe(false);
+            expect(service.isStopBlockedByDrain(fedGroup)).toBe(true);
+            expect(service.isStoppable(unfedGroup)).toBe(true);
+        });
+
+        it('does not report a drain block when the component cannot be started anyway', () => {
+            drainCurrentGroup();
+
+            expect(service.isStartBlockedByDrain(component('processor', 'source', 'Running'))).toBe(false);
+        });
     });
 
     describe('supportsStopFlowVersioning', () => {

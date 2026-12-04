@@ -96,6 +96,18 @@
         font-size: 12px;
     }
 
+    text.process-group-draining-badge-label {
+        font-size: 9px;
+        font-weight: 600;
+        text-rendering: geometricPrecision;
+    }
+
+    text.process-group-draining-badge-icon {
+        font-size: 9px;
+        font-family: FontAwesome;
+        text-rendering: geometricPrecision;
+    }
+
     text.bulletin-icon {
         font-size: 13px;
         font-family: FontAwesome;
@@ -485,6 +497,19 @@
 
     text.stats-info {
         fill: var(--mat-sys-primary);
+    }
+
+    rect.process-group-draining-badge-background {
+        fill: var(--nf-success-variant);
+    }
+
+    text.process-group-draining-badge-label {
+        fill: var(--nf-success-contrast);
+        font-family: var(--mat-sys-body-medium-font);
+    }
+
+    text.process-group-draining-badge-icon {
+        fill: var(--nf-success-contrast);
     }
 
     text.bulletin-icon {
