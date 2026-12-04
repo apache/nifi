@@ -846,6 +846,66 @@ public class TestListenHTTP {
         provenanceEvents.forEach(provenanceEvent -> assertEquals("urn:nifi:dummy-uuid", provenanceEvent.getSourceSystemFlowFileIdentifier()));
     }
 
+    @Test
+    public void testFilenameHeader() throws IOException {
+        final int port = startSecureServer();
+
+        final OkHttpClient okHttpClient = getOkHttpClient(false, false);
+        final Request.Builder requestBuilder = new Request.Builder();
+        final String url = buildUrl(false, port, HTTP_BASE_PATH);
+        requestBuilder.url(url);
+
+        final String message = "body does not matter";
+        final RequestBody requestBody = RequestBody.create(message.getBytes(StandardCharsets.UTF_8), APPLICATION_OCTET_STREAM);
+
+        Request request = requestBuilder.post(requestBody)
+                // no filename header here
+                .build();
+        try (final Response response = okHttpClient.newCall(request).execute()) {
+            assertTrue(response.isSuccessful());
+        }
+
+        request = requestBuilder.post(requestBody)
+                .addHeader(CoreAttributes.FILENAME.key(), "file.txt")
+                .build();
+        try (final Response response = okHttpClient.newCall(request).execute()) {
+            assertTrue(response.isSuccessful());
+        }
+
+        request = requestBuilder.post(requestBody)
+                .removeHeader(CoreAttributes.FILENAME.key())
+                .addHeader(CoreAttributes.FILENAME.key(), "../../../tmp/file.txt")
+                .build();
+        try (final Response response = okHttpClient.newCall(request).execute()) {
+            assertTrue(response.isSuccessful());
+        }
+
+        // Create FFv3 package containing a FlowFiles with filename
+        final FlowFilePackagerV3 packager = new FlowFilePackagerV3();
+        final ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        final byte[] data = message.getBytes(StandardCharsets.UTF_8);
+
+        ByteArrayInputStream content = new ByteArrayInputStream(data);
+        Map<String, String> attributes = Map.of(CoreAttributes.FILENAME.key(), "A|B1>0");
+        packager.packageFlowFile(content, baos, attributes, data.length);
+
+        final RequestBody ffv3Body = RequestBody.create(baos.toByteArray(), MediaType.parse(StandardFlowFileMediaType.VERSION_3.getMediaType()));
+        request = requestBuilder.post(ffv3Body)
+                .removeHeader(CoreAttributes.FILENAME.key())
+                .build();
+
+        try (final Response response = okHttpClient.newCall(request).execute()) {
+            assertTrue(response.isSuccessful());
+        }
+
+        runner.assertTransferCount(RELATIONSHIP_SUCCESS, 4);
+        final List<MockFlowFile> flowFiles = runner.getFlowFilesForRelationship(RELATIONSHIP_SUCCESS);
+        assertTrue(flowFiles.get(0).getAttribute(CoreAttributes.FILENAME.key()).endsWith(".mockFlowFile")); // default filename
+        flowFiles.get(1).assertAttributeEquals(CoreAttributes.FILENAME.key(), "file.txt");
+        flowFiles.get(2).assertAttributeEquals(CoreAttributes.FILENAME.key(), ".._.._.._tmp_file.txt");
+        flowFiles.get(3).assertAttributeEquals(CoreAttributes.FILENAME.key(), "A_B1_0");
+    }
+
     private byte[] generateRandomBinaryData() {
         byte[] bytes = new byte[100];
         new Random().nextBytes(bytes);
