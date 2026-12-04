@@ -15,13 +15,13 @@
  * limitations under the License.
  */
 
-import { DestroyRef, Injectable, inject } from '@angular/core';
+import { DestroyRef, Injectable, Type, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
 import { concatLatestFrom } from '@ngrx/operators';
 import { Action, Store } from '@ngrx/store';
 import { Router } from '@angular/router';
-import { asyncScheduler, EMPTY, forkJoin, from, interval, NEVER, Observable, of } from 'rxjs';
+import { asyncScheduler, combineLatest, EMPTY, forkJoin, from, interval, NEVER, Observable, of } from 'rxjs';
 import {
     catchError,
     distinctUntilChanged,
@@ -53,7 +53,8 @@ import {
     ProcessorEntity,
     RemoteProcessGroupEntity,
     sanitizePosition,
-    XL_DIALOG
+    XL_DIALOG,
+    YesNoDialog
 } from '@nifi/shared';
 import { selectCurrentUser } from '../../../../state/current-user/current-user.selectors';
 import {
@@ -65,15 +66,21 @@ import {
     selectPropertyVerificationResults,
     selectPropertyVerificationStatus
 } from '../../../../state/property-verification/property-verification.selectors';
-import { MatDialog } from '@angular/material/dialog';
+import * as VerificationActions from '../../../../state/property-verification/property-verification.actions';
+import { VerifyPropertiesRequestContext } from '../../../../state/property-verification';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { ConnectorService } from '../../service/connector.service';
 import { ErrorHelper } from '../../../../service/error-helper.service';
 import { ErrorContextKey } from '../../../../state/error';
 import * as ErrorActions from '../../../../state/error/error.actions';
 import { BackNavigation } from '../../../../state/navigation';
 import {
+    DisableComponentRequest,
     EditComponentDialogRequest,
     EditConnectionDialogRequest,
+    EnableComponentRequest,
+    StartComponentRequest,
+    StopComponentRequest,
     UpdateConnectionRequest
 } from '../../../../state/shared';
 import { EditProcessor } from '../../../../ui/common/component-dialogs/edit-processor/edit-processor.component';
@@ -92,10 +99,13 @@ import * as ConnectorCanvasActions from './connector-canvas.actions';
 import * as ConnectorControllerServicesActions from '../connector-controller-services/connector-controller-services.actions';
 import { bindConnectorParameterContext } from './bind-connector-parameter-context';
 import { bindGoToService } from './bind-go-to-service';
+import { isCurrentProcessGroupConfigurable, opensEditableConfiguration } from './component-configuration';
+import { selectConnectorCanvasEntity } from '../connector-canvas-entity/connector-canvas-entity.selectors';
 import { SelectedComponent } from './connector-canvas.actions';
 import * as EmptyQueueActions from '../../../../state/empty-queue/empty-queue.actions';
 import {
     selectBreadcrumbs,
+    selectCanvasRunnables,
     selectConnections,
     selectConnectorId,
     selectConnectorIdFromRoute,
@@ -122,6 +132,7 @@ import {
     CONNECTOR_CANVAS_STATUS_HISTORY_SOURCE,
     MAX_REMOTE_PROCESS_GROUP_REFRESH_POLLS,
     REFRESHING_REMOTE_PROCESS_GROUP,
+    type CanvasComponentUpdateRequest,
     type ConnectorCanvasComponentEntity,
     type ConnectorCanvasCreatedComponent,
     type RefreshRemoteProcessGroupRequest
@@ -132,10 +143,14 @@ import {
 } from '../../../../ui/common/canvas/utils/selection.utils';
 import { ClusterConnectionService } from '../../../../service/cluster-connection.service';
 import { ConnectorEditService } from '../../service/connector-edit.service';
+import { TroubleshootingDialogsService } from '../../service/troubleshooting-dialogs.service';
 import { HttpErrorResponse } from '@angular/common/http';
 import { resetConnectedStateChanged } from '../../../../state/cluster-summary/cluster-summary.actions';
 import { selectConnectedStateChanged } from '../../../../state/cluster-summary/cluster-summary.selectors';
 import { FlowService } from '../../../flow-designer/service/flow.service';
+import { ControllerServiceService } from '../../../flow-designer/service/controller-service.service';
+import { PropertyTableHelperService } from '../../../../service/property-table-helper.service';
+import { Client } from '../../../../service/client.service';
 import {
     getComponentTypeForDestination,
     getComponentTypeForSource
@@ -175,6 +190,28 @@ export class ConnectorCanvasEffects {
     private clusterConnectionService = inject(ClusterConnectionService);
     private connectorEditService = inject(ConnectorEditService);
     private flowService = inject(FlowService);
+    private client = inject(Client);
+    private controllerServiceService = inject(ControllerServiceService);
+    private propertyTableHelperService = inject(PropertyTableHelperService);
+    private troubleshootingDialogs = inject(TroubleshootingDialogsService);
+    private readonly currentProcessGroupId = this.store.selectSignal(selectProcessGroupId);
+
+    /** Create dialogs that render a create failure inline, keyed by the context they render. */
+    private static readonly INLINE_CREATE_ERROR_HOSTS: Partial<Record<ErrorContextKey, Type<unknown>>> = {
+        [ErrorContextKey.PORT]: CreatePort,
+        [ErrorContextKey.PROCESS_GROUP]: CreateProcessGroup,
+        [ErrorContextKey.CONNECTION]: CreateConnectionDialog
+    };
+
+    /** Configuration dialogs that render their own failures inline, keyed by the context they render. */
+    private static readonly CONFIGURATION_DIALOG_ERROR_HOSTS: Partial<Record<ErrorContextKey, Type<unknown>>> = {
+        [ErrorContextKey.PROCESSOR]: EditProcessor,
+        [ErrorContextKey.PORT]: EditPort,
+        [ErrorContextKey.REMOTE_PROCESS_GROUP]: EditRemoteProcessGroup,
+        [ErrorContextKey.PROCESS_GROUP]: EditProcessGroup,
+        [ErrorContextKey.LABEL]: EditLabel,
+        [ErrorContextKey.CONNECTION]: EditConnectionComponent
+    };
 
     /**
      * Timestamp of the most recent reload (epoch millis). Used by the document
@@ -609,16 +646,51 @@ export class ConnectorCanvasEffects {
     );
 
     /**
-     * Open a read-only configuration dialog for the given canvas component.
-     * Forces read-only mode by overriding canWrite regardless of entity permissions
-     * since the connector canvas is a view-only interface.
+     * Open a configuration dialog for the given canvas component. The dialog is editable when
+     * `opensEditableConfiguration` allows it; otherwise it is forced read-only.
      */
     viewComponentConfiguration$ = createEffect(
         () =>
             this.actions$.pipe(
                 ofType(ConnectorCanvasActions.viewComponentConfiguration),
                 map((action) => action.request),
-                tap(({ entity, componentType }) => {
+                concatLatestFrom(() => [
+                    this.store.select(selectConnectorCanvasEntity),
+                    this.store.select(selectProcessGroupId),
+                    this.store.select(selectCanvasRunnables)
+                ]),
+                tap(([{ entity, componentType }, connectorEntity, processGroupId, runnables]) => {
+                    if (opensEditableConfiguration(entity, componentType, connectorEntity, processGroupId, runnables)) {
+                        const request: EditComponentDialogRequest = {
+                            type: componentType,
+                            uri: entity.uri,
+                            entity
+                        };
+
+                        switch (componentType) {
+                            case ComponentType.Processor:
+                                this.openEditProcessorDialog(request);
+                                break;
+                            case ComponentType.InputPort:
+                            case ComponentType.OutputPort:
+                                this.openEditPortDialog(request);
+                                break;
+                            case ComponentType.RemoteProcessGroup:
+                                this.openEditRemoteProcessGroupDialog(request);
+                                break;
+                            case ComponentType.Connection:
+                                this.openEditConnectionDialog(request);
+                                break;
+                            case ComponentType.ProcessGroup:
+                                this.openEditProcessGroupDialog(request);
+                                break;
+                            case ComponentType.Label:
+                                this.openEditLabelDialog(request);
+                                break;
+                        }
+                        return;
+                    }
+
                     const dialogRequest = this.buildDialogRequest(entity, componentType);
 
                     switch (componentType) {
@@ -632,9 +704,6 @@ export class ConnectorCanvasEffects {
                         case ComponentType.OutputPort:
                             this.openReadOnlyPortDialog(dialogRequest);
                             break;
-                        case ComponentType.Label:
-                            this.openReadOnlyLabelDialog(dialogRequest);
-                            break;
                         case ComponentType.ProcessGroup:
                             this.openReadOnlyProcessGroupDialog(dialogRequest);
                             break;
@@ -642,9 +711,74 @@ export class ConnectorCanvasEffects {
                             this.openReadOnlyRemoteProcessGroupDialog(dialogRequest);
                             break;
                         default:
+                            // Label has no read-only viewer; the menu item
+                            // is only surfaced while the Label is configurable.
                             break;
                     }
                 })
+            ),
+        { dispatch: false }
+    );
+
+    /**
+     * Fetches the process group currently displayed on the canvas and opens it in the
+     * EditProcessGroup dialog, editable when the group is configurable and read-only otherwise.
+     * The current group is not among the canvas components replaced on save, so it is reloaded
+     * after a successful save. Triggered from the canvas-background Configure / View
+     * Configuration item.
+     */
+    viewCurrentProcessGroupConfig$ = createEffect(
+        () =>
+            this.actions$.pipe(
+                ofType(ConnectorCanvasActions.viewCurrentProcessGroupConfig),
+                concatLatestFrom(() => [
+                    this.store.select(selectConnectorCanvasEntity),
+                    this.store.select(selectConnectorId)
+                ]),
+                filter(([, , connectorId]) => connectorId !== ''),
+                switchMap(([action, connectorEntity, connectorId]) =>
+                    this.connectorService.getProcessGroup(connectorId, action.processGroupId).pipe(
+                        tap((entity) => {
+                            if (isCurrentProcessGroupConfigurable(entity.permissions, connectorEntity)) {
+                                const dialogRef = this.openEditProcessGroupDialog({
+                                    type: ComponentType.ProcessGroup,
+                                    uri: entity.uri,
+                                    entity
+                                });
+                                this.actions$
+                                    .pipe(
+                                        ofType(ConnectorCanvasActions.updateCanvasComponentSuccess),
+                                        filter(({ componentId }) => componentId === action.processGroupId),
+                                        take(1),
+                                        takeUntil(dialogRef.afterClosed())
+                                    )
+                                    .subscribe(() =>
+                                        this.store.dispatch(
+                                            ConnectorCanvasActions.loadConnectorFlow({
+                                                connectorId,
+                                                processGroupId: action.processGroupId
+                                            })
+                                        )
+                                    );
+                            } else {
+                                this.openReadOnlyProcessGroupDialog(
+                                    this.buildDialogRequest(entity, ComponentType.ProcessGroup)
+                                );
+                            }
+                        }),
+                        catchError((error: HttpErrorResponse) => {
+                            this.store.dispatch(
+                                ErrorActions.addBannerError({
+                                    errorContext: {
+                                        errors: [this.errorHelper.getErrorString(error)],
+                                        context: ErrorContextKey.CONNECTOR_CANVAS
+                                    }
+                                })
+                            );
+                            return EMPTY;
+                        })
+                    )
+                )
             ),
         { dispatch: false }
     );
@@ -843,12 +977,11 @@ export class ConnectorCanvasEffects {
         instance.propertyVerificationResults$ = this.store.select(selectPropertyVerificationResults);
         instance.propertyVerificationStatus$ = this.store.select(selectPropertyVerificationStatus);
 
-        // Provide no-op stubs for callbacks not needed in read-only mode. `goToParameter` is
-        // intentionally left undefined so the property table hides the "Go to Parameter" affordance
-        // for the connector canvas, while parameter values still render in the value tip.
+        // Provide no-op stubs for callbacks not needed in read-only mode. `goToParameter` and
+        // `convertToParameter` stay unset so the property table hides those affordances for the
+        // connector canvas, while parameter values still render in the value tip.
         instance.createNewProperty = () => NEVER;
         instance.createNewService = () => NEVER;
-        instance.convertToParameter = () => NEVER;
         instance.goToService = bindGoToService(
             this.store,
             this.connectorService,
@@ -858,10 +991,9 @@ export class ConnectorCanvasEffects {
             ErrorContextKey.CONNECTOR_CANVAS
         );
 
-        // EditProcessor only exposes `parameterContext`; the underlying property table
-        // disables parameter affordances on its own when parameterContext is undefined.
-        bindConnectorParameterContext(this.store, dialogRef.afterClosed(), (parameterContext) => {
+        bindConnectorParameterContext(this.store, dialogRef.afterClosed(), (parameterContext, supportsParameters) => {
             instance.parameterContext = parameterContext ?? undefined;
+            instance.supportsParameters = supportsParameters;
         });
     }
 
@@ -914,6 +1046,7 @@ export class ConnectorCanvasEffects {
             ...LARGE_DIALOG,
             data: request
         });
+        this.closeOnTroubleshootingExit(dialogRef);
         const instance = dialogRef.componentInstance;
         instance.saving$ = this.store.select(selectSaving);
         this.wireConnectionEndpointCallbacks(instance);
@@ -960,14 +1093,6 @@ export class ConnectorCanvasEffects {
         dialogRef.componentInstance.saving$ = of(false);
     }
 
-    private openReadOnlyLabelDialog(request: EditComponentDialogRequest): void {
-        const dialogRef = this.dialog.open(EditLabel, {
-            ...MEDIUM_DIALOG,
-            data: request
-        });
-        dialogRef.componentInstance.saving$ = of(false);
-    }
-
     private openReadOnlyProcessGroupDialog(request: EditComponentDialogRequest): void {
         const dialogRef = this.dialog.open(EditProcessGroup, {
             ...LARGE_DIALOG,
@@ -975,6 +1100,7 @@ export class ConnectorCanvasEffects {
         });
         const instance = dialogRef.componentInstance;
         instance.saving$ = of(false);
+        instance.supportsParameters = false;
         instance.currentUser$ = this.store.select(selectCurrentUser);
         instance.parameterContexts = [];
     }
@@ -985,6 +1111,426 @@ export class ConnectorCanvasEffects {
             data: request
         });
         dialogRef.componentInstance.saving$ = of(false);
+    }
+
+    /**
+     * Opens EditProcessor in editable mode after fetching the full processor entity and its
+     * component history, so fields omitted from the canvas listing (descriptors, properties)
+     * are populated. Mirrors the Flow Designer's processor dialog.
+     */
+    private openEditProcessorDialog(request: EditComponentDialogRequest): void {
+        const processorId = request.entity.id;
+
+        combineLatest([
+            this.flowService.getProcessor(processorId),
+            this.propertyTableHelperService.getComponentHistory(processorId)
+        ])
+            .pipe(
+                take(1),
+                takeUntilDestroyed(this.destroyRef),
+                catchError((error: HttpErrorResponse) => {
+                    this.store.dispatch(
+                        ErrorActions.addBannerError({
+                            errorContext: {
+                                errors: [this.errorHelper.getErrorString(error)],
+                                context: ErrorContextKey.CONNECTOR_CANVAS
+                            }
+                        })
+                    );
+                    return EMPTY;
+                })
+            )
+            .subscribe(([freshEntity, history]) => {
+                this.openEditProcessorDialogWithFreshEntity({
+                    ...request,
+                    entity: freshEntity,
+                    history: history.componentHistory
+                });
+            });
+    }
+
+    private openEditProcessorDialogWithFreshEntity(request: EditComponentDialogRequest): void {
+        const processorId = request.entity.id;
+        // A repeated request that arrives after its fetch would reuse the open dialog's id.
+        if (this.dialog.getDialogById(processorId)) {
+            return;
+        }
+        const processGroupId = this.currentProcessGroupId();
+
+        const dialogRef = this.dialog.open(EditProcessor, {
+            ...XL_DIALOG,
+            data: request,
+            id: processorId
+        });
+        this.closeOnTroubleshootingExit(dialogRef);
+
+        const instance = dialogRef.componentInstance;
+        instance.saving$ = this.store.select(selectSaving);
+
+        // Push store updates into the dialog only after a run-status change from this dialog,
+        // and only for the server's acknowledgement of this client's request.
+        let runStatusChanged = false;
+
+        this.store
+            .select(selectProcessor(processorId))
+            .pipe(
+                takeUntil(dialogRef.afterClosed()),
+                filter(
+                    (entity) => !!entity && runStatusChanged && entity.revision?.clientId === this.client.getClientId()
+                )
+            )
+            .subscribe((entity) => {
+                instance.processorUpdates = entity;
+            });
+
+        instance.createNewProperty = this.propertyTableHelperService.createNewProperty(processorId, this.flowService);
+
+        instance.createNewService = this.propertyTableHelperService.createNewService(
+            processorId,
+            this.controllerServiceService,
+            this.flowService,
+            processGroupId,
+            (createdService) => {
+                this.store.dispatch(
+                    ConnectorControllerServicesActions.inlineCreateConnectorControllerServiceSuccess({
+                        response: { controllerService: createdService }
+                    })
+                );
+            }
+        );
+
+        // `goToParameter` and `convertToParameter` stay unset: parameters belong to the Connector.
+        this.wireGoToService(instance);
+
+        instance.verify
+            .pipe(takeUntil(dialogRef.afterClosed()))
+            .subscribe((verificationRequest: VerifyPropertiesRequestContext) => {
+                this.store.dispatch(VerificationActions.verifyProperties({ request: verificationRequest }));
+            });
+
+        instance.propertyVerificationResults$ = this.store.select(selectPropertyVerificationResults);
+        instance.propertyVerificationStatus$ = this.store.select(selectPropertyVerificationStatus);
+
+        bindConnectorParameterContext(this.store, dialogRef.afterClosed(), (parameterContext, supportsParameters) => {
+            instance.parameterContext = parameterContext ?? undefined;
+            instance.supportsParameters = supportsParameters;
+        });
+
+        instance.editProcessor.pipe(takeUntil(dialogRef.afterClosed())).subscribe((updateRequest) => {
+            this.store.dispatch(
+                ConnectorCanvasActions.updateProcessor({
+                    request: { ...updateRequest, errorContextKey: ErrorContextKey.PROCESSOR }
+                })
+            );
+        });
+
+        instance.stopComponentRequest
+            .pipe(takeUntil(dialogRef.afterClosed()))
+            .subscribe((stopRequest: StopComponentRequest) => {
+                runStatusChanged = true;
+                this.store.dispatch(ConnectorCanvasActions.stopComponent({ request: stopRequest }));
+            });
+
+        instance.startComponentRequest
+            .pipe(takeUntil(dialogRef.afterClosed()))
+            .subscribe((startRequest: StartComponentRequest) => {
+                runStatusChanged = true;
+                this.store.dispatch(ConnectorCanvasActions.startComponent({ request: startRequest }));
+            });
+
+        instance.disableComponentRequest
+            .pipe(takeUntil(dialogRef.afterClosed()))
+            .subscribe((disableRequest: DisableComponentRequest) => {
+                runStatusChanged = true;
+                this.store.dispatch(ConnectorCanvasActions.disableComponent({ request: disableRequest }));
+            });
+
+        instance.enableComponentRequest
+            .pipe(takeUntil(dialogRef.afterClosed()))
+            .subscribe((enableRequest: EnableComponentRequest) => {
+                runStatusChanged = true;
+                this.store.dispatch(ConnectorCanvasActions.enableComponent({ request: enableRequest }));
+            });
+
+        dialogRef
+            .afterClosed()
+            .pipe(take(1))
+            .subscribe(() => this.store.dispatch(VerificationActions.resetPropertyVerificationState()));
+    }
+
+    /**
+     * Wires `goToService` for an editable processor dialog. Unsaved edits cannot survive the
+     * navigation, so a dirty form asks for confirmation first.
+     */
+    private wireGoToService(instance: EditProcessor): void {
+        instance.goToService = (serviceId: string) => {
+            const reportError = (error: string) =>
+                this.store.dispatch(
+                    ErrorActions.addBannerError({
+                        errorContext: {
+                            errors: [error],
+                            context: this.resolveInlineErrorContext(
+                                ErrorContextKey.PROCESSOR,
+                                ConnectorCanvasEffects.CONFIGURATION_DIALOG_ERROR_HOSTS
+                            )
+                        }
+                    })
+                );
+            const navigateToService = () => {
+                this.controllerServiceService
+                    .getControllerService(serviceId)
+                    .pipe(takeUntilDestroyed(this.destroyRef))
+                    .subscribe({
+                        next: (serviceEntity) => {
+                            const processGroupId = serviceEntity.parentGroupId;
+                            if (!processGroupId) {
+                                reportError('Unable to determine the Controller Service parent group.');
+                                return;
+                            }
+                            this.store.dispatch(
+                                ConnectorCanvasActions.navigateToControllerService({
+                                    processGroupId,
+                                    serviceId: serviceEntity.id
+                                })
+                            );
+                        },
+                        error: (error: HttpErrorResponse) => reportError(this.errorHelper.getErrorString(error))
+                    });
+            };
+
+            if (instance.editProcessorForm?.dirty) {
+                const confirmRef = this.dialog.open(YesNoDialog, {
+                    ...SMALL_DIALOG,
+                    data: {
+                        title: 'Processor Configuration',
+                        message: 'Navigate to this Controller Service? Unsaved changes will be lost.'
+                    }
+                });
+                confirmRef.componentInstance.yes
+                    .pipe(takeUntil(confirmRef.afterClosed()), take(1))
+                    .subscribe(() => navigateToService());
+            } else {
+                navigateToService();
+            }
+        };
+    }
+
+    private openEditPortDialog(request: EditComponentDialogRequest): void {
+        const dialogRef = this.dialog.open(EditPort, {
+            ...MEDIUM_DIALOG,
+            data: request
+        });
+        this.closeOnTroubleshootingExit(dialogRef);
+
+        const instance = dialogRef.componentInstance;
+        instance.saving$ = this.store.select(selectSaving);
+
+        instance.editPort.pipe(takeUntil(dialogRef.afterClosed())).subscribe((updateRequest) => {
+            this.store.dispatch(
+                ConnectorCanvasActions.updatePort({
+                    request: { ...updateRequest, errorContextKey: ErrorContextKey.PORT }
+                })
+            );
+        });
+    }
+
+    private openEditRemoteProcessGroupDialog(request: EditComponentDialogRequest): void {
+        const dialogRef = this.dialog.open(EditRemoteProcessGroup, {
+            ...LARGE_DIALOG,
+            data: request
+        });
+        this.closeOnTroubleshootingExit(dialogRef);
+
+        const instance = dialogRef.componentInstance;
+        instance.saving$ = this.store.select(selectSaving);
+
+        instance.editRemoteProcessGroup.pipe(takeUntil(dialogRef.afterClosed())).subscribe((payload) => {
+            this.store.dispatch(
+                ConnectorCanvasActions.updateRemoteProcessGroup({
+                    request: {
+                        id: request.entity.id,
+                        type: request.type,
+                        payload,
+                        errorContextKey: ErrorContextKey.REMOTE_PROCESS_GROUP
+                    }
+                })
+            );
+        });
+    }
+
+    /**
+     * Opens EditConnectionComponent in editable mode. The save goes through
+     * `saveEditedConnection` so a destination change reloads the endpoints the connection
+     * left and joined, as in the Flow Designer.
+     */
+    private openEditConnectionDialog(request: EditComponentDialogRequest): void {
+        const connection = request.entity as ConnectionEntity;
+        const previousDestination = connection.component?.destination;
+        const dialogRef = this.dialog.open(EditConnectionComponent, {
+            ...LARGE_DIALOG,
+            data: request as EditConnectionDialogRequest
+        });
+        this.closeOnTroubleshootingExit(dialogRef);
+
+        const instance = dialogRef.componentInstance;
+        instance.saving$ = this.store.select(selectSaving);
+        this.wireConnectionEndpointCallbacks(instance);
+
+        const afterClosed$ = dialogRef.afterClosed().pipe(take(1));
+        instance.editConnection.pipe(takeUntil(afterClosed$)).subscribe((updateRequest: UpdateConnectionRequest) => {
+            this.store.dispatch(
+                ConnectorCanvasActions.saveEditedConnection({
+                    request: { ...updateRequest, previousDestination }
+                })
+            );
+        });
+        this.actions$
+            .pipe(
+                ofType(ConnectorCanvasActions.updateConnectionDestinationSuccess),
+                filter(({ connectionId }) => connectionId === connection.id),
+                takeUntil(afterClosed$)
+            )
+            .subscribe(() => dialogRef.close());
+    }
+
+    /**
+     * Opens EditProcessGroup in editable mode. The parameter context section is hidden
+     * because the Connector owns the group's parameter context.
+     */
+    private openEditProcessGroupDialog(request: EditComponentDialogRequest): MatDialogRef<EditProcessGroup> {
+        const dialogRef = this.dialog.open(EditProcessGroup, {
+            ...LARGE_DIALOG,
+            data: request
+        });
+        this.closeOnTroubleshootingExit(dialogRef);
+
+        const instance = dialogRef.componentInstance;
+        instance.saving$ = this.store.select(selectSaving);
+        instance.supportsParameters = false;
+        instance.currentUser$ = this.store.select(selectCurrentUser);
+        instance.parameterContexts = [];
+
+        instance.editProcessGroup.pipe(takeUntil(dialogRef.afterClosed())).subscribe((payload) => {
+            this.store.dispatch(
+                ConnectorCanvasActions.updateProcessGroup({
+                    request: {
+                        id: request.entity.id,
+                        type: request.type,
+                        payload,
+                        errorContextKey: ErrorContextKey.PROCESS_GROUP
+                    }
+                })
+            );
+        });
+
+        return dialogRef;
+    }
+
+    private openEditLabelDialog(request: EditComponentDialogRequest): void {
+        const dialogRef = this.dialog.open(EditLabel, {
+            ...MEDIUM_DIALOG,
+            data: request
+        });
+        this.closeOnTroubleshootingExit(dialogRef);
+
+        const instance = dialogRef.componentInstance;
+        instance.saving$ = this.store.select(selectSaving);
+
+        instance.editLabel.pipe(takeUntil(dialogRef.afterClosed())).subscribe((updateRequest) => {
+            this.store.dispatch(
+                ConnectorCanvasActions.updateLabel({
+                    request: { ...updateRequest, errorContextKey: ErrorContextKey.LABEL }
+                })
+            );
+        });
+    }
+
+    /**
+     * Closes a dialog that modifies the flow once the Connector leaves troubleshooting, since
+     * the framework rejects modifications outside of it.
+     */
+    private closeOnTroubleshootingExit(dialogRef: MatDialogRef<unknown>): void {
+        this.troubleshootingDialogs.closeOnTroubleshootingExit(dialogRef);
+    }
+
+    /**
+     * Forwards a single-component update from a configuration dialog. A failure is routed to
+     * the submitting dialog's banner while that dialog is open, otherwise to the canvas banner.
+     */
+    updateCanvasComponent$ = createEffect(() =>
+        this.actions$.pipe(
+            ofType(
+                ConnectorCanvasActions.updateProcessor,
+                ConnectorCanvasActions.updatePort,
+                ConnectorCanvasActions.updateRemoteProcessGroup,
+                ConnectorCanvasActions.updateProcessGroup,
+                ConnectorCanvasActions.updateLabel
+            ),
+            map((action) => action.request),
+            mergeMap((request: CanvasComponentUpdateRequest) =>
+                this.connectorEditService.updateComponent<ConnectorCanvasComponentEntity>(request).pipe(
+                    map((component) =>
+                        ConnectorCanvasActions.updateCanvasComponentSuccess({
+                            componentId: request.id,
+                            componentType: request.type,
+                            component
+                        })
+                    ),
+                    catchError((error: HttpErrorResponse) =>
+                        of(
+                            ConnectorCanvasActions.updateCanvasComponentFailure({
+                                errorContext: {
+                                    errors: [this.errorHelper.getErrorString(error)],
+                                    context: this.resolveInlineErrorContext(
+                                        request.errorContextKey ?? ErrorContextKey.CONNECTOR_CANVAS,
+                                        ConnectorCanvasEffects.CONFIGURATION_DIALOG_ERROR_HOSTS
+                                    )
+                                }
+                            })
+                        )
+                    )
+                )
+            )
+        )
+    );
+
+    /**
+     * Closes the configuration dialog after a successful update. A processor update also
+     * reloads the processor's connections, whose validity may depend on it.
+     */
+    updateCanvasComponentSuccess$ = createEffect(() =>
+        this.actions$.pipe(
+            ofType(ConnectorCanvasActions.updateCanvasComponentSuccess),
+            tap(() => this.dialog.closeAll()),
+            filter(({ componentType }) => componentType === ComponentType.Processor),
+            map(({ componentId }) => ConnectorCanvasActions.loadConnectionsForComponent({ id: componentId }))
+        )
+    );
+
+    updateCanvasComponentFailure$ = createEffect(() =>
+        this.actions$.pipe(
+            ofType(ConnectorCanvasActions.updateCanvasComponentFailure),
+            map(({ errorContext }) => ErrorActions.addBannerError({ errorContext }))
+        )
+    );
+
+    /**
+     * An inline context is only used while a dialog that renders it is still open. Otherwise the
+     * error goes to the canvas banner, so it cannot surface later in an unrelated dialog that
+     * renders the same context.
+     */
+    private resolveInlineErrorContext(
+        errorContextKey: ErrorContextKey,
+        inlineHosts: Partial<Record<ErrorContextKey, Type<unknown>>>
+    ): ErrorContextKey {
+        const inlineHost = inlineHosts[errorContextKey];
+        if (!inlineHost) {
+            return errorContextKey;
+        }
+        const hostIsOpen = this.dialog.openDialogs.some(
+            (dialogRef) => dialogRef.componentInstance instanceof inlineHost
+        );
+        return hostIsOpen ? errorContextKey : ErrorContextKey.CONNECTOR_CANVAS;
     }
 
     createConnectionRequested$ = createEffect(() =>
@@ -1037,6 +1583,7 @@ export class ConnectorCanvasEffects {
                         ...LARGE_DIALOG,
                         data: action.request
                     });
+                    this.closeOnTroubleshootingExit(dialogRef);
                     const instance = dialogRef.componentInstance;
                     instance.saving$ = this.store.select(selectSaving);
                     instance.breadcrumbs$ = this.store.select(selectBreadcrumbs);
@@ -1120,7 +1667,10 @@ export class ConnectorCanvasEffects {
                                 ErrorActions.addBannerError({
                                     errorContext: {
                                         errors: [message],
-                                        context: ErrorContextKey.CONNECTION
+                                        context: this.resolveInlineErrorContext(
+                                            ErrorContextKey.CONNECTION,
+                                            ConnectorCanvasEffects.CONFIGURATION_DIALOG_ERROR_HOSTS
+                                        )
                                     }
                                 })
                             ]);
@@ -1152,7 +1702,10 @@ export class ConnectorCanvasEffects {
                                 this.mutationFailure(
                                     error,
                                     (message) => ConnectorCanvasActions.createConnectionFailure({ error: message }),
-                                    ErrorContextKey.CONNECTION
+                                    this.resolveInlineErrorContext(
+                                        ErrorContextKey.CONNECTION,
+                                        ConnectorCanvasEffects.INLINE_CREATE_ERROR_HOSTS
+                                    )
                                 )
                             )
                         )
@@ -2185,6 +2738,7 @@ export class ConnectorCanvasEffects {
                         ...LARGE_DIALOG,
                         data: request
                     });
+                    this.closeOnTroubleshootingExit(dialogRef);
                     const instance = dialogRef.componentInstance;
                     instance.saving$ = this.store.select(selectSaving);
                     instance.processorTypes$ = this.store.select(selectProcessorTypes);
@@ -2223,6 +2777,7 @@ export class ConnectorCanvasEffects {
                         ...SMALL_DIALOG,
                         data: request
                     });
+                    this.closeOnTroubleshootingExit(dialogRef);
                     const instance = dialogRef.componentInstance;
                     instance.saving$ = this.store.select(selectSaving);
                     instance.isRootProcessGroup = parentProcessGroupId == null;
@@ -2260,6 +2815,7 @@ export class ConnectorCanvasEffects {
                         ...MEDIUM_DIALOG,
                         data: request
                     });
+                    this.closeOnTroubleshootingExit(dialogRef);
                     const instance = dialogRef.componentInstance;
                     instance.parameterContexts = request.parameterContexts;
                     instance.saving$ = this.store.select(selectSaving);
@@ -2304,6 +2860,7 @@ export class ConnectorCanvasEffects {
                         ...LARGE_DIALOG,
                         data: request
                     });
+                    this.closeOnTroubleshootingExit(dialogRef);
                     const instance = dialogRef.componentInstance;
                     instance.saving$ = this.store.select(selectSaving);
 
@@ -2374,7 +2931,10 @@ export class ConnectorCanvasEffects {
                                         error: message,
                                         errorContextKey
                                     }),
-                                errorContextKey
+                                this.resolveInlineErrorContext(
+                                    errorContextKey,
+                                    ConnectorCanvasEffects.INLINE_CREATE_ERROR_HOSTS
+                                )
                             )
                         )
                     )
@@ -2534,7 +3094,10 @@ export class ConnectorCanvasEffects {
                             this.mutationFailure(
                                 error,
                                 (message) => ConnectorCanvasActions.uploadProcessGroupFailure({ error: message }),
-                                ErrorContextKey.PROCESS_GROUP
+                                this.resolveInlineErrorContext(
+                                    ErrorContextKey.PROCESS_GROUP,
+                                    ConnectorCanvasEffects.INLINE_CREATE_ERROR_HOSTS
+                                )
                             )
                         )
                     )

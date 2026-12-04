@@ -18,10 +18,11 @@
 import { TestBed } from '@angular/core/testing';
 import { provideMockActions } from '@ngrx/effects/testing';
 import { Action } from '@ngrx/store';
-import { provideMockStore } from '@ngrx/store/testing';
+import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { firstValueFrom, Observable, of, ReplaySubject, Subject, throwError } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatDialog } from '@angular/material/dialog';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { YesNoDialog } from '@nifi/shared';
 import { ConnectorCanvasEntityEffects } from './connector-canvas-entity.effects';
 import { ConnectorService } from '../../service/connector.service';
@@ -33,6 +34,7 @@ import { selectConnectorCanvasEntity } from './connector-canvas-entity.selectors
 import {
     selectConnectorCanvasPermissions,
     selectConnectorIdFromRoute,
+    selectProcessGroupIdFromRoute,
     selectRefreshRpgDetails
 } from '../connector-canvas/connector-canvas.selectors';
 import { RefreshRemoteProcessGroupPollingDetailsRequest } from '../connector-canvas';
@@ -82,6 +84,7 @@ describe('ConnectorCanvasEntityEffects', () => {
     interface SetupOptions {
         existingConnectorEntity?: ConnectorEntity | null;
         connectorIdFromRoute?: string | null;
+        processGroupIdFromRoute?: string | null;
         canvasCanEdit?: boolean;
         canvasPermissions?: Permissions | null;
         refreshRpgDetails?: RefreshRemoteProcessGroupPollingDetailsRequest | null;
@@ -110,6 +113,9 @@ describe('ConnectorCanvasEntityEffects', () => {
             closeAll: vi.fn()
         };
 
+        const mockSnackBarRef = { dismiss: vi.fn() };
+        const mockSnackBar = { open: vi.fn().mockReturnValue(mockSnackBarRef) };
+
         await TestBed.configureTestingModule({
             providers: [
                 ConnectorCanvasEntityEffects,
@@ -123,6 +129,10 @@ describe('ConnectorCanvasEntityEffects', () => {
                         {
                             selector: selectConnectorIdFromRoute,
                             value: options.connectorIdFromRoute ?? null
+                        },
+                        {
+                            selector: selectProcessGroupIdFromRoute,
+                            value: options.processGroupIdFromRoute ?? null
                         },
                         {
                             selector: selectConnectorCanvasPermissions,
@@ -140,7 +150,8 @@ describe('ConnectorCanvasEntityEffects', () => {
                 }),
                 { provide: ConnectorService, useValue: mockConnectorService },
                 { provide: ErrorHelper, useValue: mockErrorHelper },
-                { provide: MatDialog, useValue: mockDialog }
+                { provide: MatDialog, useValue: mockDialog },
+                { provide: MatSnackBar, useValue: mockSnackBar }
             ]
         }).compileComponents();
 
@@ -151,7 +162,10 @@ describe('ConnectorCanvasEntityEffects', () => {
             actions$,
             mockConnectorService,
             mockErrorHelper,
-            mockDialog
+            mockDialog,
+            mockSnackBar,
+            mockSnackBarRef,
+            store: TestBed.inject(MockStore)
         };
     }
 
@@ -328,6 +342,104 @@ describe('ConnectorCanvasEntityEffects', () => {
             expect(emitted).toEqual([
                 setConfiguration({ configuration: { features: { canEdit: true, canSelect: true } } })
             ]);
+        });
+    });
+
+    describe('troubleshootingExit$', () => {
+        const exitMessage = 'The troubleshooting session has ended. The flow was refreshed.';
+
+        function withState(state: string, id = 'connector-123'): ConnectorEntity {
+            const entity = createMockConnectorEntity({ id });
+            return { ...entity, component: { ...entity.component, state } };
+        }
+
+        async function observe(options: SetupOptions = {}) {
+            const context = await setup({
+                connectorIdFromRoute: 'connector-123',
+                processGroupIdFromRoute: 'pg-123',
+                ...options
+            });
+            const emitted: Action[] = [];
+            const subscription = context.effects.troubleshootingExit$.subscribe((action) => emitted.push(action));
+            const loadEntity = (connectorEntity: ConnectorEntity) => {
+                context.store.overrideSelector(selectConnectorCanvasEntity, connectorEntity);
+                context.store.refreshState();
+                context.actions$.next(loadConnectorEntitySuccess({ connectorEntity }));
+            };
+            return { ...context, emitted, subscription, loadEntity };
+        }
+
+        it('reloads the flow authoritatively and shows the exit notice when the connector leaves troubleshooting', async () => {
+            const { emitted, subscription, loadEntity, mockSnackBar } = await observe();
+
+            loadEntity(withState('TROUBLESHOOTING'));
+            loadEntity(withState('STOPPED'));
+
+            expect(emitted).toEqual([
+                ConnectorCanvasActions.markAuthoritativeSnapshotPending(),
+                ConnectorCanvasActions.loadConnectorFlow({ connectorId: 'connector-123', processGroupId: 'pg-123' })
+            ]);
+            expect(mockSnackBar.open).toHaveBeenCalledTimes(1);
+            expect(mockSnackBar.open).toHaveBeenCalledWith(exitMessage, 'Dismiss');
+            subscription.unsubscribe();
+        });
+
+        it('dismisses the exit notice when the connector enters troubleshooting again', async () => {
+            const { emitted, subscription, loadEntity, mockSnackBarRef } = await observe();
+
+            loadEntity(withState('TROUBLESHOOTING'));
+            loadEntity(withState('STOPPED'));
+            loadEntity(withState('TROUBLESHOOTING'));
+
+            expect(mockSnackBarRef.dismiss).toHaveBeenCalledTimes(1);
+            expect(emitted).toEqual([
+                ConnectorCanvasActions.markAuthoritativeSnapshotPending(),
+                ConnectorCanvasActions.loadConnectorFlow({ connectorId: 'connector-123', processGroupId: 'pg-123' })
+            ]);
+            subscription.unsubscribe();
+        });
+
+        it('reloads the flow authoritatively on each exit when troubleshooting is entered again', async () => {
+            const { emitted, subscription, loadEntity, mockSnackBar } = await observe();
+
+            loadEntity(withState('TROUBLESHOOTING'));
+            loadEntity(withState('STOPPED'));
+            loadEntity(withState('TROUBLESHOOTING'));
+            loadEntity(withState('STOPPED'));
+
+            const exitActions = [
+                ConnectorCanvasActions.markAuthoritativeSnapshotPending(),
+                ConnectorCanvasActions.loadConnectorFlow({ connectorId: 'connector-123', processGroupId: 'pg-123' })
+            ];
+            expect(emitted).toEqual([...exitActions, ...exitActions]);
+            expect(mockSnackBar.open).toHaveBeenCalledTimes(2);
+            subscription.unsubscribe();
+        });
+
+        it('does nothing on the first load, while the state is unchanged, or on a change of connector', async () => {
+            const { emitted, subscription, loadEntity, mockSnackBar } = await observe();
+
+            loadEntity(withState('STOPPED'));
+            loadEntity(withState('STOPPED'));
+            loadEntity(withState('TROUBLESHOOTING', 'connector-456'));
+            loadEntity(withState('STOPPED'));
+
+            expect(emitted).toEqual([]);
+            expect(mockSnackBar.open).not.toHaveBeenCalled();
+            subscription.unsubscribe();
+        });
+
+        it('does nothing on exit when the route has no process group', async () => {
+            const { emitted, subscription, loadEntity, mockSnackBar } = await observe({
+                processGroupIdFromRoute: null
+            });
+
+            loadEntity(withState('TROUBLESHOOTING'));
+            loadEntity(withState('STOPPED'));
+
+            expect(emitted).toEqual([]);
+            expect(mockSnackBar.open).not.toHaveBeenCalled();
+            subscription.unsubscribe();
         });
     });
 

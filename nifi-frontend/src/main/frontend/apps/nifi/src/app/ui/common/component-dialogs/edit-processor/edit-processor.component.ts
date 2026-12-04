@@ -129,12 +129,20 @@ export class EditProcessor extends TabbedDialog {
     @Input() createNewService!: (request: InlineServiceCreationRequest) => Observable<InlineServiceCreationResponse>;
     @Input() parameterContext: ParameterContextEntity | undefined;
     @Input() goToParameter?: (parameter: string) => void;
-    @Input() convertToParameter!: (
+    @Input() convertToParameter?: (
         name: string,
         sensitive: boolean,
         value: string | null
     ) => Observable<ConvertToParameterResponse>;
     @Input() goToService!: (serviceId: string) => void;
+    /**
+     * Controls whether the embedded property table renders parameter-aware UI
+     * (parameter-reference autocomplete, "Convert to parameter" row action,
+     * parameter-aware property dependencies). Defaults to `true` for the
+     * flow-designer call sites that own parameter contexts. Hosts that don't
+     * support parameter contexts (e.g. the connector canvas) pass `false`.
+     */
+    @Input() supportsParameters = true;
     @Input() saving$!: Observable<boolean>;
 
     @Input() propertyVerificationResults$!: Observable<ConfigVerificationResult[]>;

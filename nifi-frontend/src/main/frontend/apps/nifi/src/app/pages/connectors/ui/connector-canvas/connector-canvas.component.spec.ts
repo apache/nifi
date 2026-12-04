@@ -1162,6 +1162,7 @@ describe('ConnectorCanvasComponent', () => {
                 expect(items.map((i) => i.text)).toEqual([
                     'Refresh',
                     'Leave Group',
+                    'View Configuration',
                     'Controller Services',
                     'Start',
                     'Stop',

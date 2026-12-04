@@ -15,28 +15,68 @@
  * limitations under the License.
  */
 
-import { ComponentType, ConnectableDTO } from '@nifi/shared';
+import { ComponentType, ConnectableDTO, ConnectionEntity, PortEntity, ProcessorEntity } from '@nifi/shared';
 import {
     remoteProcessGroupSupportsModification,
     runnableSupportsModification
 } from '../../utils/component-state.utils';
 import { isConnectionTarget, SelectionTarget } from './selection.utils';
 
+/** The Processors and Ports on the canvas, whose run state gates their Connections. */
+export interface CanvasRunnables {
+    processors: ProcessorEntity[];
+    inputPorts: PortEntity[];
+    outputPorts: PortEntity[];
+}
+
 /**
- * Whether a connection endpoint allows the connection to be removed. Funnels are always
- * running but never block removal; endpoints in a child or remote process group are always
- * configurable; other local endpoints must be stopped.
+ * Whether a connection can be modified: its endpoints on the canvas of `processGroupId` must be
+ * stopped, matching the Flow Designer. Each endpoint's run state is read from its own entity on
+ * the canvas rather than from the connection's copy, which is only refreshed when the connection
+ * is. Unreadable connections omit their endpoints; the server still enforces the running check.
  */
-function connectableSupportsModification(connectable: ConnectableDTO, processGroupId: string | null): boolean {
-    if (
-        connectable.type === 'FUNNEL' ||
-        connectable.type === 'REMOTE_INPUT_PORT' ||
-        connectable.type === 'REMOTE_OUTPUT_PORT' ||
-        connectable.groupId !== processGroupId
-    ) {
+export function connectionSupportsModification(
+    connection: ConnectionEntity,
+    processGroupId: string | null,
+    runnables: CanvasRunnables
+): boolean {
+    const component = connection.component;
+    if (!component) {
         return true;
     }
-    return !connectable.running;
+    return (
+        endpointSupportsModification(component.source, processGroupId, runnables) &&
+        endpointSupportsModification(component.destination, processGroupId, runnables)
+    );
+}
+
+/**
+ * Endpoints in another group (child Process Group ports, Remote Process Group ports) and Funnels
+ * never block. The connection's copy is used only when the endpoint has not been loaded.
+ */
+function endpointSupportsModification(
+    connectable: ConnectableDTO,
+    processGroupId: string | null,
+    runnables: CanvasRunnables
+): boolean {
+    if (connectable.groupId !== processGroupId) {
+        return true;
+    }
+    let endpoint: ProcessorEntity | PortEntity | undefined;
+    switch (connectable.type) {
+        case 'PROCESSOR':
+            endpoint = runnables.processors.find((processor) => processor.id === connectable.id);
+            break;
+        case 'INPUT_PORT':
+            endpoint = runnables.inputPorts.find((port) => port.id === connectable.id);
+            break;
+        case 'OUTPUT_PORT':
+            endpoint = runnables.outputPorts.find((port) => port.id === connectable.id);
+            break;
+        default:
+            return true;
+    }
+    return endpoint ? runnableSupportsModification(endpoint) : !connectable.running;
 }
 
 /**
@@ -44,21 +84,17 @@ function connectableSupportsModification(connectable: ConnectableDTO, processGro
  * supports modification (stopped runnables, non-transmitting remote process
  * groups, and connections whose local endpoints are stopped).
  */
-export function isDeletable(target: SelectionTarget, processGroupId: string | null): boolean {
+export function isDeletable(
+    target: SelectionTarget,
+    processGroupId: string | null,
+    runnables: CanvasRunnables
+): boolean {
     if (target.entity.permissions?.canWrite !== true) {
         return false;
     }
 
     if (isConnectionTarget(target)) {
-        const connection = target.entity.component;
-        // Unreadable connections omit their endpoints; the server still enforces the running check.
-        if (!connection) {
-            return true;
-        }
-        return (
-            connectableSupportsModification(connection.source, processGroupId) &&
-            connectableSupportsModification(connection.destination, processGroupId)
-        );
+        return connectionSupportsModification(target.entity, processGroupId, runnables);
     }
 
     switch (target.ui.componentType) {
@@ -73,6 +109,10 @@ export function isDeletable(target: SelectionTarget, processGroupId: string | nu
     }
 }
 
-export function areDeletable(targets: SelectionTarget[], processGroupId: string | null): boolean {
-    return targets.length > 0 && targets.every((target) => isDeletable(target, processGroupId));
+export function areDeletable(
+    targets: SelectionTarget[],
+    processGroupId: string | null,
+    runnables: CanvasRunnables
+): boolean {
+    return targets.length > 0 && targets.every((target) => isDeletable(target, processGroupId, runnables));
 }

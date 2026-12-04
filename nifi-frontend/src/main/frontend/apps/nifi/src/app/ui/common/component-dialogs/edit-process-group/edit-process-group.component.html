@@ -29,71 +29,73 @@
                                 <input matInput formControlName="name" type="text" [readonly]="readonly" />
                             </mat-form-field>
                         </div>
-                        <div class="flex flew-row w-full justify-start items-start">
-                            <mat-form-field>
-                                <mat-label>Parameter Context</mat-label>
-                                <mat-select formControlName="parameterContext">
-                                    <mat-option
-                                        [value]="null"
-                                        [disabled]="readonly"
+                        @if (supportsParameters) {
+                            <div class="flex flew-row w-full justify-start items-start">
+                                <mat-form-field>
+                                    <mat-label>Parameter Context</mat-label>
+                                    <mat-select formControlName="parameterContext">
+                                        <mat-option
+                                            [value]="null"
+                                            [disabled]="readonly"
+                                            nifiTooltip
+                                            [tooltipComponentType]="TextTip"
+                                            [tooltipInputData]="'No parameter context'"
+                                            [delayClose]="false"
+                                            >No parameter context
+                                        </mat-option>
+                                        @for (
+                                            option of parameterContextsOptions | sortObjectByProperty: 'text';
+                                            track option.value
+                                        ) {
+                                            @if (option.description) {
+                                                <mat-option
+                                                    [value]="option.value"
+                                                    [disabled]="readonly || option.disabled"
+                                                    nifiTooltip
+                                                    [tooltipComponentType]="TextTip"
+                                                    [tooltipInputData]="option.description"
+                                                    [delayClose]="false"
+                                                    >{{ option.text }}
+                                                </mat-option>
+                                            } @else {
+                                                <mat-option
+                                                    [value]="option.value"
+                                                    [disabled]="readonly || option.disabled"
+                                                    nifiTooltip
+                                                    [tooltipComponentType]="TextTip"
+                                                    [tooltipInputData]="option.text"
+                                                    [delayClose]="false"
+                                                    >{{ option.text }}
+                                                </mat-option>
+                                            }
+                                        }
+                                    </mat-select>
+                                </mat-form-field>
+                                @if (currentUser$ | async; as currentUser) {
+                                    @if (currentUser.parameterContextPermissions.canWrite && !readonly) {
+                                        <button
+                                            mat-icon-button
+                                            class="primary-icon-button mt-1 ml-1"
+                                            (click)="openNewParameterContextDialog()"
+                                            title="Create parameter context">
+                                            <i class="fa fa-plus"></i>
+                                        </button>
+                                    }
+                                }
+                            </div>
+                            <div class="-mt-4 mb-4">
+                                <mat-checkbox
+                                    formControlName="applyParameterContextRecursively"
+                                    name="applyParameterContextRecursively">
+                                    Apply Recursively
+                                    <i
+                                        class="fa fa-info-circle primary-color"
                                         nifiTooltip
                                         [tooltipComponentType]="TextTip"
-                                        [tooltipInputData]="'No parameter context'"
-                                        [delayClose]="false"
-                                        >No parameter context
-                                    </mat-option>
-                                    @for (
-                                        option of parameterContextsOptions | sortObjectByProperty: 'text';
-                                        track option.value
-                                    ) {
-                                        @if (option.description) {
-                                            <mat-option
-                                                [value]="option.value"
-                                                [disabled]="readonly || option.disabled"
-                                                nifiTooltip
-                                                [tooltipComponentType]="TextTip"
-                                                [tooltipInputData]="option.description"
-                                                [delayClose]="false"
-                                                >{{ option.text }}
-                                            </mat-option>
-                                        } @else {
-                                            <mat-option
-                                                [value]="option.value"
-                                                [disabled]="readonly || option.disabled"
-                                                nifiTooltip
-                                                [tooltipComponentType]="TextTip"
-                                                [tooltipInputData]="option.text"
-                                                [delayClose]="false"
-                                                >{{ option.text }}
-                                            </mat-option>
-                                        }
-                                    }
-                                </mat-select>
-                            </mat-form-field>
-                            @if (currentUser$ | async; as currentUser) {
-                                @if (currentUser.parameterContextPermissions.canWrite && !readonly) {
-                                    <button
-                                        mat-icon-button
-                                        class="primary-icon-button mt-1 ml-1"
-                                        (click)="openNewParameterContextDialog()"
-                                        title="Create parameter context">
-                                        <i class="fa fa-plus"></i>
-                                    </button>
-                                }
-                            }
-                        </div>
-                        <div class="-mt-4 mb-4">
-                            <mat-checkbox
-                                formControlName="applyParameterContextRecursively"
-                                name="applyParameterContextRecursively">
-                                Apply Recursively
-                                <i
-                                    class="fa fa-info-circle primary-color"
-                                    nifiTooltip
-                                    [tooltipComponentType]="TextTip"
-                                    tooltipInputData="When checked Parameter Context will be applied to the Process Group and all the embedded Process Groups recursively, if the user has the proper permissions on all the respective components. If the user does not have the proper permissions on any embedded Process Group, then the Parameter Context will not be applied for any components."></i>
-                            </mat-checkbox>
-                        </div>
+                                        tooltipInputData="When checked Parameter Context will be applied to the Process Group and all the embedded Process Groups recursively, if the user has the proper permissions on all the respective components. If the user does not have the proper permissions on any embedded Process Group, then the Parameter Context will not be applied for any components."></i>
+                                </mat-checkbox>
+                            </div>
+                        }
                         <div>
                             <mat-form-field>
                                 <mat-label>Execution Engine</mat-label>

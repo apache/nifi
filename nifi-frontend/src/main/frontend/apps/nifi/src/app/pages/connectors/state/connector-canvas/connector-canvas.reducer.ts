@@ -16,7 +16,12 @@
  */
 
 import { createReducer, on } from '@ngrx/store';
-import { ConnectorCanvasState, initialConnectorCanvasState, REFRESHING_REMOTE_PROCESS_GROUP } from './index';
+import {
+    ConnectorCanvasComponentEntity,
+    ConnectorCanvasState,
+    initialConnectorCanvasState,
+    REFRESHING_REMOTE_PROCESS_GROUP
+} from './index';
 import * as ConnectorCanvasActions from './connector-canvas.actions';
 import { BulletinEntity, ComponentType, ConnectionEntity, Revision } from '@nifi/shared';
 
@@ -60,6 +65,86 @@ function replaceIfCurrentOrNewer<E extends { id: string; revision: Revision }>(
     return collection.map((entity) =>
         entity.id === id && hasCurrentOrNewerRevision(entity.revision, incoming.revision) ? incoming : entity
     );
+}
+
+function replaceComponent(
+    state: ConnectorCanvasState,
+    componentId: string,
+    componentType: ComponentType,
+    component: ConnectorCanvasComponentEntity
+): ConnectorCanvasState {
+    switch (componentType) {
+        case ComponentType.Processor:
+            return {
+                ...state,
+                processors: replaceIfCurrentOrNewer(
+                    state.processors,
+                    componentId,
+                    component as (typeof state.processors)[number]
+                )
+            };
+        case ComponentType.InputPort:
+            return {
+                ...state,
+                inputPorts: replaceIfCurrentOrNewer(
+                    state.inputPorts,
+                    componentId,
+                    component as (typeof state.inputPorts)[number]
+                )
+            };
+        case ComponentType.OutputPort:
+            return {
+                ...state,
+                outputPorts: replaceIfCurrentOrNewer(
+                    state.outputPorts,
+                    componentId,
+                    component as (typeof state.outputPorts)[number]
+                )
+            };
+        case ComponentType.ProcessGroup:
+            return {
+                ...state,
+                processGroups: replaceIfCurrentOrNewer(
+                    state.processGroups,
+                    componentId,
+                    component as (typeof state.processGroups)[number]
+                )
+            };
+        case ComponentType.RemoteProcessGroup:
+            return {
+                ...state,
+                remoteProcessGroups: replaceIfCurrentOrNewer(
+                    state.remoteProcessGroups,
+                    componentId,
+                    component as (typeof state.remoteProcessGroups)[number]
+                )
+            };
+        case ComponentType.Funnel:
+            return {
+                ...state,
+                funnels: replaceIfCurrentOrNewer(
+                    state.funnels,
+                    componentId,
+                    component as (typeof state.funnels)[number]
+                )
+            };
+        case ComponentType.Label:
+            return {
+                ...state,
+                labels: replaceIfCurrentOrNewer(state.labels, componentId, component as (typeof state.labels)[number])
+            };
+        case ComponentType.Connection:
+            return {
+                ...state,
+                connections: replaceIfCurrentOrNewer(
+                    state.connections,
+                    componentId,
+                    component as (typeof state.connections)[number]
+                )
+            };
+        default:
+            return state;
+    }
 }
 
 function reconcileIfCurrentOrNewer<E extends { id: string; revision: Revision }>(collection: E[], incoming: E): E[] {
@@ -307,6 +392,11 @@ export const connectorCanvasReducer = createReducer(
         ConnectorCanvasActions.createCanvasComponent,
         ConnectorCanvasActions.uploadProcessGroup,
         ConnectorCanvasActions.deleteSelectedComponents,
+        ConnectorCanvasActions.updateProcessor,
+        ConnectorCanvasActions.updatePort,
+        ConnectorCanvasActions.updateRemoteProcessGroup,
+        ConnectorCanvasActions.updateProcessGroup,
+        ConnectorCanvasActions.updateLabel,
         (state) => ({ ...state, saving: true })
     ),
 
@@ -428,76 +518,16 @@ export const connectorCanvasReducer = createReducer(
     on(
         ConnectorCanvasActions.updateComponentPositionSuccess,
         ConnectorCanvasActions.loadConnectionEndpointSuccess,
-        (state, { componentId, componentType, component }) => {
-            switch (componentType) {
-                case ComponentType.Processor:
-                    return {
-                        ...state,
-                        processors: replaceIfCurrentOrNewer(
-                            state.processors,
-                            componentId,
-                            component as (typeof state.processors)[number]
-                        )
-                    };
-                case ComponentType.InputPort:
-                    return {
-                        ...state,
-                        inputPorts: replaceIfCurrentOrNewer(
-                            state.inputPorts,
-                            componentId,
-                            component as (typeof state.inputPorts)[number]
-                        )
-                    };
-                case ComponentType.OutputPort:
-                    return {
-                        ...state,
-                        outputPorts: replaceIfCurrentOrNewer(
-                            state.outputPorts,
-                            componentId,
-                            component as (typeof state.outputPorts)[number]
-                        )
-                    };
-                case ComponentType.ProcessGroup:
-                    return {
-                        ...state,
-                        processGroups: replaceIfCurrentOrNewer(
-                            state.processGroups,
-                            componentId,
-                            component as (typeof state.processGroups)[number]
-                        )
-                    };
-                case ComponentType.RemoteProcessGroup:
-                    return {
-                        ...state,
-                        remoteProcessGroups: replaceIfCurrentOrNewer(
-                            state.remoteProcessGroups,
-                            componentId,
-                            component as (typeof state.remoteProcessGroups)[number]
-                        )
-                    };
-                case ComponentType.Funnel:
-                    return {
-                        ...state,
-                        funnels: replaceIfCurrentOrNewer(
-                            state.funnels,
-                            componentId,
-                            component as (typeof state.funnels)[number]
-                        )
-                    };
-                case ComponentType.Label:
-                    return {
-                        ...state,
-                        labels: replaceIfCurrentOrNewer(
-                            state.labels,
-                            componentId,
-                            component as (typeof state.labels)[number]
-                        )
-                    };
-                default:
-                    return state;
-            }
-        }
+        (state, { componentId, componentType, component }) =>
+            replaceComponent(state, componentId, componentType, component)
     ),
+
+    on(ConnectorCanvasActions.updateCanvasComponentSuccess, (state, { componentId, componentType, component }) => ({
+        ...replaceComponent(state, componentId, componentType, component),
+        saving: false
+    })),
+
+    on(ConnectorCanvasActions.updateCanvasComponentFailure, (state) => ({ ...state, saving: false })),
 
     on(
         ConnectorCanvasActions.updateConnectionBendPointsSuccess,

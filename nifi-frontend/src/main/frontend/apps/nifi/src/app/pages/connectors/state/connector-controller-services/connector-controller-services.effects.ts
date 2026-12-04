@@ -45,6 +45,7 @@ import {
     YesNoDialog
 } from '@nifi/shared';
 import { ConnectorService } from '../../service/connector.service';
+import { TroubleshootingDialogsService } from '../../service/troubleshooting-dialogs.service';
 import { ErrorContextKey } from '../../../../state/error';
 import * as ErrorActions from '../../../../state/error/error.actions';
 import { ErrorHelper } from '../../../../service/error-helper.service';
@@ -102,6 +103,7 @@ export class ConnectorControllerServicesEffects {
     private propertyTableHelperService = inject(PropertyTableHelperService);
     private client = inject(Client);
     private errorHelper = inject(ErrorHelper);
+    private troubleshootingDialogs = inject(TroubleshootingDialogsService);
 
     /**
      * Load controller services for a connector's process group. Combines the
@@ -205,11 +207,10 @@ export class ConnectorControllerServicesEffects {
 
                     const instance = dialogRef.componentInstance;
                     // Read-only mode: stub callbacks the property table needs but never invokes.
-                    // `goToParameter` is intentionally left undefined so the property table hides
-                    // the "Go to Parameter" affordance for the connector canvas, while parameter
-                    // values still render in the value tip.
+                    // `goToParameter` and `convertToParameter` stay unset so the property table
+                    // hides those affordances for the connector canvas, while parameter values
+                    // still render in the value tip.
                     instance.createNewService = () => NEVER;
-                    instance.convertToParameter = () => NEVER;
                     instance.goToService = bindGoToService(
                         this.store,
                         this.connectorService,
@@ -278,11 +279,12 @@ export class ConnectorControllerServicesEffects {
                         data: enrichedRequest,
                         id: serviceId
                     });
+                    this.troubleshootingDialogs.closeOnTroubleshootingExit(dialogRef);
 
                     const instance = dialogRef.componentInstance;
 
                     instance.saving$ = this.store.select(selectConnectorControllerServicesSaving);
-                    instance.convertToParameter = () => NEVER;
+                    // `convertToParameter` stays unset: parameters belong to the Connector.
 
                     instance.propertyVerificationResults$ = this.store.select(selectPropertyVerificationResults);
                     instance.propertyVerificationStatus$ = this.store.select(selectPropertyVerificationStatus);

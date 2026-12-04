@@ -27,6 +27,7 @@ import { getStatusHistoryAndOpenDialog } from '../../../../state/status-history/
 import * as ConnectorCanvasActions from '../../state/connector-canvas/connector-canvas.actions';
 import {
     selectAllPorts,
+    selectCanvasRunnables,
     selectConnectorCanvasPermissions,
     selectProcessGroups,
     selectProcessors,
@@ -34,6 +35,7 @@ import {
     selectRemoteProcessGroups,
     selectSaving
 } from '../../state/connector-canvas/connector-canvas.selectors';
+import { CanvasRunnables } from '../../../../ui/common/canvas/utils/deletion.utils';
 import {
     selectConnectorCanvasEntity,
     selectConnectorCanvasEntitySaving
@@ -48,6 +50,7 @@ interface SetupOptions {
     refreshingRemoteProcessGroupId?: string | null;
     /** Bulletins carried by the components of the current process group. */
     currentGroupBulletins?: BulletinEntity[];
+    canvasRunnables?: CanvasRunnables;
 }
 
 function target(id: string, componentType: ComponentType, canWrite = true): SelectionTarget {
@@ -124,6 +127,10 @@ async function setup(options: SetupOptions = {}) {
                             : []
                     },
                     { selector: selectAllPorts, value: [] },
+                    {
+                        selector: selectCanvasRunnables,
+                        value: options.canvasRunnables ?? { processors: [], inputPorts: [], outputPorts: [] }
+                    },
                     { selector: selectProcessGroups, value: [] },
                     { selector: selectRemoteProcessGroups, value: [] }
                 ]
@@ -216,6 +223,30 @@ describe('ConnectorCanvasContextMenu', () => {
             } as SelectionTarget;
 
             expect(deleteItem(componentContext(running, [running]))).toBeUndefined();
+        });
+
+        it('hides delete for a connection whose source is running on the canvas', async () => {
+            const { deleteItem } = await setup({
+                canvasRunnables: {
+                    processors: [
+                        { id: 'proc-1', status: { aggregateSnapshot: { runStatus: 'Running', activeThreadCount: 0 } } }
+                    ],
+                    inputPorts: [],
+                    outputPorts: []
+                } as unknown as CanvasRunnables
+            });
+            const connection = {
+                ...target('conn-1', ComponentType.Connection),
+                entity: {
+                    ...target('conn-1', ComponentType.Connection).entity,
+                    component: {
+                        source: { id: 'proc-1', type: 'PROCESSOR', groupId: 'pg-1', running: false },
+                        destination: { id: 'proc-2', type: 'PROCESSOR', groupId: 'pg-1', running: false }
+                    }
+                }
+            } as SelectionTarget;
+
+            expect(deleteItem(componentContext(connection, [connection]))).toBeUndefined();
         });
 
         it('hides delete outside troubleshooting', async () => {
@@ -691,6 +722,134 @@ describe('ConnectorCanvasContextMenu', () => {
             const { itemTexts } = await setup();
 
             expect(itemTexts(canvasContext())).not.toContain('Clear Bulletins');
+        });
+    });
+
+    describe('Configure', () => {
+        function connectionTarget(): SelectionTarget {
+            const connection = target('conn-1', ComponentType.Connection);
+            return {
+                ...connection,
+                entity: {
+                    ...connection.entity,
+                    component: {
+                        source: { id: 'proc-1', type: 'PROCESSOR', groupId: 'pg-1', running: false },
+                        destination: { id: 'proc-2', type: 'PROCESSOR', groupId: 'pg-1', running: false }
+                    }
+                }
+            } as SelectionTarget;
+        }
+
+        function running(selectionTarget: SelectionTarget): SelectionTarget {
+            return {
+                ...selectionTarget,
+                entity: {
+                    ...selectionTarget.entity,
+                    status: { aggregateSnapshot: { runStatus: 'Running', activeThreadCount: 1 } }
+                }
+            } as SelectionTarget;
+        }
+
+        it('offers Configure for a writable processor while troubleshooting', async () => {
+            const { dispatch, itemNamed } = await setup();
+            const processor = target('proc-1', ComponentType.Processor);
+
+            itemNamed(componentContext(processor, [processor]), 'Configure')?.action?.(null, new MouseEvent('click'));
+
+            expect(dispatch).toHaveBeenCalledWith(
+                ConnectorCanvasActions.viewComponentConfiguration({
+                    request: { entity: processor.entity, componentType: ComponentType.Processor }
+                })
+            );
+        });
+
+        it('offers View Configuration for a running processor', async () => {
+            const { itemTexts } = await setup();
+            const processor = running(target('proc-1', ComponentType.Processor));
+
+            const texts = itemTexts(componentContext(processor, [processor]));
+
+            expect(texts).toContain('View Configuration');
+            expect(texts).not.toContain('Configure');
+        });
+
+        it('offers View Configuration outside of troubleshooting', async () => {
+            const { itemTexts } = await setup({ state: 'RUNNING' });
+            const port = target('port-1', ComponentType.InputPort);
+
+            expect(itemTexts(componentContext(port, [port]))).toContain('View Configuration');
+        });
+
+        it('offers View Configuration for a component the user cannot write', async () => {
+            const { itemTexts } = await setup();
+            const processGroup = target('pg-2', ComponentType.ProcessGroup, false);
+
+            expect(itemTexts(componentContext(processGroup, [processGroup]))).toContain('View Configuration');
+        });
+
+        it('offers Configure for a label only while it is configurable', async () => {
+            const troubleshooting = await setup();
+            const label = target('label-1', ComponentType.Label);
+            expect(troubleshooting.itemTexts(componentContext(label, [label]))).toContain('Configure');
+
+            TestBed.resetTestingModule();
+            const running = await setup({ state: 'RUNNING' });
+            const texts = running.itemTexts(componentContext(label, [label]));
+            expect(texts).not.toContain('Configure');
+            expect(texts).not.toContain('View Configuration');
+        });
+
+        it('offers Configure for a connection between stopped components', async () => {
+            const { itemTexts } = await setup();
+            const connection = connectionTarget();
+
+            expect(itemTexts(componentContext(connection, [connection]))).toContain('Configure');
+        });
+
+        it('offers View Configuration for a connection whose source is running on the canvas', async () => {
+            const { itemTexts } = await setup({
+                canvasRunnables: {
+                    processors: [
+                        { id: 'proc-1', status: { aggregateSnapshot: { runStatus: 'Running', activeThreadCount: 0 } } }
+                    ],
+                    inputPorts: [],
+                    outputPorts: []
+                } as unknown as CanvasRunnables
+            });
+            const connection = connectionTarget();
+
+            const texts = itemTexts(componentContext(connection, [connection]));
+
+            expect(texts).toContain('View Configuration');
+            expect(texts).not.toContain('Configure');
+        });
+
+        it('offers Configure for the current process group while troubleshooting', async () => {
+            const { dispatch, itemNamed } = await setup();
+
+            itemNamed(canvasContext(), 'Configure')?.action?.(null, new MouseEvent('click'));
+
+            expect(dispatch).toHaveBeenCalledWith(
+                ConnectorCanvasActions.viewCurrentProcessGroupConfig({ processGroupId: 'pg-1' })
+            );
+        });
+
+        it('offers View Configuration for the current process group outside of troubleshooting', async () => {
+            const { itemTexts } = await setup({ state: 'RUNNING' });
+
+            const texts = itemTexts(canvasContext());
+
+            expect(texts).toContain('View Configuration');
+            expect(texts).not.toContain('Configure');
+        });
+
+        it('hides the current process group configuration when the group is not readable', async () => {
+            const { itemTexts } = await setup({ canvasPermissions: { canRead: false, canWrite: false } });
+
+            const texts = itemTexts(canvasContext());
+
+            expect(texts).not.toContain('Configure');
+            expect(texts).not.toContain('View Configuration');
         });
     });
 

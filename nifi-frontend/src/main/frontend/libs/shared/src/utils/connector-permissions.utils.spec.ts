@@ -20,6 +20,7 @@ import {
     canReadConnector,
     canModifyConnector,
     canOperateConnector,
+    isConnectorInTroubleshooting,
     getConnectorAction,
     isConnectorActionAllowed,
     getConnectorActionDisabledReason,
@@ -81,6 +82,18 @@ describe('connector-permissions.utils', () => {
         it('should return false when canWrite is false', () => {
             const entity = createMockEntity({ permissions: { canRead: true, canWrite: false } });
             expect(canModifyConnector(entity)).toBe(false);
+        });
+    });
+
+    describe('isConnectorInTroubleshooting', () => {
+        it('should return true when the connector is troubleshooting', () => {
+            const entity = createMockEntity();
+            entity.component.state = ConnectorState.TROUBLESHOOTING;
+            expect(isConnectorInTroubleshooting(entity)).toBe(true);
+        });
+
+        it('should return false when the connector is in any other state', () => {
+            expect(isConnectorInTroubleshooting(createMockEntity())).toBe(false);
         });
     });
 

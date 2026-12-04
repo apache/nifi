@@ -98,7 +98,10 @@ export class PropertyTable implements AfterViewInit, ControlValueAccessor {
     @Input() createNewService!: (request: InlineServiceCreationRequest) => Observable<InlineServiceCreationResponse>;
     @Input() parameterContext: ParameterContextEntity | undefined;
     @Input() goToParameter?: (parameter: string) => void;
-    @Input() convertToParameter!: (
+    /**
+     * Optional. When omitted, the "Convert to parameter" action is hidden.
+     */
+    @Input() convertToParameter?: (
         name: string,
         sensitive: boolean,
         value: string | null
@@ -516,7 +519,7 @@ export class PropertyTable implements AfterViewInit, ControlValueAccessor {
     }
 
     canGoToParameter(item: PropertyItem): boolean {
-        if (this.parameterContext && this.goToParameter && item.value) {
+        if (this.supportsParameters && this.parameterContext && this.goToParameter && item.value) {
             return this.parameterContext.permissions.canRead && PARAM_REF_REGEX.test(item.value);
         }
 
@@ -531,8 +534,12 @@ export class PropertyTable implements AfterViewInit, ControlValueAccessor {
     }
 
     canConvertToParameter(item: PropertyItem): boolean {
+        if (!this.convertToParameter) {
+            return false;
+        }
+
         let canUpdateParameterContext = false;
-        if (this.parameterContext) {
+        if (this.supportsParameters && this.parameterContext) {
             canUpdateParameterContext =
                 this.parameterContext.permissions.canRead && this.parameterContext.permissions.canWrite;
         }
@@ -546,6 +553,9 @@ export class PropertyTable implements AfterViewInit, ControlValueAccessor {
     }
 
     convertToParameterClicked(item: PropertyItem): void {
+        if (!this.convertToParameter) {
+            return;
+        }
         this.convertToParameter(item.descriptor.displayName, item.descriptor.sensitive, item.value)
             .pipe(take(1))
             .subscribe((response) => {

@@ -103,7 +103,7 @@ export class EditControllerService extends TabbedDialog {
     @Input() createNewService!: (request: InlineServiceCreationRequest) => Observable<InlineServiceCreationResponse>;
     @Input() parameterContext: ParameterContextEntity | undefined;
     @Input() goToParameter?: (parameter: string) => void;
-    @Input() convertToParameter!: (
+    @Input() convertToParameter?: (
         name: string,
         sensitive: boolean,
         value: string | null

@@ -258,6 +258,38 @@ describe('EditProcessGroup', () => {
 
             expect(buttonElement).toBeNull();
         });
+
+        it('submits the parameter context and update strategy when parameters are supported', () => {
+            const emit = vi.spyOn(component.editProcessGroup, 'next');
+
+            component.submitForm();
+
+            const payload = emit.mock.calls[0][0];
+            expect(payload.component.parameterContext).toEqual({ id: selectedParameterContextId });
+            expect(payload.processGroupUpdateStrategy).toEqual('DIRECT_CHILDREN');
+        });
+
+        it('hides the parameter context and omits it from the payload when parameters are not supported', () => {
+            const unsupportedFixture = TestBed.createComponent(EditProcessGroup);
+            try {
+                const unsupported = unsupportedFixture.componentInstance;
+                unsupported.parameterContexts = parameterContexts;
+                unsupported.supportsParameters = false;
+                setupInputs(unsupported, currentUserWithCanWrite);
+                unsupportedFixture.detectChanges();
+                const emit = vi.spyOn(unsupported.editProcessGroup, 'next');
+
+                unsupported.submitForm();
+
+                expect(unsupportedFixture.nativeElement.textContent).not.toContain('Parameter Context');
+                expect(unsupportedFixture.nativeElement.textContent).not.toContain('Apply Recursively');
+                const payload = emit.mock.calls[0][0];
+                expect(payload.component).not.toHaveProperty('parameterContext');
+                expect(payload).not.toHaveProperty('processGroupUpdateStrategy');
+            } finally {
+                unsupportedFixture.destroy();
+            }
+        });
     });
 
     describe('user does NOT have permission to current parameter context', () => {

@@ -1435,6 +1435,43 @@ describe('connectorCanvasReducer', () => {
             expect(result.funnels.map((funnel) => funnel.id)).toEqual(['funnel-1']);
         });
 
+        it('drops a created component discarded by the server once the reload after troubleshooting ends is authoritative', () => {
+            const id = 'proc-created-while-troubleshooting';
+            const afterCreate = connectorCanvasReducer(
+                createPopulatedState({ processors: [] }),
+                ConnectorCanvasActions.createCanvasComponentSuccess({
+                    response: { type: ComponentType.Processor, payload: makeProcessor(id) }
+                })
+            );
+            const reconciliationSnapshot = {
+                addedCache: [...afterCreate.addedCache],
+                removedCache: [...afterCreate.removedCache]
+            };
+
+            expect(afterCreate.addedCache).toEqual([id]);
+
+            const afterRoutineReload = connectorCanvasReducer(afterCreate, loadSnapshot({ reconciliationSnapshot }));
+
+            expect(afterRoutineReload.processors.map((processor) => processor.id)).toEqual([id]);
+            expect(afterRoutineReload.addedCache).toEqual([id]);
+
+            const afterExit = connectorCanvasReducer(
+                connectorCanvasReducer(afterRoutineReload, ConnectorCanvasActions.markAuthoritativeSnapshotPending()),
+                ConnectorCanvasActions.loadConnectorFlow({ connectorId: 'connector-1', processGroupId: 'pg-current' })
+            );
+
+            expect(afterExit.pendingAuthoritativeSnapshot).toBe(true);
+
+            const afterAuthoritativeReload = connectorCanvasReducer(
+                afterExit,
+                loadSnapshot({ reconciliationSnapshot, connectedStateChanged: true })
+            );
+
+            expect(afterAuthoritativeReload.processors).toEqual([]);
+            expect(afterAuthoritativeReload.addedCache).toEqual([]);
+            expect(afterAuthoritativeReload.pendingAuthoritativeSnapshot).toBe(false);
+        });
+
         it('clears saving when an upload settles', () => {
             const result = connectorCanvasReducer(
                 createPopulatedState({ saving: true }),
@@ -1484,6 +1521,73 @@ describe('connectorCanvasReducer', () => {
             const state = createPopulatedState();
 
             expect(clear(state, 'funnel-1', ComponentType.Funnel)).toBe(state);
+        });
+    });
+    describe('configuration updates', () => {
+        const request = { id: 'proc-1', type: ComponentType.Processor, payload: {} };
+
+        it.each([
+            ConnectorCanvasActions.updateProcessor({ request }),
+            ConnectorCanvasActions.updatePort({ request: { ...request, type: ComponentType.InputPort } }),
+            ConnectorCanvasActions.updateRemoteProcessGroup({
+                request: { ...request, type: ComponentType.RemoteProcessGroup }
+            }),
+            ConnectorCanvasActions.updateProcessGroup({ request: { ...request, type: ComponentType.ProcessGroup } }),
+            ConnectorCanvasActions.updateLabel({ request: { ...request, type: ComponentType.Label } })
+        ])('marks the canvas saving for $type', (action) => {
+            expect(connectorCanvasReducer(createPopulatedState(), action).saving).toBe(true);
+        });
+
+        it.each([
+            [ComponentType.Processor, 'processors', makeProcessor('proc-1', { revision: { version: 2 } })],
+            [ComponentType.InputPort, 'inputPorts', makePort('input-1', { revision: { version: 2 } })],
+            [
+                ComponentType.RemoteProcessGroup,
+                'remoteProcessGroups',
+                makeRemoteProcessGroup('rpg-1', { revision: { version: 2 } })
+            ],
+            [ComponentType.ProcessGroup, 'processGroups', makeProcessGroup('pg-child-1', { revision: { version: 2 } })],
+            [ComponentType.Label, 'labels', makeLabel('label-1', { revision: { version: 2 } })],
+            [ComponentType.Connection, 'connections', makeConnection('conn-1', { revision: { version: 2 } })]
+        ] as const)('replaces the updated %s and clears saving', (componentType, collection, component) => {
+            const state = connectorCanvasReducer(
+                { ...createPopulatedState(), saving: true },
+                ConnectorCanvasActions.updateCanvasComponentSuccess({
+                    componentId: component.id,
+                    componentType,
+                    component
+                })
+            );
+
+            expect(state.saving).toBe(false);
+            expect((state[collection] as Array<{ id: string }>).find((entity) => entity.id === component.id)).toBe(
+                component
+            );
+        });
+
+        it('keeps a newer entity than the accepted update', () => {
+            const current = makeProcessor('proc-1', { revision: { version: 5 } });
+            const state = connectorCanvasReducer(
+                createPopulatedState({ processors: [current] }),
+                ConnectorCanvasActions.updateCanvasComponentSuccess({
+                    componentId: 'proc-1',
+                    componentType: ComponentType.Processor,
+                    component: makeProcessor('proc-1', { revision: { version: 4 } })
+                })
+            );
+
+            expect(state.processors[0]).toBe(current);
+        });
+
+        it('clears saving on failure', () => {
+            const state = connectorCanvasReducer(
+                { ...createPopulatedState(), saving: true },
+                ConnectorCanvasActions.updateCanvasComponentFailure({
+                    errorContext: { errors: ['Conflict'], context: ErrorContextKey.PORT }
+                })
+            );
+
+            expect(state.saving).toBe(false);
         });
     });
 });

@@ -1,0 +1,126 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one or more
+ * contributor license agreements.  See the NOTICE file distributed with
+ * this work for additional information regarding copyright ownership.
+ * The ASF licenses this file to You under the Apache License, Version 2.0
+ * (the "License"); you may not use this file except in compliance with
+ * the License.  You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import { TestBed } from '@angular/core/testing';
+import { MatDialogRef } from '@angular/material/dialog';
+import { Subject } from 'rxjs';
+import { MockStore, provideMockStore } from '@ngrx/store/testing';
+import { ConnectorEntity } from '@nifi/shared';
+import { selectConnectorCanvasEntity } from '../state/connector-canvas-entity/connector-canvas-entity.selectors';
+import { TroubleshootingDialogsService } from './troubleshooting-dialogs.service';
+
+describe('TroubleshootingDialogsService', () => {
+    function connector(state: string): ConnectorEntity {
+        return { id: 'connector-1', component: { state } } as ConnectorEntity;
+    }
+
+    function dialog() {
+        const closed$ = new Subject<void>();
+        const dialogRef = {
+            afterClosed: () => closed$.asObservable(),
+            close: vi.fn(() => closed$.next())
+        };
+        return dialogRef as unknown as MatDialogRef<unknown> & { close: ReturnType<typeof vi.fn> };
+    }
+
+    function setup(initialState = 'TROUBLESHOOTING') {
+        TestBed.configureTestingModule({ providers: [provideMockStore()] });
+        const store = TestBed.inject(MockStore);
+        store.overrideSelector(selectConnectorCanvasEntity, connector(initialState));
+        const dispatch = vi.spyOn(store, 'dispatch');
+        const service = TestBed.inject(TroubleshootingDialogsService);
+
+        const transitionTo = (state: string) => {
+            store.overrideSelector(selectConnectorCanvasEntity, connector(state));
+            store.refreshState();
+        };
+        return { service, dispatch, transitionTo };
+    }
+
+    it('closes every tracked dialog when troubleshooting ends', () => {
+        const { service, dispatch, transitionTo } = setup();
+        const first = dialog();
+        const second = dialog();
+        service.closeOnTroubleshootingExit(first);
+        service.closeOnTroubleshootingExit(second);
+
+        transitionTo('STOPPED');
+
+        expect(first.close).toHaveBeenCalledTimes(1);
+        expect(second.close).toHaveBeenCalledTimes(1);
+        expect(dispatch).not.toHaveBeenCalled();
+    });
+
+    it('does nothing while the Connector stays in troubleshooting', () => {
+        const { service, dispatch, transitionTo } = setup();
+        const tracked = dialog();
+        service.closeOnTroubleshootingExit(tracked);
+
+        transitionTo('TROUBLESHOOTING');
+
+        expect(tracked.close).not.toHaveBeenCalled();
+        expect(dispatch).not.toHaveBeenCalled();
+    });
+
+    it('closes a dialog opened after the Connector already left troubleshooting', () => {
+        const { service, dispatch } = setup('STOPPED');
+        const tracked = dialog();
+        service.closeOnTroubleshootingExit(tracked);
+
+        expect(tracked.close).toHaveBeenCalledTimes(1);
+        expect(dispatch).not.toHaveBeenCalled();
+    });
+
+    it('tracks dialogs opened after an immediate close', () => {
+        const { service, transitionTo } = setup('STOPPED');
+        service.closeOnTroubleshootingExit(dialog());
+
+        transitionTo('TROUBLESHOOTING');
+        const reopened = dialog();
+        service.closeOnTroubleshootingExit(reopened);
+        expect(reopened.close).not.toHaveBeenCalled();
+
+        transitionTo('STOPPED');
+
+        expect(reopened.close).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not close a dialog again once it has closed', () => {
+        const { service, transitionTo } = setup();
+        const tracked = dialog();
+        service.closeOnTroubleshootingExit(tracked);
+        tracked.close();
+        tracked.close.mockClear();
+
+        transitionTo('STOPPED');
+
+        expect(tracked.close).not.toHaveBeenCalled();
+    });
+
+    it('tracks dialogs opened after a previous troubleshooting exit', () => {
+        const { service, transitionTo } = setup();
+        service.closeOnTroubleshootingExit(dialog());
+        transitionTo('STOPPED');
+
+        transitionTo('TROUBLESHOOTING');
+        const reopened = dialog();
+        service.closeOnTroubleshootingExit(reopened);
+        transitionTo('STOPPED');
+
+        expect(reopened.close).toHaveBeenCalledTimes(1);
+    });
+});
