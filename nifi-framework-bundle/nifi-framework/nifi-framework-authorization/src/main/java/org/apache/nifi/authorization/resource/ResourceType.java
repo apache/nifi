@@ -58,7 +58,7 @@ public enum ResourceType {
 
     /**
      * Get ResourceType from a raw resource value.
-     * E.g. From "rovenance-data/processors/7ce897d6-0164-1000-fc87-caee3b08ba47", ProvenanceData will be returned.
+     * E.g. From "provenance-data/processors/7ce897d6-0164-1000-fc87-caee3b08ba47", ProvenanceData will be returned.
      * @param rawValue the raw resource string representation
      * @return the type of the specified resource, or null if not found
      */

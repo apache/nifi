@@ -116,9 +116,9 @@ public interface RecordReader extends Closeable {
     long getMaxEventId() throws IOException;
 
     /**
-     * Returns <code>true</code> if there is more data for hte Record Reader to read, <code>false</code> otherwise.
+     * Returns <code>true</code> if there is more data for the Record Reader to read, <code>false</code> otherwise.
      *
-     * @return <code>true</code> if there is more data for hte Record Reader to read, <code>false</code> otherwise.
+     * @return <code>true</code> if there is more data for the Record Reader to read, <code>false</code> otherwise.
      */
     boolean isData();
 }

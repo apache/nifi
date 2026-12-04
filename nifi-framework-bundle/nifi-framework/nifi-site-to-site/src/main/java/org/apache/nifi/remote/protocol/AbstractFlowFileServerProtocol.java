@@ -164,7 +164,7 @@ public abstract class AbstractFlowFileServerProtocol implements ServerProtocol {
         }
 
         // PORTS_DESTINATION_FULL was introduced in version 2. If version 1, just ignore this
-        // we we will simply not service the request but the sender will timeout
+        // we will simply not service the request but the sender will timeout
         if (getVersionNegotiator().getVersion() > 1) {
             for (final Connection connection : port.getConnections()) {
                 if (connection.getFlowFileQueue().isFull()) {

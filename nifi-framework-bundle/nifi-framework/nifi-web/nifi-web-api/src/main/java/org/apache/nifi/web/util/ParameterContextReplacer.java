@@ -76,7 +76,7 @@ public class ParameterContextReplacer {
     }
 
     /**
-     * @return A collection of replaced Parameter Contexts. Every map entry represents a singe replacement where the key
+     * @return A collection of replaced Parameter Contexts. Every map entry represents a single replacement where the key
      * is the old context's name and the value is the new context.
      */
     private Map<String, VersionedParameterContext> replaceParameterContexts(

@@ -21,7 +21,7 @@ import org.apache.nifi.questdb.Client;
 import java.time.ZonedDateTime;
 
 /**
- * Defines a rollover strategy. The rollover strategy describes how the dataset withing a table should be handled in order
+ * Defines a rollover strategy. The rollover strategy describes how the dataset within a table should be handled in order
  * to avoid constant growing without limitation.
  *
  * The instance is not unique to a given table but unique to a given behaviour. Might be used with multiple tables.

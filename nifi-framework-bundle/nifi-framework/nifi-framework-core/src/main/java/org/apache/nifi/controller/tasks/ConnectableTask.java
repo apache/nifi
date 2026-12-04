@@ -135,7 +135,7 @@ public class ConnectableTask {
     /**
      * Make sure processor has work to do. This means that it meets one of these criteria:
      * <ol>
-     * <li>It is a Funnel and has incoming FlowFiles from other components, and and at least one outgoing connection.</li>
+     * <li>It is a Funnel and has incoming FlowFiles from other components, and at least one outgoing connection.</li>
      * <li>It is a 'source' component, meaning:<ul>
      *   <li>It is annotated with @TriggerWhenEmpty</li>
      *   <li>It has no incoming connections</li>

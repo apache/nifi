@@ -74,7 +74,7 @@ public class ProcessGroupStatusDTO implements Cloneable {
     /**
      * When the status for this process group was calculated.
      *
-     * @return The the status was calculated
+     * @return When the status was calculated
      */
     @XmlJavaTypeAdapter(TimeAdapter.class)
     @Schema(description = "The time the status for the process group was last refreshed.",

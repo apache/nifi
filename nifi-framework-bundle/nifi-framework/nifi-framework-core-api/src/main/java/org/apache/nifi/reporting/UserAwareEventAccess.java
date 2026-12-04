@@ -71,7 +71,7 @@ public interface UserAwareEventAccess extends EventAccess {
      * @param groupId group id
      * @param statusReport report
      * @param user user making request
-     * @param recursiveStatusDepth the number of levels deep we should recurse and still include the the processors' statuses, the groups' statuses, etc. in the returned ProcessGroupStatus
+     * @param recursiveStatusDepth the number of levels deep we should recurse and still include the processors' statuses, the groups' statuses, etc. in the returned ProcessGroupStatus
      * @return the component status
      */
     ProcessGroupStatus getGroupStatus(String groupId, RepositoryStatusReport statusReport, NiFiUser user, int recursiveStatusDepth);

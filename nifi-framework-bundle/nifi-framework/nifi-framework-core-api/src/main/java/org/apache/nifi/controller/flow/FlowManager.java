@@ -406,7 +406,7 @@ public interface FlowManager extends ParameterProviderLookup {
     ParameterContextManager getParameterContextManager();
 
     /**
-     * Creates a connector using hte provided information.
+     * Creates a connector using the provided information.
      * @param type the fully qualified class name of the connector
      * @param id the unique ID of the connector
      * @param coordinate the bundle coordinate for this connector

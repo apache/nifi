@@ -72,7 +72,7 @@ public class NarCloseable implements Closeable {
     }
 
     /**
-     * Creates a Closeable object that can be used to to switch to current class
+     * Creates a Closeable object that can be used to switch to current class
      * loader to the framework class loader and will automatically set the
      * ClassLoader back to the previous class loader when closed
      *
