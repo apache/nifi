@@ -24,10 +24,9 @@ import org.apache.nifi.components.connector.components.ProcessGroupFacade;
 import org.apache.nifi.flow.Bundle;
 
 /**
- * The view of the Active flow handed to prepareForFlowEvolution. It delegates to the Active context, except that
- * getBundle() returns the version that built the flow rather than the loaded code. It deliberately does not
- * implement FrameworkFlowContext, so ConnectorInitializationContext.updateFlow rejects it and the hook cannot
- * restructure the pre-upgrade flow.
+ * A view of the Active flow. It delegates to the Active context, except that getBundle() returns the version that
+ * built the flow rather than the loaded code. It deliberately does not implement FrameworkFlowContext, so
+ * ConnectorInitializationContext.updateFlow rejects it and a Connector cannot restructure the flow through it.
  */
 final class PreUpgradeFlowContext implements FlowContext {
     private final FlowContext activeFlowContext;
@@ -36,7 +35,7 @@ final class PreUpgradeFlowContext implements FlowContext {
     /**
      * @param activeFlowContext the live Active context; supplies getRootGroup, getParameterContext,
      *                          getConfigurationContext, and getType
-     * @param preUpgradeBundle the bundle from the authoritative snapshot, returned by getBundle
+     * @param preUpgradeBundle the bundle of the version that built the flow, returned by getBundle
      */
     PreUpgradeFlowContext(final FlowContext activeFlowContext, final Bundle preUpgradeBundle) {
         this.activeFlowContext = activeFlowContext;

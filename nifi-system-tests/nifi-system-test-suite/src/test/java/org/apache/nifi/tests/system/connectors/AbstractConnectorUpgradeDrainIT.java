@@ -86,6 +86,7 @@ public abstract class AbstractConnectorUpgradeDrainIT extends AbstractNarSwapMig
         PREPARATION_UPDATES_PRE_UPGRADE_FLOW("upgrade-drain-preparation-result.txt", "UPDATE_PRE_UPGRADE_FLOW"),
         ACTIVE_FLOW_RETURNS_NULL("upgrade-drain-active-flow.txt", "NULL"),
         ACTIVE_FLOW_THROWS("upgrade-drain-active-flow.txt", "THROW"),
+        PRE_UPGRADE_FLOW_THROWS("upgrade-drain-pre-upgrade-flow.txt", "THROW"),
         APPLY_FAILS("upgrade-drain-apply-fail.txt", "");
 
         private final String fileName;

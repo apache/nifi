@@ -2734,6 +2734,34 @@ public class TestStandardConnectorNode {
         assertSame(persistedGroup, failingNode.getAuthoritativeFlowSnapshot().flow());
     }
 
+    @Test
+    public void testRestorePendingFlowEvolutionRebuildsFlowWhenNoPreUpgradeFlowApplies() throws Exception {
+        final FlowEvolutionHookConnector connector = new FlowEvolutionHookConnector();
+        final StandardConnectorNode connectorNode = createConnectorNode(connector);
+
+        // The Connector supplies no pre-upgrade flow
+        assertFalse(connectorNode.restorePendingFlowEvolution(connectorSavedBy(outgoingSnapshotBundle()), List.of(), List.of()));
+        assertNull(connectorNode.getAuthoritativeFlowSnapshot());
+
+        // The Connector is asked only for a different version of the loaded bundle
+        connector.preUpgradeFlow = new VersionedExternalFlow();
+        final Bundle loadedBundle = new Bundle("org.apache.nifi", "test-standard-connector-node", "1.0.0");
+        final Bundle otherArtifact = new Bundle("org.apache.nifi", "other-connector", "0.9.0");
+        for (final Bundle savedBundle : List.of(loadedBundle, otherArtifact)) {
+            assertFalse(connectorNode.restorePendingFlowEvolution(connectorSavedBy(savedBundle), List.of(), List.of()));
+        }
+
+        // A Connector that already holds its authoritative flow is not asked
+        connectorNode.adoptAuthoritativeSnapshot(flowGroup("current"), null, Map.of(), loadedBundle);
+        assertFalse(connectorNode.restorePendingFlowEvolution(connectorSavedBy(outgoingSnapshotBundle()), List.of(), List.of()));
+    }
+
+    private static VersionedConnector connectorSavedBy(final Bundle bundle) {
+        final VersionedConnector persisted = new VersionedConnector();
+        persisted.setBundle(bundle);
+        return persisted;
+    }
+
     private static VersionedProcessGroup flowGroup(final String name) {
         final VersionedProcessGroup group = new VersionedProcessGroup();
         group.setName(name);
