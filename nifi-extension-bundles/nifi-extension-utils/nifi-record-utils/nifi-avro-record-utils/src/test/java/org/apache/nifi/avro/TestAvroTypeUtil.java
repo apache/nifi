@@ -1307,6 +1307,39 @@ public class TestAvroTypeUtil {
         assertNotNull(actual);
     }
 
+    @Test
+    public void testDefaultNullableArrayValue() {
+        final String schemaText = """
+            {
+              "type": "record",
+              "name": "Example",
+              "namespace": "test",
+              "fields": [
+                {
+                  "name": "M_Manufacturer",
+                  "type": [
+                    {
+                      "type": "array",
+                      "items": "string"
+                    },
+                    "null"
+                  ],
+                  "default": []
+                }
+              ]
+            }
+            """;
+
+        final Schema avroSchema = new Schema.Parser().parse(schemaText);
+        final RecordSchema recordSchema = AvroTypeUtil.createSchema(avroSchema);
+
+        final RecordField field = recordSchema.getField("M_Manufacturer").get();
+
+        assertEquals(RecordFieldType.ARRAY, field.getDataType().getFieldType());
+        assertInstanceOf(Object[].class, field.getDefaultValue());
+        assertArrayEquals(new Object[0], (Object[]) field.getDefaultValue());
+    }
+
     private MapRecord givenRecordContainingNumericMap() {
 
         final Map<String, Object> numberValues = new HashMap<>();
