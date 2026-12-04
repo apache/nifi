@@ -378,7 +378,7 @@ NiFi supports user authentication using a number of configurable protocols and s
 
 Username and password authentication is performed by a 'Login Identity Provider'. The Login Identity Provider is a pluggable mechanism for
 authenticating users via their username/password. Which Login Identity Provider to use is configured in the _nifi.properties_ file.
-Currently NiFi offers username/password with Login Identity Providers options for <<single_user_identity_provider>>, <<ldap_login_identity_provider>> and <<kerberos_login_identity_provider>>.
+Currently NiFi offers username/password with Login Identity Providers options for <<single_user_identity_provider>> and <<ldap_login_identity_provider>>.
 
 The `nifi.login.identity.provider.configuration.file` property specifies the configuration file for Login Identity Providers.  By default, this property is set to `./conf/login-identity-providers.xml`.
 
@@ -508,41 +508,6 @@ The `ldap-provider` has the following properties:
 |`Identity Strategy` | Strategy to identify users. Possible values are `USE_DN` and `USE_USERNAME`. The default functionality if this property is missing is USE_DN in order to retain backward
 compatibility. `USE_DN` will use the full DN of the user entry if possible. `USE_USERNAME` will use the username the user logged in with.
 |`Authentication Expiration` | The duration of how long the user authentication is valid for. If the user never logs out, they will be required to log back in following this duration.
-|==================================================================================================================================================
-
-NOTE: For changes to _nifi.properties_ and _login-identity-providers.xml_ to take effect, NiFi needs to be restarted. If NiFi is clustered, configuration files must be the same on all nodes.
-
-[[kerberos_login_identity_provider]]
-=== Kerberos
-
-NOTE: The Kerberos Provider is deprecated for removal in subsequent releases.
-
-Below is an example and description of configuring a Login Identity Provider that integrates with a Kerberos Key Distribution Center (KDC) to authenticate users.
-
-Set the following in _nifi.properties_ to enable Kerberos username/password authentication:
-
-----
-nifi.security.user.login.identity.provider=kerberos-provider
-----
-
-Modify _login-identity-providers.xml_ to enable the `kerberos-provider`. Here is the sample provided in the file:
-
-----
-<provider>
-    <identifier>kerberos-provider</identifier>
-    <class>org.apache.nifi.kerberos.KerberosProvider</class>
-    <property name="Default Realm">NIFI.APACHE.ORG</property>
-    <property name="Authentication Expiration">12 hours</property>
-</provider>
-----
-
-The `kerberos-provider` has the following properties:
-
-[options="header"]
-|==================================================================================================================================================
-| Property Name | Description
-|`Default Realm` | Default realm to provide when user enters incomplete user principal (i.e. `NIFI.APACHE.ORG`).
-|`Authentication Expiration`| The duration of how long the user authentication is valid for. If the user never logs out, they will be required to log back in following this duration.
 |==================================================================================================================================================
 
 NOTE: For changes to _nifi.properties_ and _login-identity-providers.xml_ to take effect, NiFi needs to be restarted. If NiFi is clustered, configuration files must be the same on all nodes.
@@ -928,8 +893,8 @@ The default AccessPolicyProvider is the FileAccessPolicyProvider, however, you c
 | Property Name | Description
 |`User Group Provider` | The identifier for an User Group Provider defined above that will be used to access users and groups for use in the managed access policies.
 |`Authorizations File` | The file where the FileAccessPolicyProvider will store policies.
-|`Initial Admin Identity` | The identity of an initial admin user that will be granted access to the UI and given the ability to create additional users, groups, and policies. The value of this property could be a DN when using certificates or LDAP, or a Kerberos principal. This property will only be used when there are no other policies defined. If this property is specified then a Legacy Authorized Users File can not be specified. If the property `Initial Admin Group` is specified as well, the initial admin user will be a member of that group, in case the configured user group provider supports updating the group.
-|`Initial Admin Group` | The identity of an initial admin group that will be granted access to the UI and given the ability to create additional users, groups, and policies. The value of this property could be a DN when using certificates or LDAP, or a Kerberos principal. This property will only be used when there are no other policies defined. If this property is specified then a Legacy Authorized Users File can not be specified.
+|`Initial Admin Identity` | The identity of an initial admin user that will be granted access to the UI and given the ability to create additional users, groups, and policies. The value of this property could be a DN when using certificates or LDAP. This property will only be used when there are no other policies defined. If this property is specified then a Legacy Authorized Users File can not be specified. If the property `Initial Admin Group` is specified as well, the initial admin user will be a member of that group, in case the configured user group provider supports updating the group.
+|`Initial Admin Group` | The identity of an initial admin group that will be granted access to the UI and given the ability to create additional users, groups, and policies. The value of this property could be a DN when using certificates or LDAP. This property will only be used when there are no other policies defined. If this property is specified then a Legacy Authorized Users File can not be specified.
 |`Legacy Authorized Users File` | The full path to an existing _authorized-users.xml_ that will be automatically converted to the new authorizations model. If this property is specified then an Initial Admin Identity or Initial Admin Group can not be specified, and this property will only be used when there are no other users, groups, and policies defined.
 |`Node Identity` | The identity of a NiFi cluster node. When clustered, a property for each node should be defined, so that every node knows about every other node. If not clustered these properties can be ignored. The name of each property must be unique, for example for a three node cluster: "Node Identity A", "Node Identity B", "Node Identity C" or "Node Identity 1", "Node Identity 2", "Node Identity 3"
 |`Node Group` | The name of a group containing NiFi cluster nodes. The typical use for this is when nodes are dynamically added/removed from the cluster.
@@ -976,7 +941,7 @@ NOTE: Any identity mapping rules specified in _nifi.properties_ will also be app
 [[initial-admin-identity]]
 ==== Initial Admin Identity  (New NiFi Instance)
 
-If you are setting up a secured NiFi instance for the first time, you must manually designate an “Initial Admin Identity” in the _authorizers.xml_ file.  This initial admin user is granted access to the UI and given the ability to create additional users, groups, and policies. The value of this property could be a DN (when using certificates or LDAP) or a Kerberos principal.  If you are the NiFi administrator, add yourself as the “Initial Admin Identity”.
+If you are setting up a secured NiFi instance for the first time, you must manually designate an “Initial Admin Identity” in the _authorizers.xml_ file.  This initial admin user is granted access to the UI and given the ability to create additional users, groups, and policies. The value of this property could be a DN (when using certificates or LDAP).  If you are the NiFi administrator, add yourself as the “Initial Admin Identity”.
 Alternatively, specifying an “Initial Admin Group” grants administrative access to a group of users, mitigating dependence on a single person or the need for a shared account.
 
 After you have edited and saved the _authorizers.xml_ file, restart NiFi.  The “Initial Admin Identity” user and administrative policies are added to the _users.xml_ and _authorizations.xml_ files during restart. Once NiFi starts, the “Initial Admin Identity” user is able to access the UI and begin managing users, groups, and policies.
@@ -1009,38 +974,6 @@ Here is an example LDAP entry using the name John Smith:
         <property name="User Group Provider">file-user-group-provider</property>
         <property name="Authorizations File">./conf/authorizations.xml</property>
         <property name="Initial Admin Identity">cn=John Smith,ou=people,dc=example,dc=com</property>
-        <property name="Legacy Authorized Users File"></property>
-
-        <property name="Node Identity 1"></property>
-    </accessPolicyProvider>
-    <authorizer>
-        <identifier>managed-authorizer</identifier>
-        <class>org.apache.nifi.authorization.StandardManagedAuthorizer</class>
-        <property name="Access Policy Provider">file-access-policy-provider</property>
-    </authorizer>
-</authorizers>
-----
-
-===== File-based (Kerberos Authentication)
-
-Here is an example Kerberos entry using the name John Smith and realm `NIFI.APACHE.ORG`:
-
-----
-<authorizers>
-    <userGroupProvider>
-        <identifier>file-user-group-provider</identifier>
-        <class>org.apache.nifi.authorization.FileUserGroupProvider</class>
-        <property name="Users File">./conf/users.xml</property>
-        <property name="Legacy Authorized Users File"></property>
-
-        <property name="Initial User Identity 1">johnsmith@NIFI.APACHE.ORG</property>
-    </userGroupProvider>
-    <accessPolicyProvider>
-        <identifier>file-access-policy-provider</identifier>
-        <class>org.apache.nifi.authorization.FileAccessPolicyProvider</class>
-        <property name="User Group Provider">file-user-group-provider</property>
-        <property name="Authorizations File">./conf/authorizations.xml</property>
-        <property name="Initial Admin Identity">johnsmith@NIFI.APACHE.ORG</property>
         <property name="Legacy Authorized Users File"></property>
 
         <property name="Node Identity 1"></property>
