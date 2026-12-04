@@ -51,7 +51,10 @@ import org.apache.nifi.authorization.AuthorizeControllerServiceReference;
 import org.apache.nifi.authorization.AuthorizeFlowUpdate;
 import org.apache.nifi.authorization.AuthorizeParameterProviders;
 import org.apache.nifi.authorization.AuthorizeParameterReference;
+import org.apache.nifi.authorization.Authorizer;
+import org.apache.nifi.authorization.ComponentAuthorizable;
 import org.apache.nifi.authorization.ConnectionAuthorizable;
+import org.apache.nifi.authorization.ConnectorManagedAuthorizableLookup;
 import org.apache.nifi.authorization.ProcessGroupAuthorizable;
 import org.apache.nifi.authorization.RequestAction;
 import org.apache.nifi.authorization.SnippetAuthorizable;
@@ -145,9 +148,10 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
-import java.util.stream.Collectors;
+import java.util.function.Supplier;
 
 /**
  * RESTful endpoint for managing a Group.
@@ -3056,7 +3060,7 @@ public class ProcessGroupResource extends FlowUpdateResource<ProcessGroupImportE
                     AuthorizeParameterProviders.authorizeUnresolvedParameterProviders(unresolvedParameterProviders, authorizer, lookup, user);
 
                     // if the pasted content contains instance ids, ensure the user can read those instances since sensitive values will be copied over
-                    authorizeInstanceIds(versionedProcessGroup, lookup);
+                    authorizeInstanceIds(versionedProcessGroup, lookup, authorizer, user);
                 },
                 () -> serviceFacade.verifyComponentTypes(versionedProcessGroup),
                 (revision, requestPasteRequestEntity) -> {
@@ -3238,35 +3242,46 @@ public class ProcessGroupResource extends FlowUpdateResource<ProcessGroupImportE
 
     /**
      * For the specified versioned process group, identify any versioned processors or services that contain an
-     * instance id. If that instance id, identifies a local processor or service, ensure the user has permissions
+     * instance id. If that instance id identifies a local processor or service, ensure the user has permissions
      * to READ the local instance. This is needed because sensitive properties from the local processor or service
      * will be copied into the new components as part of the paste action.
+     * <p>
+     * Instance identifiers are resolved across the entire flow, in the same way as when copying sensitive properties.
+     * This includes Controller Services defined at the Controller level and components managed by Connectors, which
+     * are not descendants of the root Process Group.
      *
      * @param group the versioned group
      * @param lookup the authorizable lookup
+     * @param authorizer the authorizer
+     * @param user the user requesting the paste
      */
-    private void authorizeInstanceIds(final VersionedProcessGroup group, final AuthorizableLookup lookup) {
-        final Set<String> processorInstanceIds = group.getProcessors().stream()
+    static void authorizeInstanceIds(final VersionedProcessGroup group, final AuthorizableLookup lookup, final Authorizer authorizer, final NiFiUser user) {
+        final ConnectorManagedAuthorizableLookup flowLookup = lookup.forConnectorManagedFlow();
+
+        group.getProcessors().stream()
                 .map(VersionedComponent::getInstanceIdentifier)
                 .filter(Objects::nonNull)
-                .collect(Collectors.toSet());
+                .distinct()
+                .forEach(instanceId -> findInstance(() -> flowLookup.getProcessor(instanceId))
+                        .ifPresent(processor -> processor.getAuthorizable().authorize(authorizer, RequestAction.READ, user)));
 
-        lookup.getRootProcessGroup().getEncapsulatedProcessors(ca -> processorInstanceIds.contains(ca.getIdentifier())).forEach(ca -> {
-            ca.getAuthorizable().authorize(authorizer, RequestAction.READ, NiFiUserUtils.getNiFiUser());
-        });
-
-        final Set<String> serviceInstanceIds = group.getControllerServices().stream()
+        group.getControllerServices().stream()
                 .map(VersionedComponent::getInstanceIdentifier)
                 .filter(Objects::nonNull)
-                .collect(Collectors.toSet());
+                .distinct()
+                .forEach(instanceId -> findInstance(() -> flowLookup.getControllerService(instanceId))
+                        .ifPresent(service -> service.getAuthorizable().authorize(authorizer, RequestAction.READ, user)));
 
-        lookup.getRootProcessGroup().getEncapsulatedControllerServices(ca -> serviceInstanceIds.contains(ca.getIdentifier())).forEach(ca -> {
-            ca.getAuthorizable().authorize(authorizer, RequestAction.READ, NiFiUserUtils.getNiFiUser());
-        });
+        group.getProcessGroups().forEach(childGroup -> authorizeInstanceIds(childGroup, lookup, authorizer, user));
+    }
 
-        group.getProcessGroups().forEach(cpg -> {
-            authorizeInstanceIds(cpg, lookup);
-        });
+    private static Optional<ComponentAuthorizable> findInstance(final Supplier<ComponentAuthorizable> instanceLookup) {
+        try {
+            return Optional.of(instanceLookup.get());
+        } catch (final ResourceNotFoundException e) {
+            // Instance not found locally so no sensitive properties will be copied
+            return Optional.empty();
+        }
     }
 
     /**
