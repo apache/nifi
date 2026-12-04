@@ -765,10 +765,7 @@ describe('ConnectorControllerServicesEffects', () => {
 
             await firstValueFrom(effects.openConfigureConnectorControllerServiceDialog$);
 
-            expect(closeOnExit).toHaveBeenCalledWith(
-                mockDialog.open.mock.results[0].value,
-                ErrorContextKey.CONTROLLER_SERVICES
-            );
+            expect(closeOnExit).toHaveBeenCalledWith(mockDialog.open.mock.results[0].value);
         });
 
         it('should open the editable dialog and wire verification, save, and the verification reset on close', async () => {

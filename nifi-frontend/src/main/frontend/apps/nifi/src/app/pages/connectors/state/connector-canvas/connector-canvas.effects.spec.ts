@@ -462,10 +462,7 @@ describe('ConnectorCanvasEffects', () => {
             effects.openCreateConnectionDialog$.subscribe();
 
             stream.next(action);
-            expect(closeOnExit).toHaveBeenCalledWith(
-                mockDialog.open.mock.results[0].value,
-                ErrorContextKey.CONNECTOR_CANVAS
-            );
+            expect(closeOnExit).toHaveBeenCalledWith(mockDialog.open.mock.results[0].value);
             const instance = mockDialog.open.mock.results[0].value.componentInstance;
             expect(await firstValueFrom(instance.saving$)).toBe(false);
             expect(await firstValueFrom(instance.breadcrumbs$)).toBeNull();
@@ -793,7 +790,7 @@ describe('ConnectorCanvasEffects', () => {
 
             effects.openReconnectConnectionDialog$.subscribe();
 
-            expect(closeOnExit).toHaveBeenCalledWith(mockDialogRef, ErrorContextKey.CONNECTOR_CANVAS);
+            expect(closeOnExit).toHaveBeenCalledWith(mockDialogRef);
         });
 
         it('persists the selected port and keeps the previous destination', async () => {
@@ -3857,7 +3854,7 @@ describe('ConnectorCanvasEffects', () => {
 
             (effects as unknown as Record<string, Observable<unknown>>)[effect].subscribe();
 
-            expect(closeOnExit).toHaveBeenCalledWith(mockDialogRef, ErrorContextKey.CONNECTOR_CANVAS);
+            expect(closeOnExit).toHaveBeenCalledWith(mockDialogRef);
         });
 
         it('creates a processor from the processor dialog', async () => {

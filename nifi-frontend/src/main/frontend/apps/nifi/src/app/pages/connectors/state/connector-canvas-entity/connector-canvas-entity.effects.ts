@@ -20,9 +20,10 @@ import { Actions, createEffect, ofType } from '@ngrx/effects';
 import { concatLatestFrom } from '@ngrx/operators';
 import { Store } from '@ngrx/store';
 import { MatDialog } from '@angular/material/dialog';
-import { catchError, filter, map, of, switchMap, take, tap } from 'rxjs';
+import { MatSnackBar, MatSnackBarRef, TextOnlySnackBar } from '@angular/material/snack-bar';
+import { catchError, distinctUntilChanged, filter, map, of, pairwise, startWith, switchMap, take, tap } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
-import { SMALL_DIALOG, YesNoDialog } from '@nifi/shared';
+import { ConnectorEntity, isConnectorInTroubleshooting, SMALL_DIALOG, YesNoDialog } from '@nifi/shared';
 import { ConnectorService } from '../../service/connector.service';
 import { ErrorHelper } from '../../../../service/error-helper.service';
 import * as ErrorActions from '../../../../state/error/error.actions';
@@ -31,6 +32,7 @@ import * as ConnectorCanvasActions from '../connector-canvas/connector-canvas.ac
 import {
     selectConnectorCanvasPermissions,
     selectConnectorIdFromRoute,
+    selectProcessGroupIdFromRoute,
     selectRefreshRpgDetails
 } from '../connector-canvas/connector-canvas.selectors';
 import { setConfiguration } from '../../../../state/canvas-ui/canvas-ui.actions';
@@ -59,6 +61,8 @@ export class ConnectorCanvasEntityEffects {
     private connectorService = inject(ConnectorService);
     private errorHelper = inject(ErrorHelper);
     private dialog = inject(MatDialog);
+    private snackBar = inject(MatSnackBar);
+    private troubleshootingExitSnackBar: MatSnackBarRef<TextOnlySnackBar> | null = null;
 
     /**
      * Refresh the connector entity alongside every flow load.
@@ -113,6 +117,59 @@ export class ConnectorCanvasEntityEffects {
             })),
             filter(({ canEdit, currentCanEdit }) => canEdit !== currentCanEdit),
             map(({ canEdit }) => setConfiguration({ configuration: { features: { canEdit, canSelect: true } } }))
+        )
+    );
+
+    /**
+     * Troubleshooting entries and exits of the retained connector. Each success samples the
+     * entity retained by the reducer, so rejected stale responses produce the same reference and
+     * are suppressed before edge detection. A change of connector is a fresh start and is never
+     * treated as an entry or exit.
+     */
+    private readonly troubleshootingEdges$ = this.actions$.pipe(
+        ofType(loadConnectorEntitySuccess),
+        concatLatestFrom(() => this.store.select(selectConnectorCanvasEntity)),
+        map(([, connectorEntity]) => connectorEntity),
+        filter((connectorEntity): connectorEntity is ConnectorEntity => connectorEntity !== null),
+        distinctUntilChanged(),
+        startWith(null as ConnectorEntity | null),
+        pairwise(),
+        filter(([previous, current]) => previous !== null && current !== null && previous.id === current.id),
+        map(([previous, current]) => ({
+            wasTroubleshooting: isConnectorInTroubleshooting(previous!),
+            isTroubleshooting: isConnectorInTroubleshooting(current!)
+        }))
+    );
+
+    /**
+     * Reloads the flow when the connector leaves troubleshooting and tells the user why the
+     * canvas refreshed. The notice stays until dismissed, or until the connector enters
+     * troubleshooting again, so it does not cover the troubleshooting banner.
+     */
+    troubleshootingExit$ = createEffect(() =>
+        this.troubleshootingEdges$.pipe(
+            filter(({ wasTroubleshooting, isTroubleshooting }) => wasTroubleshooting !== isTroubleshooting),
+            tap(({ isTroubleshooting }) => {
+                if (isTroubleshooting) {
+                    this.troubleshootingExitSnackBar?.dismiss();
+                    this.troubleshootingExitSnackBar = null;
+                }
+            }),
+            filter(({ isTroubleshooting }) => !isTroubleshooting),
+            concatLatestFrom(() => [
+                this.store.select(selectConnectorIdFromRoute),
+                this.store.select(selectProcessGroupIdFromRoute)
+            ]),
+            filter(([, connectorId, processGroupId]) => !!connectorId && !!processGroupId),
+            tap(() => {
+                this.troubleshootingExitSnackBar = this.snackBar.open(
+                    'The troubleshooting session has ended. The flow was refreshed.',
+                    'Dismiss'
+                );
+            }),
+            map(([, connectorId, processGroupId]) =>
+                ConnectorCanvasActions.loadConnectorFlow({ connectorId: connectorId!, processGroupId: processGroupId! })
+            )
         )
     );
 

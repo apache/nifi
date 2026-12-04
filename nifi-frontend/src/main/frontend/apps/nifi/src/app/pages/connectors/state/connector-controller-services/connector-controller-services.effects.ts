@@ -279,10 +279,7 @@ export class ConnectorControllerServicesEffects {
                         data: enrichedRequest,
                         id: serviceId
                     });
-                    this.troubleshootingDialogs.closeOnTroubleshootingExit(
-                        dialogRef,
-                        ErrorContextKey.CONTROLLER_SERVICES
-                    );
+                    this.troubleshootingDialogs.closeOnTroubleshootingExit(dialogRef);
 
                     const instance = dialogRef.componentInstance;
 

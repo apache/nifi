@@ -20,32 +20,23 @@ import { MatDialogRef } from '@angular/material/dialog';
 import { Subscription, distinctUntilChanged, filter, map, pairwise, startWith, take } from 'rxjs';
 import { Store } from '@ngrx/store';
 import { ConnectorEntity, isConnectorInTroubleshooting } from '@nifi/shared';
-import { ErrorContextKey } from '../../../state/error';
-import * as ErrorActions from '../../../state/error/error.actions';
 import { selectConnectorCanvasEntity } from '../state/connector-canvas-entity/connector-canvas-entity.selectors';
-
-export const TROUBLESHOOTING_ENDED_MESSAGE = 'Troubleshooting ended. Unsaved changes were discarded.';
-
-interface TrackedDialog {
-    dialogRef: MatDialogRef<unknown>;
-    bannerContext: ErrorContextKey;
-}
 
 /**
  * Closes dialogs that modify the Connector's flow once the Connector leaves troubleshooting,
- * since the framework rejects modifications outside of it. All tracked dialogs close together
- * and a single banner explains why, in the context of the page the first dialog was opened on.
+ * since the framework rejects modifications outside of it. All tracked dialogs close together;
+ * the exit toast posted by `ConnectorCanvasEntityEffects` tells the user why.
  * Dialogs are only offered while troubleshooting, so a dialog registered after the Connector
  * already left troubleshooting closes immediately.
  */
 @Injectable({ providedIn: 'root' })
 export class TroubleshootingDialogsService {
     private readonly store = inject(Store);
-    private readonly trackedDialogs: TrackedDialog[] = [];
+    private readonly trackedDialogs: MatDialogRef<unknown>[] = [];
     private exitSubscription: Subscription | null = null;
 
-    closeOnTroubleshootingExit(dialogRef: MatDialogRef<unknown>, bannerContext: ErrorContextKey): void {
-        this.trackedDialogs.push({ dialogRef, bannerContext });
+    closeOnTroubleshootingExit(dialogRef: MatDialogRef<unknown>): void {
+        this.trackedDialogs.push(dialogRef);
         dialogRef
             .afterClosed()
             .pipe(take(1))
@@ -71,7 +62,7 @@ export class TroubleshootingDialogsService {
     }
 
     private untrack(dialogRef: MatDialogRef<unknown>): void {
-        const index = this.trackedDialogs.findIndex((tracked) => tracked.dialogRef === dialogRef);
+        const index = this.trackedDialogs.indexOf(dialogRef);
         if (index < 0) {
             return;
         }
@@ -84,19 +75,7 @@ export class TroubleshootingDialogsService {
     private closeTrackedDialogs(): void {
         const closing = this.trackedDialogs.splice(0);
         this.stopWatching();
-        if (closing.length === 0) {
-            return;
-        }
-
-        closing.forEach(({ dialogRef }) => dialogRef.close());
-        this.store.dispatch(
-            ErrorActions.addBannerError({
-                errorContext: {
-                    errors: [TROUBLESHOOTING_ENDED_MESSAGE],
-                    context: closing[0].bannerContext
-                }
-            })
-        );
+        closing.forEach((dialogRef) => dialogRef.close());
     }
 
     private stopWatching(): void {

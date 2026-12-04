@@ -1450,7 +1450,7 @@ export class ConnectorCanvasEffects {
      * the framework rejects modifications outside of it.
      */
     private closeOnTroubleshootingExit(dialogRef: MatDialogRef<unknown>): void {
-        this.troubleshootingDialogs.closeOnTroubleshootingExit(dialogRef, ErrorContextKey.CONNECTOR_CANVAS);
+        this.troubleshootingDialogs.closeOnTroubleshootingExit(dialogRef);
     }
 
     /**
