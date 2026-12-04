@@ -377,6 +377,7 @@ class ConsumeKafkaTest {
         assertTrue(runner.getGaugeValues(KafkaMetricName.RECORDS_CONSUMER_LAG.getMetricName(), firstAttributes).stream().allMatch(value -> value == FIRST_PARTITION_LAG));
         assertTrue(runner.getGaugeValues(KafkaMetricName.RECORDS_CONSUMER_LAG.getMetricName(), secondAttributes).stream().allMatch(value -> value == SECOND_PARTITION_LAG));
         runner.assertTransferCount(ConsumeKafka.SUCCESS, 2);
+        assertFalse(runner.isYieldCalled());
     }
 
     @Test
@@ -394,6 +395,21 @@ class ConsumeKafkaTest {
         assertTrue(runner.getGaugeValues(KafkaMetricName.RECORDS_CONSUMER_LAG.getMetricName(), firstAttributes).isEmpty());
         runner.assertTransferCount(ConsumeKafka.SUCCESS, 0);
         assertNull(runner.getCounterValue(KafkaMetricName.RECORDS_CONSUMED.getMetricName(), firstAttributes));
+    }
+
+    @Test
+    public void testOnTriggerYieldsWhenNoRecordsConsumed() throws InitializationException {
+        setConnectionService();
+        configureProcessor();
+        runner.setProperty(ConsumeKafka.MAX_UNCOMMITTED_TIME, "1 ms");
+        when(kafkaConnectionService.getBrokerUri()).thenReturn(BROKER_URI);
+        when(kafkaConnectionService.getConsumerService(any())).thenReturn(kafkaConsumerService);
+        when(kafkaConsumerService.poll(any(Duration.class))).thenReturn(List.of());
+
+        runner.run();
+
+        runner.assertTransferCount(ConsumeKafka.SUCCESS, 0);
+        assertTrue(runner.isYieldCalled());
     }
 
     @Test
