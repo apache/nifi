@@ -63,18 +63,18 @@ import java.util.concurrent.atomic.AtomicInteger;
 @SideEffectFree
 @Tags({"split", "email"})
 @InputRequirement(Requirement.INPUT_REQUIRED)
-@CapabilityDescription("Using the FlowFile content as source of data, extract header from an RFC compliant  email file adding the relevant attributes to the FlowFile. " +
-        "This processor does not perform extensive RFC validation but still requires a bare minimum compliance with RFC 2822")
+@CapabilityDescription("Extracts headers from an RFC-compliant email file using the FlowFile content as the source of data and adds the relevant attributes to the FlowFile. " +
+        "This processor does not perform extensive RFC validation but still requires a minimum level of compliance with RFC 2822")
 @WritesAttributes({
         @WritesAttribute(attribute = "email.headers.bcc.*", description = "Each individual BCC recipient (if available)"),
         @WritesAttribute(attribute = "email.headers.cc.*", description = "Each individual CC recipient (if available)"),
-        @WritesAttribute(attribute = "email.headers.from.*", description = "Each individual mailbox contained in the From  of the Email (array as per RFC-2822)"),
+        @WritesAttribute(attribute = "email.headers.from.*", description = "Each individual mailbox contained in the From field of the email (array as per RFC 2822)"),
         @WritesAttribute(attribute = "email.headers.message-id", description = "The value of the Message-ID header (if available)"),
         @WritesAttribute(attribute = "email.headers.received_date", description = "The Received-Date of the message (if available)"),
         @WritesAttribute(attribute = "email.headers.sent_date", description = "Date the message was sent"),
         @WritesAttribute(attribute = "email.headers.subject", description = "Subject of the message (if available)"),
         @WritesAttribute(attribute = "email.headers.to.*", description = "Each individual TO recipient (if available)"),
-        @WritesAttribute(attribute = "email.attachment_count", description = "Number of attachments of the message")})
+        @WritesAttribute(attribute = "email.attachment_count", description = "Number of attachments in the message")})
 
 public class ExtractEmailHeaders extends AbstractProcessor {
     public static final String EMAIL_HEADER_BCC = "email.headers.bcc";

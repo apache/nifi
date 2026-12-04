@@ -76,7 +76,7 @@ import static org.apache.nifi.flowfile.attributes.FragmentAttributes.SEGMENT_ORI
 @CapabilityDescription("This processor splits a multi sheet Microsoft Excel spreadsheet into multiple Microsoft Excel spreadsheets where each sheet from the original" +
         " file is converted to an individual spreadsheet in its own flow file. This processor is capable of processing both password and non password protected" +
         " modern XLSX and older XLS Excel spreadsheets." +
-        " Please note all original cell styles are copied and formulas are removed leaving only the calculated values." +
+        " Please note that all original cell styles are copied and formulas are removed, leaving only the calculated values." +
         " Even a single sheet Microsoft Excel spreadsheet is converted to its own flow file with all the original cell styles copied and formulas removed."
 )
 @WritesAttributes({

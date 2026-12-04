@@ -42,7 +42,7 @@ public class ExternalHazelcastCacheManager extends IMapBasedHazelcastCacheManage
 
     public static final PropertyDescriptor HAZELCAST_SERVER_ADDRESS = new PropertyDescriptor.Builder()
             .name("Hazelcast Server Address")
-            .description("Addresses of one or more the Hazelcast instances, using {host:port} format, separated by comma.")
+            .description("Addresses of one or more Hazelcast instances, using the format {host:port}, separated by commas.")
             .required(true)
             .addValidator(StandardValidators.HOSTNAME_PORT_LIST_VALIDATOR)
             .expressionLanguageSupported(ExpressionLanguageScope.ENVIRONMENT)

@@ -154,12 +154,12 @@ public class EnrichGraphRecord extends AbstractGraphExecutor {
 
     public static final Relationship ORIGINAL = new Relationship.Builder()
             .name("original")
-            .description("Original FlowFiles that successfully interacted with graph server.")
+            .description("Original FlowFiles that successfully interacted with the graph server.")
             .build();
 
     public static final Relationship FAILURE = new Relationship.Builder()
             .name("failure")
-            .description("FlowFiles that fail to interact with graph server.")
+            .description("FlowFiles that fail to interact with the graph server.")
             .build();
 
     public static final Relationship RESPONSE = new Relationship.Builder()

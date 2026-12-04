@@ -124,7 +124,7 @@ public abstract class AbstractPutHDFSRecord extends AbstractHadoopProcessor {
 
     public static final Relationship REL_FAILURE = new Relationship.Builder()
             .name("failure")
-            .description("FlowFiles that could not be processed due to issue that cannot be retried are transferred to this relationship")
+            .description("FlowFiles that could not be processed due to an issue that cannot be retried are transferred to this relationship")
             .build();
 
     public static final String RECORD_COUNT_ATTR = "record.count";

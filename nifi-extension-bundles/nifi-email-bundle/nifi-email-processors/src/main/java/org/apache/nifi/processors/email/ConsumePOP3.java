@@ -27,8 +27,8 @@ import org.springframework.integration.mail.inbound.Pop3MailReceiver;
 import java.util.List;
 
 @InputRequirement(Requirement.INPUT_FORBIDDEN)
-@CapabilityDescription("Consumes messages from Email Server using POP3 protocol. "
-        + "The raw-bytes of each received email message are written as contents of the FlowFile")
+@CapabilityDescription("Consumes messages from an email server using the POP3 protocol. "
+        + "The raw bytes of each received email message are written to the FlowFile as its content.")
 @Tags({ "Email", "POP3", "Get", "Ingest", "Ingress", "Message", "Consume" })
 public class ConsumePOP3 extends AbstractEmailProcessor<Pop3MailReceiver> {
 
