@@ -84,14 +84,14 @@ import static org.apache.nifi.web.client.api.HttpResponseStatus.OK;
 @Tags({"zendesk, ticket"})
 @CapabilityDescription("Create Zendesk tickets using the Zendesk API.")
 @DynamicProperty(
-        name = "The path in the request object to add. The value needs be a valid JsonPointer.",
+        name = "The path in the request object to add. The value needs to be a valid JsonPointer.",
         value = "The path in the incoming record to get the value from.",
         expressionLanguageScope = ExpressionLanguageScope.FLOWFILE_ATTRIBUTES,
         description = "Additional property to be added to the Zendesk request object.")
 @WritesAttributes({
         @WritesAttribute(attribute = RECORD_COUNT_ATTRIBUTE_NAME, description = "The number of records processed."),
-        @WritesAttribute(attribute = ERROR_CODE_ATTRIBUTE_NAME, description = "The error code of from the response."),
-        @WritesAttribute(attribute = ERROR_MESSAGE_ATTRIBUTE_NAME, description = "The error message of from the response.")})
+        @WritesAttribute(attribute = ERROR_CODE_ATTRIBUTE_NAME, description = "The error code from the response."),
+        @WritesAttribute(attribute = ERROR_MESSAGE_ATTRIBUTE_NAME, description = "The error message from the response.")})
 public class PutZendeskTicket extends AbstractZendesk {
 
     static final String ERROR_CODE_ATTRIBUTE_NAME = "error.code";
@@ -140,7 +140,7 @@ public class PutZendeskTicket extends AbstractZendesk {
 
     public static final Relationship REL_FAILURE = new Relationship.Builder()
             .name("failure")
-            .description("A FlowFile is routed to this relationship if the operation failed and retrying the operation will also fail, such as an invalid data or schema.")
+            .description("A FlowFile is routed to this relationship if the operation failed and retrying the operation will also fail, such as invalid data or an invalid schema.")
             .build();
 
     public static final Set<Relationship> RELATIONSHIPS = Set.of(

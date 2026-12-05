@@ -51,7 +51,7 @@ public class SiteToSiteUtils {
 
     public static final PropertyDescriptor DESTINATION_URL = new PropertyDescriptor.Builder()
             .name("Destination URL")
-            .description("The URL of the destination NiFi instance or, if clustered, a comma-separated list of address in the format "
+            .description("The URL of the destination NiFi instance or, if clustered, a comma-separated list of addresses in the format "
                     + "of http(s)://host:port/nifi. This destination URL will only be used to initiate the Site-to-Site connection. The "
                     + "data sent by this reporting task will be load-balanced on all the nodes of the destination (if clustered).")
             .required(true)
@@ -88,7 +88,7 @@ public class SiteToSiteUtils {
             .build();
     public static final PropertyDescriptor TIMEOUT = new PropertyDescriptor.Builder()
             .name("Communications Timeout")
-            .description("Specifies how long to wait to a response from the destination before deciding that an error has occurred and canceling the transaction")
+            .description("Specifies how long to wait for a response from the destination before deciding that an error has occurred and canceling the transaction")
             .required(true)
             .defaultValue("30 secs")
             .addValidator(StandardValidators.TIME_PERIOD_VALIDATOR)

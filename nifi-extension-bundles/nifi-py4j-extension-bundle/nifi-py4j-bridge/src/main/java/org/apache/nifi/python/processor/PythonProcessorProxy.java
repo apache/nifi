@@ -68,7 +68,7 @@ public abstract class PythonProcessorProxy<T extends PythonProcessor> extends Ab
         .build();
     protected static final Relationship REL_FAILURE = new Relationship.Builder()
         .name("failure")
-        .description("The original FlowFile will be routed to this relationship if it unable to be transformed for some reason")
+        .description("The original FlowFile will be routed to this relationship if it is unable to be transformed for some reason")
         .build();
     private static final Set<Relationship> implicitRelationships = Set.of(
         REL_ORIGINAL,
