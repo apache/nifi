@@ -2759,7 +2759,7 @@ describe('ConnectorCanvasEffects', () => {
 
         it('runs once and terminates threads through FlowService', async () => {
             const { effects, actions$, mockFlowService } = await setup();
-            const runOnceRequest = { id: 'proc-1', revision: { version: 1 } };
+            const runOnceRequest = { id: 'proc-1', type: ComponentType.Processor, revision: { version: 1 } };
             const terminateRequest = { id: 'proc-1', uri: '/processors/proc-1' };
 
             actions$(of(ConnectorCanvasActions.runOnceComponent({ request: runOnceRequest })));

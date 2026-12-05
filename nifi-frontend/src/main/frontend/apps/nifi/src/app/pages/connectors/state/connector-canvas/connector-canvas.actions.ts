@@ -589,7 +589,7 @@ export const runOnceComponent = createAction(
 );
 export const runOnceComponentSuccess = createAction(
     '[Connector Canvas] Run Once Component Success',
-    props<{ componentId: string; component: ProcessorEntity }>()
+    props<{ componentId: string; componentType: ComponentType; component: ProcessorEntity | PortEntity }>()
 );
 export const runOnceComponentFailure = createAction(
     '[Connector Canvas] Run Once Component Failure',

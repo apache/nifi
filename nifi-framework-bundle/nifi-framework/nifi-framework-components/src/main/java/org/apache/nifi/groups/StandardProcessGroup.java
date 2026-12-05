@@ -1907,6 +1907,33 @@ public final class StandardProcessGroup implements ProcessGroup {
     }
 
     @Override
+    public Future<Void> runPortOnce(final Port port, final Callable<Future<Void>> stopCallback) {
+        readLock.lock();
+        try {
+            if (getInputPort(port.getIdentifier()) == null && getOutputPort(port.getIdentifier()) == null) {
+                throw new IllegalStateException("Port " + port.getIdentifier() + " is not a member of this Process Group");
+            }
+
+            if (port instanceof PublicPort) {
+                throw new IllegalStateException("Port " + port.getIdentifier() + " cannot be run once because it allows remote access");
+            }
+
+            verifyCanStart(port);
+
+            final ScheduledState state = port.getScheduledState();
+            if (state == ScheduledState.DISABLED) {
+                throw new IllegalStateException("Port " + port.getIdentifier() + " is disabled");
+            } else if (state == ScheduledState.RUNNING || state == ScheduledState.RUN_ONCE) {
+                throw new IllegalStateException("Port " + port.getIdentifier() + " is already running");
+            }
+
+            return scheduler.runPortOnce(port, stopCallback);
+        } finally {
+            readLock.unlock();
+        }
+    }
+
+    @Override
     public void startFunnel(final Funnel funnel) {
         readLock.lock();
         try {

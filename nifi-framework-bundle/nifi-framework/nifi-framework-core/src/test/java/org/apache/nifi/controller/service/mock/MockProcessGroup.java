@@ -246,6 +246,11 @@ public class MockProcessGroup implements ProcessGroup {
     }
 
     @Override
+    public Future<Void> runPortOnce(final Port port, final Callable<Future<Void>> stopCallback) {
+        return CompletableFuture.completedFuture(null);
+    }
+
+    @Override
     public void startFunnel(final Funnel funnel) {
 
     }

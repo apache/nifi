@@ -29,6 +29,7 @@ import org.apache.nifi.components.validation.ValidationTrigger;
 import org.apache.nifi.components.validation.VerifiableComponentFactory;
 import org.apache.nifi.connectable.Connectable;
 import org.apache.nifi.connectable.Funnel;
+import org.apache.nifi.connectable.Port;
 import org.apache.nifi.controller.AbstractControllerService;
 import org.apache.nifi.controller.ConfigurationContext;
 import org.apache.nifi.controller.ExtensionBuilder;
@@ -57,6 +58,7 @@ import org.apache.nifi.controller.service.StandardConfigurationContext;
 import org.apache.nifi.controller.service.StandardControllerServiceProvider;
 import org.apache.nifi.controller.service.mock.MockProcessGroup;
 import org.apache.nifi.engine.FlowEngine;
+import org.apache.nifi.flow.ExecutionEngine;
 import org.apache.nifi.groups.ProcessGroup;
 import org.apache.nifi.lifecycle.ProcessorStopLifecycleMethods;
 import org.apache.nifi.logging.ComponentLog;
@@ -97,6 +99,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -123,11 +126,13 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anySet;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -919,6 +924,86 @@ public class TestStandardProcessScheduler {
         Reference.reachabilityFence(retainedFactory);
 
         harness.scheduler().shutdown();
+    }
+
+    @Test
+    public void testRunPortOnceSchedulesPortOnce() {
+        final SchedulingAgent schedulingAgent = mock(SchedulingAgent.class);
+        scheduler.setSchedulingAgent(SchedulingStrategy.TIMER_DRIVEN, schedulingAgent);
+
+        final Port port = createMockPort(ScheduledState.STOPPED, true, ExecutionEngine.STANDARD);
+        final Callable<Future<Void>> stopCallback = () -> CompletableFuture.completedFuture(null);
+
+        final Future<Void> future = scheduler.runPortOnce(port, stopCallback);
+
+        assertTrue(future.isDone());
+        verify(port).onSchedulingRunOnce();
+        verify(schedulingAgent).scheduleOnce(eq(port), any(LifecycleState.class), eq(stopCallback));
+        assertEquals(ScheduledState.STOPPED, port.getScheduledState());
+    }
+
+    @Test
+    public void testRunPortOnceRejectsDisabledPort() {
+        final SchedulingAgent schedulingAgent = mock(SchedulingAgent.class);
+        scheduler.setSchedulingAgent(SchedulingStrategy.TIMER_DRIVEN, schedulingAgent);
+
+        final Port port = createMockPort(ScheduledState.DISABLED, true, ExecutionEngine.STANDARD);
+
+        assertThrows(IllegalStateException.class, () -> scheduler.runPortOnce(port, () -> CompletableFuture.completedFuture(null)));
+        verify(port, never()).onSchedulingRunOnce();
+        verify(schedulingAgent, never()).scheduleOnce(any(), any(), any());
+        assertEquals(ScheduledState.DISABLED, port.getScheduledState());
+    }
+
+    @Test
+    public void testRunPortOnceRejectsInvalidPort() {
+        final SchedulingAgent schedulingAgent = mock(SchedulingAgent.class);
+        scheduler.setSchedulingAgent(SchedulingStrategy.TIMER_DRIVEN, schedulingAgent);
+
+        final Port port = createMockPort(ScheduledState.STOPPED, false, ExecutionEngine.STANDARD);
+
+        assertThrows(IllegalStateException.class, () -> scheduler.runPortOnce(port, () -> CompletableFuture.completedFuture(null)));
+        verify(schedulingAgent, never()).scheduleOnce(any(), any(), any());
+        assertEquals(ScheduledState.STOPPED, port.getScheduledState());
+    }
+
+    @Test
+    public void testRunPortOnceRejectsStatelessGroup() {
+        final SchedulingAgent schedulingAgent = mock(SchedulingAgent.class);
+        scheduler.setSchedulingAgent(SchedulingStrategy.TIMER_DRIVEN, schedulingAgent);
+
+        final Port port = createMockPort(ScheduledState.STOPPED, true, ExecutionEngine.STATELESS);
+
+        assertThrows(IllegalStateException.class, () -> scheduler.runPortOnce(port, () -> CompletableFuture.completedFuture(null)));
+        verify(schedulingAgent, never()).scheduleOnce(any(), any(), any());
+        assertEquals(ScheduledState.STOPPED, port.getScheduledState());
+    }
+
+    @Test
+    public void testRunPortOnceRestoresStoppedStateWhenSchedulingFails() {
+        final SchedulingAgent schedulingAgent = mock(SchedulingAgent.class);
+        doThrow(new IllegalStateException("Scheduling failed")).when(schedulingAgent).scheduleOnce(any(), any(), any());
+        scheduler.setSchedulingAgent(SchedulingStrategy.TIMER_DRIVEN, schedulingAgent);
+
+        final Port port = createMockPort(ScheduledState.STOPPED, true, ExecutionEngine.STANDARD);
+
+        assertThrows(IllegalStateException.class, () -> scheduler.runPortOnce(port, () -> CompletableFuture.completedFuture(null)));
+        verify(port).onSchedulingRunOnce();
+        verify(port).shutdown();
+        assertEquals(ScheduledState.STOPPED, port.getScheduledState());
+    }
+
+    private static Port createMockPort(final ScheduledState scheduledState, final boolean valid, final ExecutionEngine executionEngine) {
+        final ProcessGroup processGroup = mock(ProcessGroup.class);
+        when(processGroup.resolveExecutionEngine()).thenReturn(executionEngine);
+
+        final Port port = mock(Port.class);
+        when(port.getIdentifier()).thenReturn(UUID.randomUUID().toString());
+        when(port.getScheduledState()).thenReturn(scheduledState);
+        when(port.isValid()).thenReturn(valid);
+        when(port.getSchedulingStrategy()).thenReturn(SchedulingStrategy.TIMER_DRIVEN);
+        when(port.getProcessGroup()).thenReturn(processGroup);
+        return port;
     }
 
     /**
