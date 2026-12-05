@@ -556,7 +556,7 @@ public class ExtensionBuilder {
         try {
             initializeDefaultValues(connector, connectorNode.getActiveFlowContext());
 
-            final FrameworkConnectorInitializationContext initContext = createConnectorInitializationContext(managedProcessGroup, componentLog);
+            final FrameworkConnectorInitializationContext initContext = createConnectorInitializationContext(managedProcessGroup, componentLog, connectorNode);
             connectorNode.initializeConnector(initContext);
         } catch (final Exception e) {
             logger.error("Could not initialize Connector of type {} from {} for ID {}; creating \"Ghost\" implementation", type, bundleCoordinate, identifier, e);
@@ -606,7 +606,7 @@ public class ExtensionBuilder {
         loggingContext.setComponent(connectorNode);
 
         // Initialize the ghost connector so that it can be properly configured during flow synchronization
-        final FrameworkConnectorInitializationContext initContext = createConnectorInitializationContext(managedProcessGroup, componentLog);
+        final FrameworkConnectorInitializationContext initContext = createConnectorInitializationContext(managedProcessGroup, componentLog, connectorNode);
         connectorNode.initializeConnector(initContext);
 
         return connectorNode;
@@ -632,7 +632,7 @@ public class ExtensionBuilder {
         }
     }
 
-    private FrameworkConnectorInitializationContext createConnectorInitializationContext(final ProcessGroup managedProcessGroup, final ComponentLog componentLog) {
+    private FrameworkConnectorInitializationContext createConnectorInitializationContext(final ProcessGroup managedProcessGroup, final ComponentLog componentLog, final ConnectorNode connectorNode) {
         final String name = type.contains(".") ? StringUtils.substringAfterLast(type, ".") : type;
 
         return connectorInitializationContextBuilder
@@ -642,6 +642,9 @@ public class ExtensionBuilder {
             .secretsManager(flowController.getConnectorRepository().getSecretsManager())
             .assetManager(flowController.getConnectorAssetManager())
             .componentBundleLookup(componentBundleLookup)
+            .counterRepository(flowController.getCounterRepository())
+            .componentMetricReporter(flowController.getComponentMetricReporter())
+            .connectorNode(connectorNode)
             .build();
     }
 

@@ -19,6 +19,12 @@ package org.apache.nifi.components.connector;
 import org.apache.nifi.asset.AssetManager;
 import org.apache.nifi.components.connector.components.ParameterValue;
 import org.apache.nifi.components.connector.secrets.SecretsManager;
+import org.apache.nifi.controller.metrics.ComponentMetricContext;
+import org.apache.nifi.controller.metrics.ComponentMetricReporter;
+import org.apache.nifi.controller.metrics.CounterRecord;
+import org.apache.nifi.controller.metrics.GaugeRecord;
+import org.apache.nifi.controller.repository.CounterRepository;
+import org.apache.nifi.controller.repository.StandardCounterRepository;
 import org.apache.nifi.flow.Bundle;
 import org.apache.nifi.flow.ComponentType;
 import org.apache.nifi.flow.VersionedControllerService;
@@ -29,6 +35,7 @@ import org.apache.nifi.flow.VersionedProcessGroup;
 import org.apache.nifi.flow.VersionedProcessor;
 import org.apache.nifi.logging.ComponentLog;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -41,8 +48,11 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 public class TestStandardConnectorInitializationContext {
@@ -372,6 +382,61 @@ public class TestStandardConnectorInitializationContext {
         group.setControllerServices(new HashSet<>(Set.of(service)));
         group.setProcessGroups(new HashSet<>());
         return group;
+    }
+
+    @Test
+    public void testAdjustCounterAndRecordGauge() {
+        final CounterRepository counterRepository = new StandardCounterRepository();
+        final ComponentMetricReporter metricReporter = mock(ComponentMetricReporter.class);
+        final ConnectorNode connectorNode = mock(ConnectorNode.class);
+        when(connectorNode.getName()).thenReturn("Orders Connector");
+        when(connectorNode.getComponentType()).thenReturn("TestConnector");
+        when(connectorNode.getLoggingAttributes()).thenReturn(Map.of("connectorId", "test-connector"));
+
+        final StandardConnectorInitializationContext context = new StandardConnectorInitializationContext.Builder()
+            .identifier("test-connector")
+            .name("TestConnector")
+            .componentLog(mock(ComponentLog.class))
+            .counterRepository(counterRepository)
+            .componentMetricReporter(metricReporter)
+            .connectorNode(connectorNode)
+            .build();
+
+        final Map<String, String> attributes = Map.of("table", "orders");
+        context.adjustCounter("Rows Copied", 5, attributes);
+        context.adjustCounter("Rows Copied", -2, attributes);
+        context.recordGauge("Pending Rows", 12.5, attributes);
+
+        assertEquals(3L, counterRepository.getCounter("Orders Connector (test-connector)", "Rows Copied").getValue());
+        assertEquals(3L, counterRepository.getCounter("All TestConnector's", "Rows Copied").getValue());
+
+        final ArgumentCaptor<CounterRecord> counterCaptor = ArgumentCaptor.forClass(CounterRecord.class);
+        verify(metricReporter, times(2)).recordCounter(counterCaptor.capture());
+        final CounterRecord firstCounterRecord = counterCaptor.getAllValues().getFirst();
+        assertEquals("Rows Copied", firstCounterRecord.name());
+        assertEquals(5L, firstCounterRecord.value());
+        assertEquals(attributes, firstCounterRecord.attributes());
+        assertEquals(new ComponentMetricContext("test-connector", "Orders Connector", "TestConnector", Map.of("connectorId", "test-connector")), firstCounterRecord.componentMetricContext());
+        assertEquals(-2L, counterCaptor.getAllValues().getLast().value());
+
+        final ArgumentCaptor<GaugeRecord> gaugeCaptor = ArgumentCaptor.forClass(GaugeRecord.class);
+        verify(metricReporter).recordGauge(gaugeCaptor.capture());
+        final GaugeRecord gaugeRecord = gaugeCaptor.getValue();
+        assertEquals("Pending Rows", gaugeRecord.name());
+        assertEquals(12.5, gaugeRecord.value());
+        assertEquals(attributes, gaugeRecord.attributes());
+        assertEquals(firstCounterRecord.componentMetricContext(), gaugeRecord.componentMetricContext());
+
+        // A renamed Connector records under its new name, while the total for its type keeps accumulating
+        when(connectorNode.getName()).thenReturn("Renamed Connector");
+        context.adjustCounter("Rows Copied", 4, attributes);
+        assertEquals(4L, counterRepository.getCounter("Renamed Connector (test-connector)", "Rows Copied").getValue());
+        assertEquals(7L, counterRepository.getCounter("All TestConnector's", "Rows Copied").getValue());
+        verify(metricReporter, times(3)).recordCounter(counterCaptor.capture());
+        assertEquals("Renamed Connector", counterCaptor.getValue().componentMetricContext().name());
+
+        assertThrows(NullPointerException.class, () -> context.adjustCounter("Rows Copied", 1, null));
+        assertEquals(7L, counterRepository.getCounter("All TestConnector's", "Rows Copied").getValue());
     }
 
     private StandardConnectorInitializationContext createContext(final ComponentBundleLookup bundleLookup) {
