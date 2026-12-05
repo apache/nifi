@@ -52,10 +52,10 @@ public class PortDTO extends ComponentDTO {
     }
 
     /**
-     * @return The state of this port. Possible states are 'RUNNING', 'STOPPED', and 'DISABLED'
+     * @return The state of this port. Possible states are 'RUNNING', 'STOPPED', 'DISABLED', and 'RUN_ONCE'
      */
     @Schema(description = "The state of the port.",
-            allowableValues = {"RUNNING", "STOPPED", "DISABLED"}
+            allowableValues = {"RUNNING", "STOPPED", "DISABLED", "RUN_ONCE"}
     )
     public String getState() {
         return state;

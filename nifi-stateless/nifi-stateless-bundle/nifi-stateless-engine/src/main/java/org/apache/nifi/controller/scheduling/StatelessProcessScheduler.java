@@ -227,6 +227,11 @@ public class StatelessProcessScheduler implements ProcessScheduler {
     }
 
     @Override
+    public Future<Void> runPortOnce(final Port port, final Callable<Future<Void>> stopCallback) {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
     public void stopPort(final Port port) {
     }
 

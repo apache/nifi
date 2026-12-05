@@ -137,11 +137,13 @@ export class ConnectorCanvasCommands {
     }
 
     runOnce(candidates: SelectionTarget[]): void {
-        if (candidates.length === 1 && candidates[0].ui.componentType === ComponentType.Processor) {
+        const runOnceTypes = [ComponentType.Processor, ComponentType.InputPort, ComponentType.OutputPort];
+        if (candidates.length === 1 && runOnceTypes.includes(candidates[0].ui.componentType)) {
             this.store.dispatch(
                 ConnectorCanvasActions.runOnceComponent({
                     request: {
                         id: candidates[0].entity.id,
+                        type: candidates[0].ui.componentType,
                         revision: this.client.getRevision(candidates[0].entity)
                     }
                 })
