@@ -37,6 +37,15 @@
                     [type]="getContextType(selection)"
                     [name]="getContextName(selection)"
                     [id]="getContextId(selection)"></component-context>
+                @if (isDraining(selection)) {
+                    <div>
+                        <status-badge
+                            label="Draining"
+                            variant="info"
+                            [message]="getDrainingTooltip(selection)"
+                            data-qa="draining-status-badge"></status-badge>
+                    </div>
+                }
                 <div class="flex flex-col gap-y-1">
                     <div class="flex gap-x-1">
                         <button
@@ -81,7 +90,10 @@
                             mat-icon-button
                             class="primary-icon-button"
                             type="button"
-                            matTooltip="Start"
+                            aria-label="Start"
+                            data-qa="operation-start"
+                            disabledInteractive
+                            [matTooltip]="getStartTooltip(selection)"
                             [disabled]="!canStart(selection)"
                             (click)="start(selection)">
                             <i class="fa fa-play"></i>
@@ -90,7 +102,10 @@
                             mat-icon-button
                             class="primary-icon-button"
                             type="button"
-                            matTooltip="Stop"
+                            aria-label="Stop"
+                            data-qa="operation-stop"
+                            disabledInteractive
+                            [matTooltip]="getStopTooltip(selection)"
                             [disabled]="!canStop(selection)"
                             (click)="stop(selection)">
                             <i class="fa fa-stop"></i>
