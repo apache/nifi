@@ -35,6 +35,7 @@ import org.apache.nifi.connectable.Connection;
 import org.apache.nifi.connectable.Position;
 import org.apache.nifi.controller.ControllerService;
 import org.apache.nifi.controller.ProcessorNode;
+import org.apache.nifi.controller.ScheduledState;
 import org.apache.nifi.controller.queue.FlowFileQueue;
 import org.apache.nifi.controller.queue.LoadBalanceCompression;
 import org.apache.nifi.controller.queue.LoadBalanceStrategy;
@@ -64,15 +65,20 @@ import org.apache.nifi.nar.SystemBundle;
 import org.apache.nifi.parameter.Parameter;
 import org.apache.nifi.parameter.ParameterContext;
 import org.apache.nifi.parameter.ParameterContextLookup;
+import org.apache.nifi.parameter.ParameterDescriptor;
 import org.apache.nifi.parameter.ParameterReferenceManager;
 import org.apache.nifi.processor.Relationship;
 import org.apache.nifi.registry.flow.FlowRegistryClientNode;
 import org.apache.nifi.registry.flow.diff.DifferenceType;
 import org.apache.nifi.registry.flow.diff.FlowDifference;
+import org.apache.nifi.reporting.BulletinRepository;
 import org.apache.nifi.web.ResourceNotFoundException;
+import org.apache.nifi.web.Revision;
 import org.apache.nifi.web.api.dto.flow.ProcessGroupFlowDTO;
+import org.apache.nifi.web.api.entity.AffectedComponentEntity;
 import org.apache.nifi.web.api.entity.AllowableValueEntity;
 import org.apache.nifi.web.api.entity.ParameterContextReferenceEntity;
+import org.apache.nifi.web.api.entity.ParameterEntity;
 import org.apache.nifi.web.revision.RevisionManager;
 import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
@@ -82,7 +88,9 @@ import java.io.File;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -1254,4 +1262,71 @@ public class DtoFactoryTest {
         return group;
     }
 
+    @Test
+    void testCreateParameterContextDtoReferencingComponents() {
+        final ProcessGroup firstGroup = stubProcessGroup(ExecutionEngine.STANDARD, ExecutionEngine.STANDARD);
+        when(firstGroup.getIdentifier()).thenReturn("pg-1");
+        final ProcessGroup secondGroup = stubProcessGroup(ExecutionEngine.STANDARD, ExecutionEngine.STANDARD);
+        when(secondGroup.getIdentifier()).thenReturn("pg-2");
+
+        final ProcessorNode firstProcessor = mockReferencingProcessor("processor-1", "pg-1", firstGroup, Set.of("first", "second"));
+        final ProcessorNode secondProcessor = mockReferencingProcessor("processor-2", "pg-2", secondGroup, Set.of("second"));
+        final ControllerServiceNode controllerService = mock(ControllerServiceNode.class);
+        when(controllerService.getIdentifier()).thenReturn("service-1");
+        when(controllerService.getProcessGroupIdentifier()).thenReturn("pg-2");
+        when(controllerService.getProcessGroup()).thenReturn(secondGroup);
+        when(controllerService.getState()).thenReturn(ControllerServiceState.DISABLED);
+        when(controllerService.getReferencedParameterNames()).thenReturn(Set.of("first"));
+
+        when(firstGroup.getProcessors()).thenReturn(Set.of(firstProcessor));
+        when(firstGroup.getControllerServices(false)).thenReturn(Collections.emptySet());
+        when(secondGroup.getProcessors()).thenReturn(Set.of(secondProcessor));
+        when(secondGroup.getControllerServices(false)).thenReturn(Set.of(controllerService));
+
+        final ParameterContext parameterContext = createMockParameterContext("context-1", "context-1-name", Collections.emptyList());
+        final ParameterReferenceManager parameterReferenceManager = mock(ParameterReferenceManager.class);
+        when(parameterReferenceManager.getProcessGroupsBound(parameterContext)).thenReturn(Set.of(firstGroup, secondGroup));
+        when(parameterContext.getParameterReferenceManager()).thenReturn(parameterReferenceManager);
+
+        final Map<ParameterDescriptor, Parameter> parameters = new LinkedHashMap<>();
+        for (final String parameterName : List.of("first", "second", "unreferenced")) {
+            final Parameter parameter = new Parameter.Builder().name(parameterName).value("value").build();
+            parameters.put(parameter.getDescriptor(), parameter);
+        }
+        when(parameterContext.getParameters()).thenReturn(parameters);
+
+        final RevisionManager revisionManager = mock(RevisionManager.class);
+        when(revisionManager.getRevision(anyString())).thenAnswer(invocation -> new Revision(0L, null, invocation.getArgument(0)));
+        final BulletinRepository bulletinRepository = mock(BulletinRepository.class);
+        when(bulletinRepository.findBulletinsForSource(anyString(), anyString())).thenReturn(Collections.emptyList());
+
+        final DtoFactory dtoFactory = newDtoFactoryForParameters();
+        dtoFactory.setAuthorizer(mock(Authorizer.class));
+        dtoFactory.setBulletinRepository(bulletinRepository);
+
+        final ParameterContextDTO dto = dtoFactory.createParameterContextDto(parameterContext, revisionManager, false, mock(ParameterContextLookup.class));
+
+        final Map<String, Set<String>> referencingComponentIds = dto.getParameters().stream()
+                .map(ParameterEntity::getParameter)
+                .collect(Collectors.toMap(ParameterDTO::getName, parameter -> parameter.getReferencingComponents().stream()
+                        .map(AffectedComponentEntity::getId)
+                        .collect(Collectors.toSet())));
+        assertEquals(Set.of("processor-1", "service-1"), referencingComponentIds.get("first"));
+        assertEquals(Set.of("processor-1", "processor-2"), referencingComponentIds.get("second"));
+        assertEquals(Set.of(), referencingComponentIds.get("unreferenced"));
+        assertEquals(2, dto.getBoundProcessGroups().size());
+
+        verify(parameterReferenceManager, never()).getProcessorsReferencing(any(), anyString());
+        verify(parameterReferenceManager, never()).getControllerServicesReferencing(any(), anyString());
+    }
+
+    private static ProcessorNode mockReferencingProcessor(final String identifier, final String processGroupIdentifier, final ProcessGroup processGroup, final Set<String> parameterNames) {
+        final ProcessorNode processor = mock(ProcessorNode.class);
+        when(processor.getIdentifier()).thenReturn(identifier);
+        when(processor.getProcessGroupIdentifier()).thenReturn(processGroupIdentifier);
+        when(processor.getProcessGroup()).thenReturn(processGroup);
+        when(processor.getDesiredState()).thenReturn(ScheduledState.STOPPED);
+        when(processor.getReferencedParameterNames()).thenReturn(parameterNames);
+        return processor;
+    }
 }
