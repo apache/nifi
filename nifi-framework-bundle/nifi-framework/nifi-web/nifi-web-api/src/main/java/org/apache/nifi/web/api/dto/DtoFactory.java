@@ -1574,8 +1574,9 @@ public final class DtoFactory {
         dto.setName(parameterContext.getName());
         dto.setDescription(parameterContext.getDescription());
 
+        final Set<ProcessGroup> boundProcessGroups = parameterContext.getParameterReferenceManager().getProcessGroupsBound(parameterContext);
         final Set<ProcessGroupEntity> boundGroups = new HashSet<>();
-        for (final ProcessGroup processGroup : parameterContext.getParameterReferenceManager().getProcessGroupsBound(parameterContext)) {
+        for (final ProcessGroup processGroup : boundProcessGroups) {
             final ProcessGroupDTO processGroupDto = createConciseProcessGroupDto(processGroup);
             final RevisionDTO revisionDto = createRevisionDTO(revisionManager.getRevision(processGroup.getIdentifier()));
             final PermissionsDTO permissionsDto = createPermissionsDto(processGroup);
@@ -1587,8 +1588,10 @@ public final class DtoFactory {
         final Set<ParameterEntity> parameterEntities = new LinkedHashSet<>();
         final Map<ParameterDescriptor, Parameter> parameters = includeInheritedParameters ? parameterContext.getRawEffectiveParameters()
                 : parameterContext.getParameters();
+        final Map<String, Set<ComponentNode>> referencingComponentsByParameter = getReferencingComponentsByParameter(boundProcessGroups);
         for (final Parameter parameter : parameters.values()) {
-            parameterEntities.add(createParameterEntity(parameterContext, parameter, revisionManager, parameterContextLookup));
+            final Set<ComponentNode> referencingComponents = referencingComponentsByParameter.getOrDefault(parameter.getDescriptor().getName(), Set.of());
+            parameterEntities.add(createParameterEntity(parameterContext, parameter, revisionManager, parameterContextLookup, referencingComponents));
         }
 
         final List<ParameterContextReferenceEntity> parameterContextRefs = new ArrayList<>();
@@ -1647,9 +1650,40 @@ public final class DtoFactory {
         return dto;
     }
 
+    /**
+     * Get the Processors and Controller Services in the given Process Groups that reference each Parameter, keyed by Parameter name.
+     * The result for each Parameter matches ParameterReferenceManager.getProcessorsReferencing and getControllerServicesReferencing
+     * combined, without searching the flow for each Parameter.
+     *
+     * @param boundProcessGroups Process Groups bound to the Parameter Context
+     * @return Referencing components keyed by Parameter name
+     */
+    private Map<String, Set<ComponentNode>> getReferencingComponentsByParameter(final Set<ProcessGroup> boundProcessGroups) {
+        final Map<String, Set<ComponentNode>> referencingComponentsByParameter = new HashMap<>();
+        for (final ProcessGroup processGroup : boundProcessGroups) {
+            for (final ProcessorNode processor : processGroup.getProcessors()) {
+                for (final String parameterName : processor.getReferencedParameterNames()) {
+                    referencingComponentsByParameter.computeIfAbsent(parameterName, name -> new HashSet<>()).add(processor);
+                }
+            }
+            for (final ControllerServiceNode controllerService : processGroup.getControllerServices(false)) {
+                for (final String parameterName : controllerService.getReferencedParameterNames()) {
+                    referencingComponentsByParameter.computeIfAbsent(parameterName, name -> new HashSet<>()).add(controllerService);
+                }
+            }
+        }
+        return referencingComponentsByParameter;
+    }
+
     public ParameterEntity createParameterEntity(final ParameterContext parameterContext, final Parameter parameter, final RevisionManager revisionManager,
                                                 final ParameterContextLookup parameterContextLookup) {
-        final ParameterDTO dto = createParameterDto(parameterContext, parameter, revisionManager, parameterContextLookup);
+        final Set<ComponentNode> referencingComponents = getReferencingComponents(parameterContext, parameter.getDescriptor().getName());
+        return createParameterEntity(parameterContext, parameter, revisionManager, parameterContextLookup, referencingComponents);
+    }
+
+    private ParameterEntity createParameterEntity(final ParameterContext parameterContext, final Parameter parameter, final RevisionManager revisionManager,
+                                                  final ParameterContextLookup parameterContextLookup, final Set<ComponentNode> referencingComponents) {
+        final ParameterDTO dto = createParameterDto(parameterContext, parameter, revisionManager, parameterContextLookup, referencingComponents);
         final ParameterEntity entity = new ParameterEntity();
         entity.setParameter(dto);
 
@@ -1661,6 +1695,20 @@ public final class DtoFactory {
 
     public ParameterDTO createParameterDto(final ParameterContext parameterContext, final Parameter parameter,
                                           final RevisionManager revisionManager, final ParameterContextLookup parameterContextLookup) {
+        final Set<ComponentNode> referencingComponents = getReferencingComponents(parameterContext, parameter.getDescriptor().getName());
+        return createParameterDto(parameterContext, parameter, revisionManager, parameterContextLookup, referencingComponents);
+    }
+
+    private Set<ComponentNode> getReferencingComponents(final ParameterContext parameterContext, final String parameterName) {
+        final ParameterReferenceManager parameterReferenceManager = parameterContext.getParameterReferenceManager();
+        final Set<ComponentNode> referencingComponents = new HashSet<>();
+        referencingComponents.addAll(parameterReferenceManager.getProcessorsReferencing(parameterContext, parameterName));
+        referencingComponents.addAll(parameterReferenceManager.getControllerServicesReferencing(parameterContext, parameterName));
+        return referencingComponents;
+    }
+
+    private ParameterDTO createParameterDto(final ParameterContext parameterContext, final Parameter parameter, final RevisionManager revisionManager,
+                                            final ParameterContextLookup parameterContextLookup, final Set<ComponentNode> referencingComponents) {
         final ParameterDescriptor descriptor = parameter.getDescriptor();
 
         final ParameterDTO dto = new ParameterDTO();
@@ -1673,12 +1721,6 @@ public final class DtoFactory {
         dto.setProvided(parameter.isProvided());
         final List<Asset> assets = parameter.getReferencedAssets();
         dto.setReferencedAssets(assets == null ? List.of() : parameter.getReferencedAssets().stream().map(this::createAssetReferenceDto).toList());
-
-        final ParameterReferenceManager parameterReferenceManager = parameterContext.getParameterReferenceManager();
-
-        final Set<ComponentNode> referencingComponents = new HashSet<>();
-        referencingComponents.addAll(parameterReferenceManager.getProcessorsReferencing(parameterContext, descriptor.getName()));
-        referencingComponents.addAll(parameterReferenceManager.getControllerServicesReferencing(parameterContext, descriptor.getName()));
 
         final Set<AffectedComponentEntity> referencingComponentEntities = createAffectedComponentEntities(referencingComponents, revisionManager);
         dto.setReferencingComponents(referencingComponentEntities);
