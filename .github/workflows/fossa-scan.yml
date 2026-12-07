@@ -1,0 +1,55 @@
+
+name: NiFi - FOSSA Static Analysis
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fossa-scan:
+    name: fossa-scan
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install FOSSA CLI
+        run: |
+          curl -H 'Cache-Control: no-cache' \
+            https://raw.githubusercontent.com/fossas/fossa-cli/master/install-latest.sh \
+            | bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Run FOSSA scan (analyze)
+        env:
+          FOSSA_API_KEY: ${{ secrets.FOSSA_API_KEY }}
+        run: fossa analyze
+
+      - name: FOSSA policy check (test)
+        env:
+          FOSSA_API_KEY: ${{ secrets.FOSSA_API_KEY }}
+        run: fossa test
+
+      - name: Upload FOSSA report
+        if: always()
+        env:
+          FOSSA_API_KEY: ${{ secrets.FOSSA_API_KEY }}
+        run: |
+          fossa report attribution \
+            --format html \
+            > fossa-report.html
+
+      - name: Publish FOSSA report
+        if: always() && hashFiles('fossa-report.html') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: nifi-fossa-report
+          path: fossa-report.html
+          retention-days: 30
