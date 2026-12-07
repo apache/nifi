@@ -1,3 +1,4 @@
+
 name: Apache NiFi - FOSSA Compliance Scan
 
 on:
@@ -14,50 +15,73 @@ permissions:
 
 jobs:
   fossa-scan:
-    name: FOSSA License and Vulnerability Scan
+    name: fossa-scan
     runs-on: ubuntu-latest
     timeout-minutes: 90
 
+    # Do not expose secrets to external fork pull requests
+    if: >
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository
+
     steps:
-      # 1. Checkout NiFi repository
-      - name: Checkout NiFi
+
+      # STEP 1: Checkout repository
+      - name: Checkout repository
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      # 2. Install FOSSA CLI
+      # STEP 2: Determine NiFi release version
+      - name: Determine release version
+        id: version
+        shell: bash
+        run: |
+          VERSION=$(python3 -c '
+          import xml.etree.ElementTree as ET
+          root = ET.parse("pom.xml").getroot()
+          ns = {"m": root.tag.split("}")[0].strip("{")}
+          version = root.find("m:version", ns)
+          if version is None:
+              version = root.find("m:properties/m:revision", ns)
+          if version is None:
+              raise SystemExit("Unable to determine NiFi version")
+          print(version.text.strip())
+          ')
+
+          echo "release_version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Apache NiFi Release Version: $VERSION"
+
+      # STEP 3: Install FOSSA CLI
       - name: Install FOSSA CLI
+        shell: bash
         run: |
           curl -H 'Cache-Control: no-cache' \
             https://raw.githubusercontent.com/fossas/fossa-cli/master/install-latest.sh \
             | bash
 
-          echo "$HOME/.local/bin" >> $GITHUB_PATH
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
-      # 3. Verify FOSSA installation
-      - name: Verify FOSSA CLI
-        run: fossa --version
-
-      # 4. Analyze NiFi dependencies and upload to FOSSA
-      - name: FOSSA Analyze
+      # STEP 4: Run FOSSA scan (analyze)
+      - name: Run FOSSA scan (analyze)
         id: analyze
         env:
           FOSSA_API_KEY: ${{ secrets.FOSSA_API_KEY }}
         run: |
+          fossa --version
           fossa analyze
 
-      # 5. Test license and vulnerability policies
-      - name: FOSSA Policy Test
+      # STEP 5: FOSSA policy check (test)
+      - name: FOSSA policy check (test)
         id: fossa_test
-        if: steps.analyze.outcome == 'success'
+        continue-on-error: true
         env:
           FOSSA_API_KEY: ${{ secrets.FOSSA_API_KEY }}
         run: |
           fossa test
 
-      # 6. Download FOSSA attribution report
-      # Run even if policy test fails, provided analysis succeeded.
-      - name: Generate FOSSA Report
+      # STEP 6: Upload FOSSA report
+      - name: Upload FOSSA report
         id: report
         if: always() && steps.analyze.outcome == 'success'
         env:
@@ -65,13 +89,33 @@ jobs:
         run: |
           fossa report attribution \
             --format html \
-            > fossa-nifi-attribution.html
+            > fossa-nifi-report.html
 
-      # 7. Upload report to GitHub Actions artifacts
-      - name: Upload FOSSA Report
+      # STEP 7: Publish report as GitHub artifact
+      - name: Publish FOSSA report
         if: always() && steps.report.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
-          name: nifi-fossa-compliance-report
-          path: fossa-nifi-attribution.html
+          name: nifi-fossa-report-${{ steps.version.outputs.release_version }}
+          path: fossa-nifi-report.html
           retention-days: 30
+
+      # STEP 8: Enforce FOSSA gate
+      - name: Enforce FOSSA gate
+        if: always() && vars.ENFORCE_FOSSA_GATE == 'true'
+        env:
+          ANALYZE_OUTCOME: ${{ steps.analyze.outcome }}
+          TEST_OUTCOME: ${{ steps.fossa_test.outcome }}
+        shell: bash
+        run: |
+          if [[ "$ANALYZE_OUTCOME" != "success" ]]; then
+            echo "FOSSA analysis failed."
+            exit 1
+          fi
+
+          if [[ "$TEST_OUTCOME" != "success" ]]; then
+            echo "FOSSA policy violations detected."
+            exit 1
+          fi
+
+          echo "FOSSA compliance gate passed."
