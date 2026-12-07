@@ -216,17 +216,15 @@ abstract class AbstractEmailProcessor<T extends AbstractMailReceiver> extends Ab
 
     @OnStopped
     public void onStopped() {
-        flushRemainingMessages();
         try {
-            messageReceiver.destroy();
-            messageReceiver = null;
-        } catch (final Exception e) {
-            getLogger().warn("Failed to close Mail Receiver", e);
-        }
+            flushRemainingMessages();
+        } finally {
+            destroyMessageReceiver();
 
-        if (scheduledExecutorService != null) {
-            scheduledExecutorService.shutdownNow();
-            scheduledExecutorService = null;
+            if (scheduledExecutorService != null) {
+                scheduledExecutorService.shutdownNow();
+                scheduledExecutorService = null;
+            }
         }
     }
 
@@ -290,8 +288,8 @@ abstract class AbstractEmailProcessor<T extends AbstractMailReceiver> extends Ab
         if (accessTokenProvider == null) {
             password = processContext.getProperty(PASSWORD).evaluateAttributeExpressions().getValue();
         } else {
-            final AccessToken accessDetails = accessTokenProvider.getAccessDetails();
-            password = accessDetails.getAccessToken();
+            // Use the token tracked by initializeIfNecessary(), so the Receiver and the refresh check share the same token
+            password = currentAccessToken.getAccessToken();
         }
 
         String folder = processContext.getProperty(FOLDER).evaluateAttributeExpressions().getValue();
@@ -327,7 +325,15 @@ abstract class AbstractEmailProcessor<T extends AbstractMailReceiver> extends Ab
      * and is ready to receive messages.
      */
     private synchronized void initializeIfNecessary(ProcessContext context, ProcessSession processSession) {
-        if (this.messageReceiver == null || isAccessTokenRefreshRequired()) {
+        // Read the access details once, so a refresh between the check and the rebuild does not cause an extra rebuild
+        final AccessToken latestAccessToken = accessTokenProvider == null ? null : accessTokenProvider.getAccessDetails();
+        final boolean accessTokenRefreshRequired = isAccessTokenRefreshRequired(latestAccessToken);
+        if (this.messageReceiver == null || accessTokenRefreshRequired) {
+            // Track the token in use so that the Receiver is rebuilt only when the token changes again
+            currentAccessToken = latestAccessToken;
+            // Close the previous Receiver and its connection before replacing it
+            destroyMessageReceiver();
+
             this.processSession = processSession;
             this.messageReceiver = this.buildMessageReceiver(context);
 
@@ -344,17 +350,36 @@ abstract class AbstractEmailProcessor<T extends AbstractMailReceiver> extends Ab
             this.messageReceiver.setBeanFactory(beanFactory);
             this.messageReceiver.afterPropertiesSet();
 
-            this.messageQueue = new ArrayBlockingQueue<>(fetchSize);
+            // Retain Messages already received: the server may have flagged them as SEEN or DELETED already
+            final BlockingQueue<Message> previousQueue = this.messageQueue;
+            final int capacity = previousQueue == null ? fetchSize : Math.max(fetchSize, previousQueue.size());
+            final BlockingQueue<Message> queue = new ArrayBlockingQueue<>(capacity);
+            if (previousQueue != null) {
+                previousQueue.drainTo(queue);
+            }
+            this.messageQueue = queue;
         }
     }
 
-    private boolean isAccessTokenRefreshRequired() {
+    private void destroyMessageReceiver() {
+        final T receiver = messageReceiver;
+        messageReceiver = null;
+        if (receiver != null) {
+            try {
+                receiver.destroy();
+            } catch (final Exception e) {
+                getLogger().warn("Failed to close Mail Receiver", e);
+            }
+        }
+    }
+
+    private boolean isAccessTokenRefreshRequired(final AccessToken latestAccessToken) {
         final boolean refreshRequired;
 
         if (accessTokenProvider == null) {
             refreshRequired = false;
         } else {
-            refreshRequired = currentAccessToken == null || !currentAccessToken.equals(accessTokenProvider.getAccessDetails());
+            refreshRequired = currentAccessToken == null || !currentAccessToken.equals(latestAccessToken);
         }
 
         return refreshRequired;
@@ -402,8 +427,7 @@ abstract class AbstractEmailProcessor<T extends AbstractMailReceiver> extends Ab
             } catch (final MessagingException e) {
                 if (isClosedException(e)) {
                     // Destroy Receiver to force reinitialization on subsequent Processor.onTrigger()
-                    messageReceiver.destroy();
-                    messageReceiver = null;
+                    destroyMessageReceiver();
                 }
                 throw new ProcessException("Failed to receive messages from server [%s]".formatted(displayUrl), e);
             }
@@ -477,6 +501,11 @@ abstract class AbstractEmailProcessor<T extends AbstractMailReceiver> extends Ab
     }
 
     private void flushRemainingMessages() {
+        if (messageQueue == null || processSession == null) {
+            // Processor stopped before the first successful initialization
+            return;
+        }
+
         Message emailMessage;
         try {
             while ((emailMessage = this.messageQueue.poll(1, TimeUnit.MILLISECONDS)) != null) {
