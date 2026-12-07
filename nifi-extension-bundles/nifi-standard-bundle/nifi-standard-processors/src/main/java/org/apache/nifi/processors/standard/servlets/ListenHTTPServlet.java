@@ -350,14 +350,6 @@ public class ListenHTTPServlet extends HttpServlet {
                 attributes.put(CoreAttributes.FILENAME.key(), nameVal);
             }
 
-            // sanitize filename from request header or FlowFile package attribute to replace invalid characters
-            final String filename = attributes.get(CoreAttributes.FILENAME.key());
-            final String sanitizedFilename = FileUtils.getSanitizedFilename(filename);
-            if (!Strings.CS.equals(filename, sanitizedFilename)) {
-                logger.debug("Sanitizing 'filename' from {} to {}", filename, sanitizedFilename);
-                attributes.put(CoreAttributes.FILENAME.key(), sanitizedFilename);
-            }
-
             String sourceSystemFlowFileIdentifier = request.getHeader(CoreAttributes.UUID.key()) == null
                     ? attributes.remove(CoreAttributes.UUID.key()) : request.getHeader(CoreAttributes.UUID.key());
             if (sourceSystemFlowFileIdentifier != null) {
@@ -367,6 +359,7 @@ public class ListenHTTPServlet extends HttpServlet {
             // put metadata on flowfile
             flowFile = session.putAllAttributes(flowFile, attributes);
             flowFile = saveRequestDetailsAsAttributes(request, session, foundSubject, foundIssuer, flowFile);
+            flowFile = sanitizeFilenameAttribute(session, flowFile);
             final String details = String.format("Remote DN=%s, Issuer DN=%s", foundSubject, foundIssuer);
             session.getProvenanceReporter().receive(flowFile, request.getRequestURL().toString(), sourceSystemFlowFileIdentifier, details, transferMillis);
             flowFileSet.add(flowFile);
@@ -431,6 +424,18 @@ public class ListenHTTPServlet extends HttpServlet {
         flowFile = session.putAttribute(flowFile, "restlistener.request.uri", request.getRequestURI());
         flowFile = session.putAttribute(flowFile, "restlistener.remote.user.dn", foundSubject);
         flowFile = session.putAttribute(flowFile, "restlistener.remote.issuer.dn", foundIssuer);
+        return flowFile;
+    }
+
+    /*
+     * Sanitize filename from HTTP request to replace invalid characters
+     */
+    protected FlowFile sanitizeFilenameAttribute(final ProcessSession session, FlowFile flowFile) {
+        final String filename = flowFile.getAttribute(CoreAttributes.FILENAME.key());
+        final String sanitizedFilename = FileUtils.getSanitizedFilename(filename);
+        if (!Strings.CS.equals(filename, sanitizedFilename)) {
+            flowFile = session.putAttribute(flowFile, CoreAttributes.FILENAME.key(), sanitizedFilename);
+        }
         return flowFile;
     }
 
