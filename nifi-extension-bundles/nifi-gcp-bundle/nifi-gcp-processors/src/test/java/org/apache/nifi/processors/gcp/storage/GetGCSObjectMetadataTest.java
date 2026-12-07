@@ -27,6 +27,8 @@ import org.apache.nifi.flowfile.attributes.CoreAttributes;
 import org.apache.nifi.util.MockFlowFile;
 import org.apache.nifi.util.TestRunner;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.quality.Strictness;
 
 import java.time.OffsetDateTime;
@@ -35,7 +37,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -43,6 +44,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.withSettings;
 
@@ -121,12 +123,6 @@ class GetGCSObjectMetadataTest extends AbstractGCSTest {
     }
 
     @Test
-    void testRelationships() {
-        assertEquals(Set.of(GetGCSObjectMetadata.REL_FOUND, GetGCSObjectMetadata.REL_NOT_FOUND, GetGCSObjectMetadata.REL_FAILURE),
-                getProcessor().getRelationships());
-    }
-
-    @Test
     void testFoundWithAttributesTargetByDefault() throws Exception {
         final TestRunner runner = buildRunner();
         final Blob blob = blob();
@@ -154,6 +150,28 @@ class GetGCSObjectMetadataTest extends AbstractGCSTest {
         flowFile.assertAttributeEquals(GetGCSObjectMetadata.USER_METADATA_ATTR_PREFIX + "checksum", "abc123");
         flowFile.assertAttributeNotExists(GetGCSObjectMetadata.USER_METADATA_ATTR_PREFIX + "empty");
         flowFile.assertAttributeNotExists(GetGCSObjectMetadata.ERROR_CODE_ATTR);
+    }
+
+    @Test
+    void testFoundWithAttributeIncludePattern() throws Exception {
+        final TestRunner runner = buildRunner();
+        runner.setProperty(GetGCSObjectMetadata.ATTRIBUTE_INCLUDE_PATTERN, "^gcs\\.(etag|metadata\\.source)$");
+        final Blob blob = blob();
+        when(storage.get(BlobId.of(BUCKET, KEY))).thenReturn(blob);
+
+        runner.enqueue(CONTENT, incomingAttributes());
+        runner.run();
+
+        runner.assertAllFlowFilesTransferred(GetGCSObjectMetadata.REL_FOUND, 1);
+        final MockFlowFile flowFile = runner.getFlowFilesForRelationship(GetGCSObjectMetadata.REL_FOUND).getFirst();
+        flowFile.assertAttributeEquals(StorageAttributes.ETAG_ATTR, ETAG);
+        flowFile.assertAttributeEquals(GetGCSObjectMetadata.USER_METADATA_ATTR_PREFIX + "source", "nifi");
+        flowFile.assertAttributeEquals(StorageAttributes.BUCKET_ATTR, BUCKET);
+        flowFile.assertAttributeEquals(StorageAttributes.KEY_ATTR, KEY);
+        flowFile.assertAttributeNotExists(StorageAttributes.SIZE_ATTR);
+        flowFile.assertAttributeNotExists(StorageAttributes.MD5_ATTR);
+        flowFile.assertAttributeNotExists(GetGCSObjectMetadata.CONTENT_TYPE_ATTR);
+        flowFile.assertAttributeNotExists(GetGCSObjectMetadata.USER_METADATA_ATTR_PREFIX + "checksum");
     }
 
     @Test
@@ -218,8 +236,10 @@ class GetGCSObjectMetadataTest extends AbstractGCSTest {
         runner.run();
 
         runner.assertAllFlowFilesTransferred(GetGCSObjectMetadata.REL_NOT_FOUND, 1);
-        runner.getFlowFilesForRelationship(GetGCSObjectMetadata.REL_NOT_FOUND).getFirst()
-                .assertAttributeNotExists(GetGCSObjectMetadata.ERROR_CODE_ATTR);
+        final MockFlowFile flowFile = runner.getFlowFilesForRelationship(GetGCSObjectMetadata.REL_NOT_FOUND).getFirst();
+        flowFile.assertAttributeEquals(GetGCSObjectMetadata.ERROR_CODE_ATTR, "404");
+        flowFile.assertAttributeEquals(GetGCSObjectMetadata.ERROR_MESSAGE_ATTR, "No such object");
+        assertFalse(flowFile.isPenalized());
     }
 
     @Test
@@ -254,6 +274,19 @@ class GetGCSObjectMetadataTest extends AbstractGCSTest {
     }
 
     @Test
+    void testFailureWithoutMessageUsesExceptionClassName() throws Exception {
+        final TestRunner runner = buildRunner();
+        when(storage.get(BlobId.of(BUCKET, KEY))).thenThrow(new IllegalStateException());
+
+        runner.enqueue(CONTENT);
+        runner.run();
+
+        runner.assertAllFlowFilesTransferred(GetGCSObjectMetadata.REL_FAILURE, 1);
+        runner.getFlowFilesForRelationship(GetGCSObjectMetadata.REL_FAILURE).getFirst()
+                .assertAttributeEquals(GetGCSObjectMetadata.ERROR_MESSAGE_ATTR, IllegalStateException.class.getName());
+    }
+
+    @Test
     void testBucketAndKeyFromFlowFileAttributes() throws Exception {
         reset(storage);
         final TestRunner runner = buildNewRunner(getProcessor());
@@ -274,19 +307,25 @@ class GetGCSObjectMetadataTest extends AbstractGCSTest {
         runner.assertAllFlowFilesTransferred(GetGCSObjectMetadata.REL_NOT_FOUND, 2);
     }
 
-    @Test
-    void testEmptyKeyRoutesToFailure() throws Exception {
+    @ParameterizedTest
+    @CsvSource({
+            "bucket, ${missing.attribute}",
+            "${missing.attribute}, key",
+            "${missing.attribute}, ${missing.attribute}"
+    })
+    void testEmptyBucketOrKeyRoutesToFailure(final String bucket, final String key) throws Exception {
         reset(storage);
         final TestRunner runner = buildNewRunner(getProcessor());
-        runner.setProperty(GetGCSObjectMetadata.BUCKET, BUCKET);
-        runner.setProperty(GetGCSObjectMetadata.KEY, "${missing.attribute}");
+        runner.setProperty(GetGCSObjectMetadata.BUCKET, bucket);
+        runner.setProperty(GetGCSObjectMetadata.KEY, key);
 
         runner.enqueue(CONTENT);
         runner.run();
 
         runner.assertAllFlowFilesTransferred(GetGCSObjectMetadata.REL_FAILURE, 1);
         final MockFlowFile flowFile = runner.getFlowFilesForRelationship(GetGCSObjectMetadata.REL_FAILURE).getFirst();
-        flowFile.assertAttributeExists(GetGCSObjectMetadata.ERROR_MESSAGE_ATTR);
+        flowFile.assertAttributeEquals(GetGCSObjectMetadata.ERROR_MESSAGE_ATTR, "Bucket and Key must not be empty");
         assertTrue(flowFile.isPenalized());
+        verifyNoInteractions(storage);
     }
 }

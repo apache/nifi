@@ -38,12 +38,13 @@ import org.apache.nifi.processor.exception.ProcessException;
 import org.apache.nifi.processor.util.StandardValidators;
 
 import java.time.OffsetDateTime;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import static org.apache.nifi.processors.gcp.storage.StorageAttributes.ACL_OWNER_ATTR;
 import static org.apache.nifi.processors.gcp.storage.StorageAttributes.ACL_OWNER_DESC;
@@ -135,8 +136,9 @@ import static org.apache.nifi.processors.gcp.storage.StorageAttributes.URI_DESC;
         @WritesAttribute(attribute = GetGCSObjectMetadata.USER_METADATA_ATTR_PREFIX + "<key>", description = "One attribute for each custom (user) "
                 + "Metadata entry of the Object. Entries with a null value are skipped. Metadata Target FlowFile Attributes only."),
         @WritesAttribute(attribute = GetGCSObjectMetadata.ERROR_CODE_ATTR, description = "The HTTP status code returned by Google Cloud Storage, "
-                + "when available. Written on 'failure'."),
-        @WritesAttribute(attribute = GetGCSObjectMetadata.ERROR_MESSAGE_ATTR, description = "The error message. Written on 'failure'.")
+                + "when available. Written on 'failure', and on 'not found' when Google Cloud Storage returned HTTP 404."),
+        @WritesAttribute(attribute = GetGCSObjectMetadata.ERROR_MESSAGE_ATTR, description = "The error message, or the exception class name "
+                + "when the error has no message. Written on 'failure', and on 'not found' when Google Cloud Storage returned HTTP 404.")
 })
 public class GetGCSObjectMetadata extends AbstractGCSProcessor {
 
@@ -208,6 +210,21 @@ public class GetGCSObjectMetadata extends AbstractGCSProcessor {
             .defaultValue(MetadataTarget.ATTRIBUTES)
             .build();
 
+    public static final PropertyDescriptor ATTRIBUTE_INCLUDE_PATTERN = new PropertyDescriptor.Builder()
+            .name("Metadata Attribute Include Pattern")
+            .description("""
+                    A regular expression that selects which Metadata attributes are written to the FlowFile. An attribute is written
+                    when the pattern is found in its full name, such as 'gcs.etag' or 'gcs.metadata.source'. The '%s' and '%s'
+                    attributes are always written. The pattern is applied only to the 'found' relationship and does not filter the
+                    error attributes.
+                    """.formatted(BUCKET_ATTR, KEY_ATTR))
+            .required(true)
+            .defaultValue(".*")
+            .expressionLanguageSupported(ExpressionLanguageScope.FLOWFILE_ATTRIBUTES)
+            .addValidator(StandardValidators.REGULAR_EXPRESSION_WITH_EL_VALIDATOR)
+            .dependsOn(METADATA_TARGET, MetadataTarget.ATTRIBUTES)
+            .build();
+
     public static final Relationship REL_FOUND = new Relationship.Builder()
             .name("found")
             .description("The Object was found in the Bucket at the supplied Key")
@@ -226,6 +243,7 @@ public class GetGCSObjectMetadata extends AbstractGCSProcessor {
             BUCKET,
             KEY,
             METADATA_TARGET,
+            ATTRIBUTE_INCLUDE_PATTERN,
             RETRY_COUNT,
             STORAGE_API_URL,
             PROXY_CONFIGURATION_SERVICE
@@ -243,7 +261,7 @@ public class GetGCSObjectMetadata extends AbstractGCSProcessor {
 
     @Override
     protected List<String> getRequiredPermissions() {
-        return Collections.singletonList("storage.objects.get");
+        return List.of("storage.objects.get");
     }
 
     @Override
@@ -257,32 +275,24 @@ public class GetGCSObjectMetadata extends AbstractGCSProcessor {
         final String key = context.getProperty(KEY).evaluateAttributeExpressions(flowFile).getValue();
         final MetadataTarget metadataTarget = context.getProperty(METADATA_TARGET).asAllowableValue(MetadataTarget.class);
 
-        if (bucket == null || bucket.isBlank() || key == null || key.isBlank()) {
-            getLogger().error("Bucket [{}] and Key [{}] must not be empty for {}", bucket, key, flowFile);
-            flowFile = session.putAttribute(flowFile, ERROR_MESSAGE_ATTR, "Bucket and Key must not be empty");
-            session.transfer(session.penalize(flowFile), REL_FAILURE);
-            return;
-        }
-
         final Blob blob;
+        final Pattern attributePattern;
         try {
+            if (bucket == null || bucket.isBlank() || key == null || key.isBlank()) {
+                throw new IllegalArgumentException("Bucket and Key must not be empty");
+            }
+            attributePattern = metadataTarget == MetadataTarget.ATTRIBUTES
+                    ? Pattern.compile(context.getProperty(ATTRIBUTE_INCLUDE_PATTERN).evaluateAttributeExpressions(flowFile).getValue())
+                    : null;
             blob = getCloudService().get(BlobId.of(bucket, key));
-        } catch (final StorageException e) {
-            if (e.getCode() == HTTP_NOT_FOUND) {
+        } catch (final RuntimeException e) {
+            if (e instanceof final StorageException storageException && storageException.getCode() == HTTP_NOT_FOUND) {
                 getLogger().debug("GCS Object not found in Bucket [{}] Key [{}] for {}", bucket, key, flowFile);
-                session.transfer(flowFile, REL_NOT_FOUND);
+                session.transfer(session.putAllAttributes(flowFile, errorAttributes(e)), REL_NOT_FOUND);
                 return;
             }
             getLogger().error("Failed to get GCS Object Metadata from Bucket [{}] Key [{}] for {}", bucket, key, flowFile, e);
-            final Map<String, String> errorAttributes = new HashMap<>();
-            errorAttributes.put(ERROR_CODE_ATTR, String.valueOf(e.getCode()));
-            errorAttributes.put(ERROR_MESSAGE_ATTR, String.valueOf(e.getMessage()));
-            flowFile = session.putAllAttributes(flowFile, errorAttributes);
-            session.transfer(session.penalize(flowFile), REL_FAILURE);
-            return;
-        } catch (final RuntimeException e) {
-            getLogger().error("Failed to get GCS Object Metadata from Bucket [{}] Key [{}] for {}", bucket, key, flowFile, e);
-            flowFile = session.putAttribute(flowFile, ERROR_MESSAGE_ATTR, String.valueOf(e.getMessage()));
+            flowFile = session.putAllAttributes(flowFile, errorAttributes(e));
             session.transfer(session.penalize(flowFile), REL_FAILURE);
             return;
         }
@@ -303,6 +313,7 @@ public class GetGCSObjectMetadata extends AbstractGCSProcessor {
                 attributes.put(CONTENT_TYPE_ATTR, blob.getContentType());
             }
             userMetadata(blob).forEach((name, value) -> attributes.put(USER_METADATA_ATTR_PREFIX + name, value));
+            attributes.keySet().removeIf(name -> !attributePattern.matcher(name).find());
         } else {
             final Map<String, Object> json = toJson(blob);
             flowFile = session.write(flowFile, out -> MAPPER.writeValue(out, json));
@@ -313,6 +324,14 @@ public class GetGCSObjectMetadata extends AbstractGCSProcessor {
 
         flowFile = session.putAllAttributes(flowFile, attributes);
         session.transfer(flowFile, REL_FOUND);
+    }
+
+    private static Map<String, String> errorAttributes(final RuntimeException e) {
+        final String message = Objects.toString(e.getMessage(), e.getClass().getName());
+        if (e instanceof final StorageException storageException) {
+            return Map.of(ERROR_CODE_ATTR, String.valueOf(storageException.getCode()), ERROR_MESSAGE_ATTR, message);
+        }
+        return Map.of(ERROR_MESSAGE_ATTR, message);
     }
 
     private static Map<String, String> userMetadata(final Blob blob) {
