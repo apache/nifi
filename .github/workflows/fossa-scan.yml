@@ -1,0 +1,77 @@
+name: Apache NiFi - FOSSA Compliance Scan
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fossa-scan:
+    name: FOSSA License and Vulnerability Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      # 1. Checkout NiFi repository
+      - name: Checkout NiFi
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # 2. Install FOSSA CLI
+      - name: Install FOSSA CLI
+        run: |
+          curl -H 'Cache-Control: no-cache' \
+            https://raw.githubusercontent.com/fossas/fossa-cli/master/install-latest.sh \
+            | bash
+
+          echo "$HOME/.local/bin" >> $GITHUB_PATH
+
+      # 3. Verify FOSSA installation
+      - name: Verify FOSSA CLI
+        run: fossa --version
+
+      # 4. Analyze NiFi dependencies and upload to FOSSA
+      - name: FOSSA Analyze
+        id: analyze
+        env:
+          FOSSA_API_KEY: ${{ secrets.FOSSA_API_KEY }}
+        run: |
+          fossa analyze
+
+      # 5. Test license and vulnerability policies
+      - name: FOSSA Policy Test
+        id: fossa_test
+        if: steps.analyze.outcome == 'success'
+        env:
+          FOSSA_API_KEY: ${{ secrets.FOSSA_API_KEY }}
+        run: |
+          fossa test
+
+      # 6. Download FOSSA attribution report
+      # Run even if policy test fails, provided analysis succeeded.
+      - name: Generate FOSSA Report
+        id: report
+        if: always() && steps.analyze.outcome == 'success'
+        env:
+          FOSSA_API_KEY: ${{ secrets.FOSSA_API_KEY }}
+        run: |
+          fossa report attribution \
+            --format html \
+            > fossa-nifi-attribution.html
+
+      # 7. Upload report to GitHub Actions artifacts
+      - name: Upload FOSSA Report
+        if: always() && steps.report.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: nifi-fossa-compliance-report
+          path: fossa-nifi-attribution.html
+          retention-days: 30
