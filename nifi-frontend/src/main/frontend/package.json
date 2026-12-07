@@ -123,7 +123,6 @@
             "uuid": "^11.1.1"
         },
         "webpack-dev-server": "^5.2.6",
-        "vite": "^7.3.7",
         "smol-toml": "^1.9.0",
         "axios": "^1.20.0",
         "follow-redirects": "^1.16.2",
@@ -131,6 +130,25 @@
         "minimatch": "^11.0.1",
         "@eslint/eslintrc": {
             "minimatch": "3.1.5"
+        },
+        "ws": "^8.23.1",
+        "terser": "^5.51.4",
+        "websocket-driver": "0.8.2",
+        "tar": "8.0.2",
+        "@angular-devkit/build-angular": {
+            "http-proxy-middleware": "^3.0.11"
+        },
+        "@nx/module-federation": {
+            "http-proxy-middleware": "^3.0.11",
+            "@rspack/dev-server": {
+                "http-proxy-middleware": "^2.0.12"
+            }
+        },
+        "@nx/rspack": {
+            "http-proxy-middleware": "^3.0.11",
+            "@rspack/dev-server": {
+                "http-proxy-middleware": "^2.0.12"
+            }
         }
     },
     "browser": {
