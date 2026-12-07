@@ -1140,7 +1140,7 @@ public class TestStandardProcessScheduler {
      *
      * @return a flag that is set if a restart is requested while the scheduler or the Processor's monitor is held
      */
-    private AtomicBoolean useRestartingProcessGroup(final ProcessorNode processorNode) throws Exception {
+    private AtomicBoolean useRestartingProcessGroup(final ProcessorNode processorNode) {
         final AtomicBoolean lockHeldDuringRestart = new AtomicBoolean(false);
         final ProcessGroup restartingGroup = mock(ProcessGroup.class);
         when(restartingGroup.resolveExecutionEngine()).thenReturn(ExecutionEngine.STANDARD);
@@ -1152,11 +1152,8 @@ public class TestStandardProcessScheduler {
             return scheduler.startProcessor(invocation.getArgument(0), invocation.getArgument(1));
         });
 
-        final Field processGroupField = StandardProcessorNode.class.getDeclaredField("processGroup");
-        processGroupField.setAccessible(true);
-        @SuppressWarnings("unchecked")
-        final AtomicReference<ProcessGroup> processGroupRef = (AtomicReference<ProcessGroup>) processGroupField.get(processorNode);
-        processGroupRef.set(restartingGroup);
+        processorNode.setProcessGroup(restartingGroup);
+        processorNode.performValidation();
         return lockHeldDuringRestart;
     }
 
