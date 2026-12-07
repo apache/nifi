@@ -215,17 +215,21 @@ public class ConsumeAzureEventHub extends AbstractSessionFactoryProcessor implem
 
     static final PropertyDescriptor RECORD_READER = new PropertyDescriptor.Builder()
             .name("Record Reader")
-            .description("The Record Reader to use for reading received messages." +
-                    " The event hub name can be referred to in Expression Language '${eventhub.name}' to access a schema.")
+            .description("""
+                    The Record Reader to use for reading received messages.
+                    The event hub name can be referred to in Expression Language '${eventhub.name}' to access a schema.
+                    """)
             .identifiesControllerService(RecordReaderFactory.class)
             .expressionLanguageSupported(ExpressionLanguageScope.NONE)
             .required(false)
             .build();
     static final PropertyDescriptor RECORD_WRITER = new PropertyDescriptor.Builder()
             .name("Record Writer")
-            .description("The Record Writer to use for serializing Records to an output FlowFile." +
-                    " The event hub name can be referred to in Expression Language '${eventhub.name}' to access a schema." +
-                    " If not specified, each message will create a FlowFile.")
+            .description("""
+                    The Record Writer to use for serializing Records to an output FlowFile.
+                    The event hub name can be referred to in Expression Language '${eventhub.name}' to access a schema.
+                    If not specified, each message will create a FlowFile.
+                    """)
             .identifiesControllerService(RecordSetWriterFactory.class)
             .expressionLanguageSupported(ExpressionLanguageScope.NONE)
             .required(false)
@@ -245,35 +249,48 @@ public class ConsumeAzureEventHub extends AbstractSessionFactoryProcessor implem
             .build();
     static final PropertyDescriptor PREFETCH_COUNT = new PropertyDescriptor.Builder()
             .name("Prefetch Count")
-            .defaultValue("The number of messages to fetch from the event hub before processing." +
-                    " This parameter affects throughput." +
-                    " The more prefetch count, the better throughput in general, but consumes more resources (RAM)." +
-                    " NOTE: Even though the event hub client API provides this option," +
-                    " actual number of messages can be pre-fetched is depend on the Event Hubs server implementation." +
-                    " It is reported that only one event is received at a time in certain situation." +
-                    " https://github.com/Azure/azure-event-hubs-java/issues/125")
+            .description("""
+                    The number of messages to fetch from the event hub before processing.
+                    This parameter affects throughput.
+                    The more prefetch count, the better throughput in general, but consumes more resources (RAM).
+                    This value should be several times larger than Batch Size so that each batch can be filled from prefetched messages.
+                    NOTE: Even though the event hub client API provides this option,
+                    actual number of messages can be pre-fetched is depend on the Event Hubs server implementation.
+                    It is reported that only one event is received at a time in certain situation.
+                    https://github.com/Azure/azure-event-hubs-java/issues/125
+                    """)
             .addValidator(StandardValidators.POSITIVE_INTEGER_VALIDATOR)
-            .defaultValue("300")
+            .defaultValue("500")
             .expressionLanguageSupported(ExpressionLanguageScope.ENVIRONMENT)
             .required(true)
             .build();
     static final PropertyDescriptor BATCH_SIZE = new PropertyDescriptor.Builder()
             .name("Batch Size")
-            .description("The number of messages to process within a NiFi session." +
-                    " This parameter affects throughput and consistency." +
-                    " NiFi commits its session and Event Hubs checkpoints after processing this number of messages." +
-                    " If NiFi session is committed, but fails to create an Event Hubs checkpoint," +
-                    " then it is possible that the same messages will be received again." +
-                    " The higher number, the higher throughput, but possibly less consistent.")
-            .defaultValue("10")
+            .description("""
+                    The number of messages to process within a NiFi session.
+                    This parameter affects throughput and consistency.
+                    NiFi commits its session and Event Hubs checkpoints after processing this number of messages.
+                    If NiFi session is committed, but fails to create an Event Hubs checkpoint,
+                    then it is possible that the same messages will be received again.
+                    The higher number, the higher throughput, but possibly less consistent.
+                    Each batch requires a session commit and a checkpoint update, so small values increase overhead on high-volume partitions
+                    and create many small FlowFiles when a Record Writer is configured.
+                    A batch is delivered when it reaches this size or when the Message Receive Timeout elapses, whichever occurs first.
+                    This value should not exceed Prefetch Count.
+                    """)
+            .defaultValue("100")
             .addValidator(StandardValidators.POSITIVE_INTEGER_VALIDATOR)
             .expressionLanguageSupported(ExpressionLanguageScope.ENVIRONMENT)
             .required(true)
             .build();
     static final PropertyDescriptor RECEIVE_TIMEOUT = new PropertyDescriptor.Builder()
             .name("Message Receive Timeout")
-            .description("The amount of time this consumer should wait to receive the Batch Size before returning.")
-            .defaultValue("1 min")
+            .description("""
+                    The amount of time this consumer should wait to receive the Batch Size before returning.
+                    Messages received before the timeout elapses are delivered as a smaller batch,
+                    so this value bounds the delivery latency of partitions that receive messages slowly.
+                    """)
+            .defaultValue("5 seconds")
             .addValidator(StandardValidators.TIME_PERIOD_VALIDATOR)
             .expressionLanguageSupported(ExpressionLanguageScope.ENVIRONMENT)
             .required(true)
@@ -340,8 +357,10 @@ public class ConsumeAzureEventHub extends AbstractSessionFactoryProcessor implem
             .build();
     static final PropertyDescriptor STORAGE_CONTAINER_NAME = new PropertyDescriptor.Builder()
             .name("Storage Container Name")
-            .description("Name of the Azure Storage container to store the event hub consumer group state." +
-                    " If not specified, event hub name is used.")
+            .description("""
+                    Name of the Azure Storage container to store the event hub consumer group state.
+                    If not specified, event hub name is used.
+                    """)
             .addValidator(StandardValidators.NON_EMPTY_VALIDATOR)
             .expressionLanguageSupported(ExpressionLanguageScope.ENVIRONMENT)
             .required(false)
