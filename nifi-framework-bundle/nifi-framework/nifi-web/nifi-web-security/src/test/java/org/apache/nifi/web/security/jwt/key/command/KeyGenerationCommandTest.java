@@ -16,7 +16,13 @@
  */
 package org.apache.nifi.web.security.jwt.key.command;
 
+import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.JWSVerifier;
+import com.nimbusds.jose.crypto.ECDSAVerifier;
+import com.nimbusds.jose.jwk.Curve;
+import com.nimbusds.jose.util.Base64URL;
 import org.apache.nifi.web.security.jwt.jws.JwsSignerContainer;
 import org.apache.nifi.web.security.jwt.jws.SignerListener;
 import org.apache.nifi.web.security.jwt.key.VerificationKeyListener;
@@ -28,20 +34,22 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.nio.charset.StandardCharsets;
 import java.security.Key;
-import java.security.KeyPairGenerator;
-import java.security.NoSuchAlgorithmException;
-import java.security.PublicKey;
+import java.security.interfaces.ECPublicKey;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
-public class KeyGenerationCommandTest {
-    private static final String KEY_ALGORITHM = "EdDSA";
+class KeyGenerationCommandTest {
+    private static final String KEY_ALGORITHM = "EC";
 
-    private static final JWSAlgorithm JWS_ALGORITHM = JWSAlgorithm.EdDSA;
+    private static final JWSAlgorithm JWS_ALGORITHM = JWSAlgorithm.ES384;
+
+    private static final byte[] HEADER_PAYLOAD = "header.payload".getBytes(StandardCharsets.US_ASCII);
 
     @Mock
     private SignerListener signerListener;
@@ -61,14 +69,12 @@ public class KeyGenerationCommandTest {
     private KeyGenerationCommand command;
 
     @BeforeEach
-    public void setCommand() throws NoSuchAlgorithmException {
-        final KeyPairGenerator keyPairGenerator = KeyPairGenerator.getInstance(JWS_ALGORITHM.getName());
-
-        command = new KeyGenerationCommand(signerListener, verificationKeyListener, keyPairGenerator);
+    void setCommand() {
+        command = new KeyGenerationCommand(signerListener, verificationKeyListener);
     }
 
     @Test
-    public void testRun() {
+    void testRun() throws JOSEException {
         command.run();
 
         verify(signerListener).onSignerUpdated(signerCaptor.capture());
@@ -76,8 +82,17 @@ public class KeyGenerationCommandTest {
         assertEquals(JWS_ALGORITHM, signerContainer.getJwsAlgorithm());
 
         verify(verificationKeyListener).onVerificationKeyGenerated(keyIdentifierCaptor.capture(), keyCaptor.capture());
+        assertEquals(keyIdentifierCaptor.getValue(), signerContainer.getKeyIdentifier());
+
         final Key key = keyCaptor.getValue();
         assertEquals(KEY_ALGORITHM, key.getAlgorithm());
-        assertInstanceOf(PublicKey.class, key);
+        final ECPublicKey publicKey = assertInstanceOf(ECPublicKey.class, key);
+        assertEquals(Curve.P_384, Curve.forECParameterSpec(publicKey.getParams()));
+
+        final JWSHeader jwsHeader = new JWSHeader(JWS_ALGORITHM);
+        final Base64URL signature = signerContainer.getJwsSigner().sign(jwsHeader, HEADER_PAYLOAD);
+        final JWSVerifier verifier = new ECDSAVerifier(publicKey);
+        final boolean verified = verifier.verify(jwsHeader, HEADER_PAYLOAD, signature);
+        assertTrue(verified);
     }
 }
