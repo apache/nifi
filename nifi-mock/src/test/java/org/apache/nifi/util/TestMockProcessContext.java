@@ -77,6 +77,37 @@ public class TestMockProcessContext {
         assertEquals(2, proc.getUpdateCount(DummyProcessor.DEFAULTED_PROP));
     }
 
+    @Test
+    public void testClearPropertiesWithOnlyDynamicProperties() {
+        final MockProcessContext context = new MockProcessContext(new NoDescriptorProcessor());
+        context.setProperty("first", "first-value");
+        context.setProperty("second", "second-value");
+        context.setProperty("third", "third-value");
+        assertEquals(3, context.getProperties().size());
+
+        context.clearProperties();
+
+        assertTrue(context.getProperties().isEmpty());
+    }
+
+    @Test
+    public void testMigratePropertiesWithOnlyDynamicProperties() {
+        final TestRunner runner = TestRunners.newTestRunner(new NoDescriptorProcessor());
+        runner.setProperty("first", "first-value");
+        runner.setProperty("second", "second-value");
+
+        runner.migrateProperties();
+
+        assertEquals("first-value", runner.getProcessContext().getAllProperties().get("first"));
+        assertEquals("second-value", runner.getProcessContext().getAllProperties().get("second"));
+    }
+
+    private static class NoDescriptorProcessor extends AbstractProcessor {
+        @Override
+        public void onTrigger(final ProcessContext context, final ProcessSession session) throws ProcessException {
+        }
+    }
+
     private static class DummyProcessor extends AbstractProcessor {
         static final PropertyDescriptor REQUIRED_PROP = new PropertyDescriptor.Builder()
             .name("required")
