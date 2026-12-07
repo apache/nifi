@@ -45,6 +45,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -239,6 +240,8 @@ class TestConsumeEmail {
 
         verify(firstReceiver).destroy();
         assertEquals(2, processor.getReceiversBuilt(), "Receiver must be rebuilt only once per token change");
+        // One request in OnScheduled and one per trigger, including the triggers that rebuild the Receiver
+        assertEquals(4, accessTokenProvider.getAccessDetailsRequests());
     }
 
     @Test
@@ -308,6 +311,7 @@ class TestConsumeEmail {
 
     private static class MockAccessTokenProvider extends AbstractControllerService implements OAuth2AccessTokenProvider {
         private final AtomicReference<AccessToken> accessToken = new AtomicReference<>();
+        private final AtomicInteger accessDetailsRequests = new AtomicInteger();
 
         void setAccessToken(final String token) {
             accessToken.set(new AccessToken(token, null, "Bearer", 3600L, null));
@@ -315,7 +319,12 @@ class TestConsumeEmail {
 
         @Override
         public AccessToken getAccessDetails() {
+            accessDetailsRequests.incrementAndGet();
             return accessToken.get();
+        }
+
+        int getAccessDetailsRequests() {
+            return accessDetailsRequests.get();
         }
     }
 
