@@ -101,6 +101,11 @@ public class ListenHTTPServlet extends HttpServlet {
     public static final String PROTOCOL_VERSION_HEADER = "x-nifi-transfer-protocol-version";
     public static final String PROTOCOL_VERSION = "3";
     protected static final String CONTENT_ENCODING_HEADER = "Content-Encoding";
+    public static final String REMOTE_SOURCE_HOST_ATTRIBUTE = "restlistener.remote.source.host";
+    public static final String REMOTE_USER_DN_ATTRIBUTE = "restlistener.remote.user.dn";
+    public static final String REMOTE_ISSUER_DN_ATTRIBUTE = "restlistener.remote.issuer.dn";
+    public static final String REQUEST_URI_ATTRIBUTE = "restlistener.request.uri";
+    public static final String REQUEST_QUERY_ATTRIBUTE = "restlistener.request.query.string";
 
     private final AtomicLong filesReceived = new AtomicLong(0L);
     private final AtomicBoolean spaceAvailable = new AtomicBoolean(true);
@@ -429,10 +434,14 @@ public class ListenHTTPServlet extends HttpServlet {
         Map<String, String> attributes = new HashMap<>();
         addMatchingRequestHeaders(request, attributes);
         flowFile = session.putAllAttributes(flowFile, attributes);
-        flowFile = session.putAttribute(flowFile, "restlistener.remote.source.host", request.getRemoteHost());
-        flowFile = session.putAttribute(flowFile, "restlistener.request.uri", request.getRequestURI());
-        flowFile = session.putAttribute(flowFile, "restlistener.remote.user.dn", foundSubject);
-        flowFile = session.putAttribute(flowFile, "restlistener.remote.issuer.dn", foundIssuer);
+        flowFile = session.putAttribute(flowFile, REMOTE_SOURCE_HOST_ATTRIBUTE, request.getRemoteHost());
+        flowFile = session.putAttribute(flowFile, REQUEST_URI_ATTRIBUTE, request.getRequestURI());
+        String queryString = request.getQueryString();
+        if (!StringUtils.isBlank(queryString)) {
+            flowFile = session.putAttribute(flowFile, REQUEST_QUERY_ATTRIBUTE, queryString);
+        }
+        flowFile = session.putAttribute(flowFile, REMOTE_USER_DN_ATTRIBUTE, foundSubject);
+        flowFile = session.putAttribute(flowFile, REMOTE_ISSUER_DN_ATTRIBUTE, foundIssuer);
         return flowFile;
     }
 
