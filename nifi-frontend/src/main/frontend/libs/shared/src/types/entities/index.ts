@@ -37,3 +37,4 @@ export * from './processor-entity';
 export * from './property-descriptor-dto';
 export * from './registered-flow-snapshot';
 export * from './remote-process-group-entity';
+export * from './remote-process-group-port-entity';

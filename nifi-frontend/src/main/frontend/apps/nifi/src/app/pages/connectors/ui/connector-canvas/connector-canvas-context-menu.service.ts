@@ -462,6 +462,12 @@ export class ConnectorCanvasContextMenu implements ContextMenuDefinitionProvider
                 condition: () => isSingleSelection && this.canRefreshRemote(clicked),
                 action: () => this.refreshRemoteAction(clicked as CanvasRemoteProcessGroup)
             },
+            {
+                text: 'Remote Ports',
+                clazz: 'fa fa-cloud',
+                condition: () => isSingleSelection && this.canManageRemotePorts(clicked),
+                action: () => this.manageRemotePortsAction(clicked as CanvasRemoteProcessGroup)
+            },
             { isSeparator: true },
             {
                 text: 'Align',
@@ -592,6 +598,12 @@ export class ConnectorCanvasContextMenu implements ContextMenuDefinitionProvider
                 remoteProcessGroup.entity.component?.flowRefreshed
             );
         }
+    }
+
+    manageRemotePortsAction(remoteProcessGroup: CanvasRemoteProcessGroup): void {
+        this.store.dispatch(
+            ConnectorCanvasActions.navigateToManageRemotePorts({ request: { rpgId: remoteProcessGroup.entity.id } })
+        );
     }
 
     viewComponentStatusHistoryAction(clicked: CanvasDatum): void {
@@ -768,6 +780,14 @@ export class ConnectorCanvasContextMenu implements ContextMenuDefinitionProvider
             clicked.entity.component?.flowRefreshed !== REFRESHING_REMOTE_PROCESS_GROUP &&
             this.refreshingRemoteProcessGroupId() !== clicked.entity.id
         );
+    }
+
+    /**
+     * Remote ports can be listed for a readable Remote Process Group whether or not the Connector is in
+     * troubleshooting. The page offers changes only in troubleshooting.
+     */
+    private canManageRemotePorts(clicked: CanvasDatum | undefined): clicked is CanvasRemoteProcessGroup {
+        return !!clicked && isRemoteProcessGroupDatum(clicked) && clicked.entity.permissions.canRead === true;
     }
 
     /**

@@ -16,20 +16,29 @@
  */
 package org.apache.nifi.web.dao.impl;
 
+import org.apache.nifi.components.connector.ConnectorNode;
+import org.apache.nifi.components.connector.ConnectorRepository;
+import org.apache.nifi.components.connector.ConnectorState;
+import org.apache.nifi.components.connector.ConnectorSyncMode;
+import org.apache.nifi.components.connector.FrameworkFlowContext;
 import org.apache.nifi.controller.FlowController;
 import org.apache.nifi.controller.exception.ValidationException;
 import org.apache.nifi.controller.flow.FlowManager;
 import org.apache.nifi.groups.ProcessGroup;
 import org.apache.nifi.groups.RemoteProcessGroup;
 import org.apache.nifi.remote.RemoteGroupPort;
+import org.apache.nifi.web.ResourceNotFoundException;
 import org.apache.nifi.web.api.dto.BatchSettingsDTO;
 import org.apache.nifi.web.api.dto.RemoteProcessGroupPortDTO;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 import static org.mockito.ArgumentMatchers.any;
@@ -38,6 +47,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 public class TestStandardRemoteProcessGroupDAO {
+
+    private static final String CONNECTOR_REMOTE_PROCESS_GROUP_ID = "connector-remote-process-group-id";
 
     private void validate(final StandardRemoteProcessGroupDAO dao, final RemoteProcessGroupPortDTO dto, final String... errMessageKeywords) {
         try {
@@ -127,6 +138,55 @@ public class TestStandardRemoteProcessGroupDAO {
         batchSettings.setDuration("10 secs");
         validate(dao, dto);
 
+    }
+
+    @Test
+    public void testLocateConnectorManagedRemoteProcessGroupInTroubleshooting() {
+        final StandardRemoteProcessGroupDAO dao = new StandardRemoteProcessGroupDAO();
+        final RemoteProcessGroup remoteProcessGroup = mockConnectorManagedRemoteProcessGroup(dao, ConnectorState.TROUBLESHOOTING);
+
+        assertSame(remoteProcessGroup, dao.getRemoteProcessGroup(CONNECTOR_REMOTE_PROCESS_GROUP_ID));
+    }
+
+    @Test
+    public void testLocateConnectorManagedRemoteProcessGroupOutsideTroubleshooting() {
+        final StandardRemoteProcessGroupDAO dao = new StandardRemoteProcessGroupDAO();
+        mockConnectorManagedRemoteProcessGroup(dao, ConnectorState.RUNNING);
+
+        assertThrows(ConnectorManagedAccessException.class, () -> dao.getRemoteProcessGroup(CONNECTOR_REMOTE_PROCESS_GROUP_ID));
+    }
+
+    @Test
+    public void testLocateUnknownRemoteProcessGroup() {
+        final StandardRemoteProcessGroupDAO dao = new StandardRemoteProcessGroupDAO();
+        mockConnectorManagedRemoteProcessGroup(dao, ConnectorState.TROUBLESHOOTING);
+
+        assertThrows(ResourceNotFoundException.class, () -> dao.getRemoteProcessGroup("unknown-remote-process-group-id"));
+    }
+
+    private RemoteProcessGroup mockConnectorManagedRemoteProcessGroup(final StandardRemoteProcessGroupDAO dao, final ConnectorState connectorState) {
+        final FlowController flowController = mock(FlowController.class);
+        final FlowManager flowManager = mock(FlowManager.class);
+        final ConnectorRepository connectorRepository = mock(ConnectorRepository.class);
+        when(flowController.getFlowManager()).thenReturn(flowManager);
+        when(flowController.getConnectorRepository()).thenReturn(connectorRepository);
+        dao.setFlowController(flowController);
+
+        final ProcessGroup rootGroup = mock(ProcessGroup.class);
+        when(flowManager.getRootGroup()).thenReturn(rootGroup);
+
+        final ConnectorNode connector = mock(ConnectorNode.class);
+        final FrameworkFlowContext flowContext = mock(FrameworkFlowContext.class);
+        final ProcessGroup managedGroup = mock(ProcessGroup.class);
+        final RemoteProcessGroup remoteProcessGroup = mock(RemoteProcessGroup.class);
+        when(connectorRepository.getConnectors(ConnectorSyncMode.LOCAL_ONLY)).thenReturn(List.of(connector));
+        when(connector.getActiveFlowContext()).thenReturn(flowContext);
+        when(connector.getCurrentState()).thenReturn(connectorState);
+        when(flowContext.getManagedProcessGroup()).thenReturn(managedGroup);
+        when(managedGroup.findRemoteProcessGroup(CONNECTOR_REMOTE_PROCESS_GROUP_ID)).thenReturn(remoteProcessGroup);
+        when(managedGroup.findOwningConnector()).thenReturn(Optional.of(connector));
+        when(remoteProcessGroup.getProcessGroup()).thenReturn(managedGroup);
+        return remoteProcessGroup;
     }
 
 }

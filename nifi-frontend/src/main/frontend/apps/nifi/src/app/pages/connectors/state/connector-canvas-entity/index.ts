@@ -19,6 +19,11 @@ import { ConnectorEntity } from '@nifi/shared';
 
 export const connectorCanvasEntityFeatureKey = 'connectorCanvasEntity';
 
+/**
+ * How often pages outside the canvas reload the connector entity so a Troubleshooting exit is noticed.
+ */
+export const CONNECTOR_ENTITY_POLL_MS = 15_000;
+
 export interface ConnectorCanvasEntityState {
     connectorEntity: ConnectorEntity | null;
     loadingStatus: 'pending' | 'loading' | 'success' | 'error';

@@ -254,6 +254,15 @@ export const navigateToControllerService = createAction(
 );
 
 /**
+ * Navigate to the remote port listing of a Remote Process Group in the current process group.
+ * Uses back navigation to return to the connector canvas with the Remote Process Group selected.
+ */
+export const navigateToManageRemotePorts = createAction(
+    '[Connector Canvas] Navigate To Manage Remote Ports',
+    props<{ request: { rpgId: string } }>()
+);
+
+/**
  * Navigate to the queue listing page for a connection.
  * Uses back navigation to return to the connector canvas.
  */

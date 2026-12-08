@@ -1211,6 +1211,7 @@ describe('ConnectorCanvasComponent', () => {
                     'View State',
                     'List Queue',
                     'Refresh Remote',
+                    'Remote Ports',
                     'Align',
                     'Center In View',
                     'Clear Bulletins',
