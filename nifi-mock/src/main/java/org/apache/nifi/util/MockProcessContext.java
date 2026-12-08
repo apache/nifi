@@ -320,9 +320,10 @@ public class MockProcessContext extends MockControllerServiceLookup implements P
     }
 
     public void clearProperties() {
-        final Map<PropertyDescriptor, String> props = getProperties();
-        for (final Map.Entry<PropertyDescriptor, String> e : props.entrySet()) {
-            removeProperty(e.getKey());
+        // Copy the descriptors first: getProperties() can return a view of the backing map, which removeProperty() changes
+        final List<PropertyDescriptor> descriptors = new ArrayList<>(getProperties().keySet());
+        for (final PropertyDescriptor descriptor : descriptors) {
+            removeProperty(descriptor);
         }
     }
 
