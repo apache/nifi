@@ -1324,7 +1324,7 @@ public class TestAvroTypeUtil {
                     },
                     "null"
                   ],
-                  "default": []
+                  "default": ["a", "b"]
                 }
               ]
             }
@@ -1337,7 +1337,7 @@ public class TestAvroTypeUtil {
 
         assertEquals(RecordFieldType.ARRAY, field.getDataType().getFieldType());
         assertInstanceOf(Object[].class, field.getDefaultValue());
-        assertArrayEquals(new Object[0], (Object[]) field.getDefaultValue());
+        assertArrayEquals(new Object[]{"a", "b"}, (Object[]) field.getDefaultValue());
     }
 
     private MapRecord givenRecordContainingNumericMap() {
