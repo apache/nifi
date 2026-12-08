@@ -59,6 +59,12 @@ import {
     RemoteProcessGroupStatusSnapshotDTO,
     RemoteProcessGroupStatusSnapshotEntity
 } from './remote-process-group-entity';
+import {
+    DrainBlockingComponent,
+    ProcessGroupDrainRequest,
+    ProcessGroupDrainRequestEntity
+} from './process-group-drain-request-entity';
+import { ProcessGroupDrainSummary } from './process-group-drain-summary';
 
 const permissions = { canRead: true, canWrite: true };
 const deniedPermissions = { canRead: false, canWrite: false };
@@ -860,6 +866,20 @@ describe('canonical response entity contracts', () => {
         expectTypeOf<NonNullable<BulletinEntity['bulletin']>['groupId']>().toEqualTypeOf<string | undefined>();
         expectTypeOf<NonNullable<BulletinEntity['bulletin']>['sourceName']>().toEqualTypeOf<string | undefined>();
         expectTypeOf<AllowableValueEntity['allowableValue']>().toEqualTypeOf<AllowableValueDTO>();
+        expectTypeOf<ProcessGroupDrainRequestEntity['drainRequest']>().toEqualTypeOf<
+            ProcessGroupDrainRequest | undefined
+        >();
+        expectTypeOf<ProcessGroupDrainRequest['prepared']>().toEqualTypeOf<boolean>();
+        expectTypeOf<ProcessGroupDrainRequest['originalCount']>().toEqualTypeOf<number>();
+        expectTypeOf<ProcessGroupDrainRequest['currentCount']>().toEqualTypeOf<number>();
+        expectTypeOf<ProcessGroupDrainRequest['failureReason']>().toEqualTypeOf<string | undefined>();
+        expectTypeOf<ProcessGroupDrainRequest['blockingComponents']>().toEqualTypeOf<DrainBlockingComponent[]>();
+        expectTypeOf<DrainBlockingComponent['name']>().toEqualTypeOf<string | undefined>();
+        expectTypeOf<DrainBlockingComponent['validationErrors']>().toEqualTypeOf<string[] | undefined>();
+        expectTypeOf<DrainBlockingComponent['remoteProcessGroupId']>().toEqualTypeOf<string | undefined>();
+        expectTypeOf<DrainBlockingComponent['queuedCount']>().toEqualTypeOf<number>();
+        expectTypeOf<ProcessGroupDrainSummary['currentCount']>().toEqualTypeOf<number>();
+        expectTypeOf<ProcessGroupEntity['drainSummary']>().toEqualTypeOf<ProcessGroupDrainSummary | undefined>();
         expectTypeOf<VersionedProcessGroup['statelessFlowFileContentInMemoryMax']>().toEqualTypeOf<
             string | undefined
         >();

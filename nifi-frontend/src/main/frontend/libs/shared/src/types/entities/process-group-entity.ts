@@ -23,6 +23,7 @@ import { FunnelDTO } from './funnel-entity';
 import { LabelDTO } from './label-entity';
 import { PortDTO, PortStatusSnapshotEntity } from './port-entity';
 import { ProcessingPerformanceStatusDTO } from './processing-performance-status-dto';
+import { ProcessGroupDrainSummary } from './process-group-drain-summary';
 import { ProcessorDTO, ProcessorStatusSnapshotEntity } from './processor-entity';
 import { RegisteredFlowSnapshot } from './registered-flow-snapshot';
 import { RemoteProcessGroupDTO, RemoteProcessGroupStatusSnapshotEntity } from './remote-process-group-entity';
@@ -31,8 +32,8 @@ export type ResolvedExecutionEngine = 'STANDARD' | 'STATELESS';
 
 /**
  * @nifi-source: nifi-framework-bundle/nifi-framework/nifi-client-dto/src/main/java/org/apache/nifi/web/api/entity/ProcessGroupEntity.java
- * @nifi-revision: eefa952edddc (2026-09-29)
- * @vetted: 2026-09-29
+ * @nifi-revision: 7bbd200d294a (2026-12-04)
+ * @vetted: 2026-12-08
  */
 export interface ProcessGroupEntity extends PositionableComponentEntityBase<ProcessGroupDTO> {
     status?: ProcessGroupStatusDTO;
@@ -54,6 +55,7 @@ export interface ProcessGroupEntity extends PositionableComponentEntityBase<Proc
     inputPortCount: number;
     outputPortCount: number;
     resolvedExecutionEngine: ResolvedExecutionEngine;
+    drainSummary?: ProcessGroupDrainSummary;
     versionedFlowState?: string;
     parameterContext?: ParameterContextReferenceEntity;
     versionedFlowSnapshot?: RegisteredFlowSnapshot;

@@ -21,7 +21,20 @@ import { Store } from '@ngrx/store';
 import { CanvasState } from '../../../../state';
 import { CanvasUtils } from '../../../../service/canvas-utils.service';
 import { initialState } from '../../../../state/flow/flow.reducer';
-import { ComponentType, Storage, ComponentContext } from '@nifi/shared';
+import {
+    ComponentContext,
+    ComponentType,
+    NiFiCommon,
+    ProcessGroupDrainSummary,
+    StatusBadge,
+    Storage
+} from '@nifi/shared';
+import {
+    DRAIN_BLOCKS_START,
+    DRAIN_BLOCKS_STOP,
+    getDrainingTooltip,
+    getOperationDrainSummary
+} from '../../../../../../ui/common/drain/drain-summary.utils';
 import { BreadcrumbEntity } from '../../../../../../state/shared';
 import { MatButtonModule } from '@angular/material/button';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -33,7 +46,7 @@ import { CanvasActionsService } from '../../../../service/canvas-actions.service
 @Component({
     selector: 'operation-control',
     templateUrl: './operation-control.component.html',
-    imports: [MatButtonModule, MatTooltipModule, ComponentContext],
+    imports: [MatButtonModule, MatTooltipModule, ComponentContext, StatusBadge],
     styleUrls: ['./operation-control.component.scss']
 })
 export class OperationControl {
@@ -43,6 +56,7 @@ export class OperationControl {
     private client = inject(Client);
     private storage = inject(Storage);
     private canvasActionsService = inject(CanvasActionsService);
+    private nifiCommon = inject(NiFiCommon);
 
     private static readonly CONTROL_VISIBILITY_KEY: string = 'graph-control-visibility';
     private static readonly OPERATION_KEY: string = 'operation-control';
@@ -172,6 +186,25 @@ export class OperationControl {
         return selectionData.id;
     }
 
+    private getDrainSummary(selection: d3.Selection<any, any, any, any>): ProcessGroupDrainSummary | null {
+        const selectionCount = selection.size();
+        const selectedProcessGroupDrainSummary =
+            selectionCount === 1 && this.canvasUtils.isProcessGroup(selection) ? selection.datum().drainSummary : null;
+        return getOperationDrainSummary(
+            selectionCount,
+            this.canvasUtils.getCurrentProcessGroupDrainSummary(),
+            selectedProcessGroupDrainSummary
+        );
+    }
+
+    isDraining(selection: d3.Selection<any, any, any, any>): boolean {
+        return !!this.getDrainSummary(selection);
+    }
+
+    getDrainingTooltip(selection: d3.Selection<any, any, any, any>): string {
+        return getDrainingTooltip(this.getDrainSummary(selection), this.nifiCommon);
+    }
+
     canConfigure(selection: d3.Selection<any, any, any, any>): boolean {
         return this.canvasActionsService.getConditionFunction('configure')(selection);
     }
@@ -214,7 +247,15 @@ export class OperationControl {
         return this.canvasUtils.areAnyRunnable(selection);
     }
 
+    getStartTooltip(selection: d3.Selection<any, any, any, any>): string {
+        return this.canvasUtils.isStartBlockedByDrain(selection) ? DRAIN_BLOCKS_START : 'Start';
+    }
+
     start(selection: d3.Selection<any, any, any, any>): void {
+        // The button stays interactive while disabled so its tooltip can explain why
+        if (!this.canStart(selection)) {
+            return;
+        }
         this.canvasActionsService.getActionFunction('start')(selection);
     }
 
@@ -222,7 +263,15 @@ export class OperationControl {
         return this.canvasActionsService.getConditionFunction('stop')(selection);
     }
 
+    getStopTooltip(selection: d3.Selection<any, any, any, any>): string {
+        return this.canvasUtils.isStopBlockedByDrain(selection) ? DRAIN_BLOCKS_STOP : 'Stop';
+    }
+
     stop(selection: d3.Selection<any, any, any, any>): void {
+        // The button stays interactive while disabled so its tooltip can explain why
+        if (!this.canStop(selection)) {
+            return;
+        }
         this.canvasActionsService.getActionFunction('stop')(selection);
     }
 

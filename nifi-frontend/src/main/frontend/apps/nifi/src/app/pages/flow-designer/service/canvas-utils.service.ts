@@ -26,8 +26,10 @@ import {
     selectCanvasPermissions,
     selectConnections,
     selectCurrentParameterContext,
+    selectCurrentProcessGroupDrainSummary,
     selectCurrentProcessGroupId,
     selectParentProcessGroupId,
+    selectProcessGroups,
     selectResolvedExecutionEngine
 } from '../state/flow/flow.selectors';
 import { initialState as initialFlowState } from '../state/flow/flow.reducer';
@@ -40,7 +42,8 @@ import {
     NiFiCommon,
     ParameterContextReferenceEntity,
     Permissions,
-    Position
+    Position,
+    ProcessGroupDrainSummary
 } from '@nifi/shared';
 import { CurrentUser } from '../../../state/current-user';
 import { initialState as initialUserState } from '../../../state/current-user/current-user.reducer';
@@ -50,8 +53,12 @@ import { initialState as initialFlowConfigurationState } from '../../../state/fl
 import { selectFlowConfiguration } from '../../../state/flow-configuration/flow-configuration.selectors';
 import { CopiedSnippet } from '../state/flow';
 import { VersionControlInformation } from '../../../ui/common/tooltips/version-control-tip/version-control-tip.component';
-import { Overlay, OverlayRef, PositionStrategy } from '@angular/cdk/overlay';
-import { ComponentPortal } from '@angular/cdk/portal';
+import { Overlay } from '@angular/cdk/overlay';
+import {
+    bindCanvasTooltip,
+    CanvasTooltipSessionMap,
+    unbindCanvasTooltip
+} from '../../../ui/common/canvas/utils/canvas-tooltip-overlay';
 import { initialState as initialTransformState } from '../state/transform/transform.reducer';
 import { selectScale } from '../state/transform/transform.selectors';
 import { ConnectionManager } from './manager/connection-manager.service';
@@ -63,6 +70,7 @@ import {
     remoteProcessGroupSupportsModification as remoteProcessGroupSupportsModificationUtil,
     runnableSupportsModification as runnableSupportsModificationUtil
 } from '../../../ui/common/utils/component-state.utils';
+import { isDrainHoldingFlowFiles } from '../../../ui/common/drain/drain-summary.utils';
 
 export interface CollisionConnection {
     id: string;
@@ -81,6 +89,7 @@ export class CanvasUtils {
     private store = inject<Store<CanvasState>>(Store);
     private nifiCommon = inject(NiFiCommon);
     private overlay = inject(Overlay);
+    private readonly canvasTooltipSessions: CanvasTooltipSessionMap = new WeakMap();
 
     private static readonly TWO_PI: number = 2 * Math.PI;
 
@@ -92,12 +101,17 @@ export class CanvasUtils {
     private currentResolvedExecutionEngine: ResolvedExecutionEngine =
         initialFlowState.flow.processGroupFlow.resolvedExecutionEngine;
     private canvasPermissions: Permissions = initialFlowState.flow.permissions;
+    private currentDrainSummary: ProcessGroupDrainSummary | null =
+        initialFlowState.flow.processGroupFlow.drainSummary ?? null;
     private currentUser: CurrentUser = initialUserState.user;
     private currentParameterContext: ParameterContextReferenceEntity | null =
         initialFlowState.flow.processGroupFlow.parameterContext;
     private flowConfiguration: FlowConfiguration | null = initialFlowConfigurationState.flowConfiguration;
     private scale: number = initialTransformState.scale;
     private connections: any[] = [];
+    private nonLoopConnectionDestinationIds: Set<string> = new Set();
+    private connectionDestinationGroupIds: Set<string> = new Set();
+    private processGroups: any[] = [];
     private breadcrumbs: BreadcrumbEntity | null = null;
     private copiedSnippet: CopiedSnippet | null = null;
 
@@ -136,10 +150,32 @@ export class CanvasUtils {
             });
 
         this.store
+            .select(selectCurrentProcessGroupDrainSummary)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe((drainSummary) => {
+                this.currentDrainSummary = drainSummary;
+            });
+
+        this.store
             .select(selectConnections)
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe((connections) => {
                 this.connections = connections;
+                this.nonLoopConnectionDestinationIds = new Set(
+                    connections
+                        .filter((connection) => connection.destinationId !== connection.sourceId)
+                        .map((connection) => connection.destinationId)
+                );
+                this.connectionDestinationGroupIds = new Set(
+                    connections.map((connection) => connection.destinationGroupId)
+                );
+            });
+
+        this.store
+            .select(selectProcessGroups)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe((processGroups) => {
+                this.processGroups = processGroups ?? [];
             });
 
         this.store
@@ -473,6 +509,34 @@ export class CanvasUtils {
         }
 
         return false;
+    }
+
+    /**
+     * Returns whether the user can read the current process group.
+     */
+    public canReadCurrentProcessGroup(): boolean {
+        return this.canvasPermissions.canRead;
+    }
+
+    /**
+     * Returns whether the user can read and write the current process group.
+     */
+    public canModifyCurrentProcessGroup(): boolean {
+        return this.canvasPermissions.canRead && this.canvasPermissions.canWrite;
+    }
+
+    /**
+     * Returns the ID of the drain of the current process group, or null if the current process group is not being drained.
+     */
+    public getCurrentProcessGroupDrainRequestId(): string | null {
+        return this.currentDrainSummary?.id ?? null;
+    }
+
+    /**
+     * Returns the drain summary of the current process group, or null if the current process group is not being drained.
+     */
+    public getCurrentProcessGroupDrainSummary(): ProcessGroupDrainSummary | null {
+        return this.currentDrainSummary;
     }
 
     /**
@@ -1192,77 +1256,7 @@ export class CanvasUtils {
      * @param tooltipData
      */
     public canvasTooltip<C>(type: Type<C>, selection: any, tooltipData: any): void {
-        let closeTimer = -1;
-        let openTimer = -1;
-        const overlay = this.overlay;
-        let overlayRef: OverlayRef | null = null;
-        let positionStrategy: PositionStrategy | null = null;
-
-        selection
-            .on('mouseenter', function (this: any) {
-                if (overlayRef?.hasAttached()) {
-                    return;
-                }
-
-                if (!overlayRef) {
-                    openTimer = window.setTimeout(() => {
-                        positionStrategy = overlay
-                            .position()
-                            .flexibleConnectedTo(d3.select(this).node())
-                            .withPositions([
-                                {
-                                    originX: 'end',
-                                    originY: 'bottom',
-                                    overlayX: 'start',
-                                    overlayY: 'top',
-                                    offsetX: 8,
-                                    offsetY: 8
-                                }
-                            ])
-                            .withPush(true);
-
-                        overlayRef = overlay.create({ positionStrategy });
-                        const tooltipReference = overlayRef.attach(new ComponentPortal(type));
-                        tooltipReference.setInput('data', tooltipData);
-
-                        // register mouse events
-                        tooltipReference.location.nativeElement.addEventListener('mouseenter', () => {
-                            if (closeTimer > 0) {
-                                window.clearTimeout(closeTimer);
-                                closeTimer = -1;
-                            }
-                        });
-                        tooltipReference.location.nativeElement.addEventListener('mouseleave', () => {
-                            overlayRef?.detach();
-                            overlayRef?.dispose();
-                            overlayRef = null;
-
-                            if (positionStrategy?.detach) {
-                                positionStrategy.detach();
-                            }
-                            positionStrategy?.dispose();
-                            positionStrategy = null;
-                        });
-                    }, NiFiCommon.TOOLTIP_DELAY_OPEN_MILLIS);
-                }
-            })
-            .on('mouseleave', function () {
-                if (openTimer > 0) {
-                    window.clearTimeout(openTimer);
-                    openTimer = -1;
-                }
-                closeTimer = window.setTimeout(() => {
-                    overlayRef?.detach();
-                    overlayRef?.dispose();
-                    overlayRef = null;
-
-                    if (positionStrategy?.detach) {
-                        positionStrategy.detach();
-                    }
-                    positionStrategy?.dispose();
-                    positionStrategy = null;
-                }, NiFiCommon.TOOLTIP_DELAY_OPEN_MILLIS);
-            });
+        bindCanvasTooltip(this.overlay, this.canvasTooltipSessions, type, selection, tooltipData);
     }
 
     /**
@@ -1271,9 +1265,7 @@ export class CanvasUtils {
      * @param selection
      */
     public resetCanvasTooltip(selection: any): void {
-        // while tooltips are created dynamically, we need to provide the ability to remove the mouse
-        // listener to prevent new tooltips from being created on subsequent mouse enter/leave
-        selection.on('mouseenter', null).on('mouseleave', null);
+        unbindCanvasTooltip(this.canvasTooltipSessions, selection);
     }
 
     private resetBulletin(selection: any) {
@@ -1825,7 +1817,7 @@ export class CanvasUtils {
      */
     public areAnyRunnable(selection: d3.Selection<any, any, any, any>): boolean {
         if (selection.empty()) {
-            return true;
+            return !this.isCurrentProcessGroupScheduleBlockedByDrain();
         }
 
         let runnable = false;
@@ -1845,6 +1837,10 @@ export class CanvasUtils {
      * @return {boolean}                    Whether the selection is runnable
      */
     public isRunnable(selection: d3.Selection<any, any, any, any>): boolean {
+        return this.isRunnableIgnoringDrain(selection) && !this.drainBlocksStart(selection);
+    }
+
+    private isRunnableIgnoringDrain(selection: d3.Selection<any, any, any, any>): boolean {
         if (selection.size() !== 1) {
             return false;
         }
@@ -1862,6 +1858,105 @@ export class CanvasUtils {
                 this.supportsModification(selection) && selectionData.status.aggregateSnapshot.runStatus === 'Stopped';
         }
         return runnable;
+    }
+
+    /**
+     * Whether a drain is the reason nothing in the selection can be started. An empty selection refers
+     * to the current process group.
+     */
+    public isStartBlockedByDrain(selection: d3.Selection<any, any, any, any>): boolean {
+        if (selection.empty()) {
+            return this.isCurrentProcessGroupScheduleBlockedByDrain();
+        }
+
+        let blocked = false;
+        selection.each((data, index, nodes) => {
+            const component = d3.select(nodes[index]);
+            if (this.isRunnableIgnoringDrain(component) && this.drainBlocksStart(component)) {
+                blocked = true;
+            }
+        });
+        return blocked && !this.areAnyRunnable(selection);
+    }
+
+    /**
+     * Whether a drain is the reason nothing in the selection can be stopped. An empty selection refers
+     * to the current process group.
+     */
+    public isStopBlockedByDrain(selection: d3.Selection<any, any, any, any>): boolean {
+        if (selection.empty()) {
+            return this.isCurrentProcessGroupScheduleBlockedByDrain();
+        }
+
+        let blocked = false;
+        selection.each((data, index, nodes) => {
+            const component = d3.select(nodes[index]);
+            if (this.isStoppableIgnoringDrain(component) && this.drainBlocksStop(component)) {
+                blocked = true;
+            }
+        });
+        return blocked && !this.areAnyStoppable(selection);
+    }
+
+    /**
+     * Whether the drain of the current process group still has FlowFiles queued, so the server keeps its
+     * source components stopped and its other components running. A Stateless group cannot be drained.
+     */
+    private isCurrentProcessGroupDrainEnforced(): boolean {
+        return isDrainHoldingFlowFiles(this.currentDrainSummary);
+    }
+
+    /**
+     * Whether starting or stopping the current process group as a whole would be rejected. Scheduling a
+     * group includes every component beneath it, so a drain of the group or of a child group blocks it.
+     */
+    private isCurrentProcessGroupScheduleBlockedByDrain(): boolean {
+        return (
+            this.isCurrentProcessGroupDrainEnforced() ||
+            this.processGroups.some((processGroup) => isDrainHoldingFlowFiles(processGroup.drainSummary))
+        );
+    }
+
+    /**
+     * Mirrors the server's definition of a drain source: a processor without an incoming connection
+     * from another component, or an input port of the drained group. Only valid for components of the
+     * drained group itself, which is the current process group whenever its drain is enforced. Remote
+     * output ports are also sources but are scheduled through transmission, which is not gated.
+     */
+    private isDrainSource(selection: d3.Selection<any, any, any, any>): boolean {
+        if (this.isInputPort(selection)) {
+            return true;
+        }
+        if (this.isProcessor(selection)) {
+            return !this.nonLoopConnectionDestinationIds.has(selection.datum().id);
+        }
+        return false;
+    }
+
+    private drainBlocksStart(selection: d3.Selection<any, any, any, any>): boolean {
+        if (this.isProcessGroup(selection)) {
+            return isDrainHoldingFlowFiles(selection.datum().drainSummary);
+        }
+        return this.isCurrentProcessGroupDrainEnforced() && this.isDrainSource(selection);
+    }
+
+    private drainBlocksStop(selection: d3.Selection<any, any, any, any>): boolean {
+        if (this.isProcessGroup(selection)) {
+            const processGroup = selection.datum();
+            if (isDrainHoldingFlowFiles(processGroup.drainSummary)) {
+                return true;
+            }
+            if (!this.isCurrentProcessGroupDrainEnforced()) {
+                return false;
+            }
+            // The server keeps a Stateless child running only while it can receive data. Whether it
+            // also contains a source processor, which lets it stop, is not visible from this level.
+            if (processGroup.resolvedExecutionEngine === 'STATELESS') {
+                return this.connectionDestinationGroupIds.has(processGroup.id);
+            }
+            return true;
+        }
+        return this.isCurrentProcessGroupDrainEnforced() && !this.isDrainSource(selection);
     }
 
     /**
@@ -1893,7 +1988,7 @@ export class CanvasUtils {
      */
     public areAnyStoppable(selection: d3.Selection<any, any, any, any>): boolean {
         if (selection.empty()) {
-            return true;
+            return !this.isCurrentProcessGroupScheduleBlockedByDrain();
         }
 
         let stoppable = false;
@@ -1914,6 +2009,10 @@ export class CanvasUtils {
      * @return {boolean}                    Whether the selection is runnable
      */
     public isStoppable(selection: d3.Selection<any, any, any, any>): boolean {
+        return this.isStoppableIgnoringDrain(selection) && !this.drainBlocksStop(selection);
+    }
+
+    private isStoppableIgnoringDrain(selection: d3.Selection<any, any, any, any>): boolean {
         if (selection.size() !== 1) {
             return false;
         }
