@@ -84,7 +84,7 @@ public class StreamDemarcator extends AbstractDemarcator {
         super(is, maxDataSize, initialBufferSize);
         this.validate(delimiterBytes);
         this.delimiterBytes = delimiterBytes;
-        this.delimiterPrefixLengths = getDelimiterPrefixLengths(delimiterBytes);
+        this.delimiterPrefixLengths = createDelimiterPrefixLengths(delimiterBytes);
     }
 
     /**
@@ -138,13 +138,13 @@ public class StreamDemarcator extends AbstractDemarcator {
     }
 
     /**
-     * Get lengths of the longest proper prefix of the delimiter that is also a suffix of each partial delimiter match,
+     * Create lengths of the longest proper prefix of the delimiter that is also a suffix of each partial delimiter match,
      * used to continue matching after a mismatch without reading bytes again
      *
      * @param delimiterBytes Delimiter bytes or null
      * @return Prefix lengths indexed by number of matched delimiter bytes minus one, or null when delimiter not provided
      */
-    private static int[] getDelimiterPrefixLengths(final byte[] delimiterBytes) {
+    private static int[] createDelimiterPrefixLengths(final byte[] delimiterBytes) {
         if (delimiterBytes == null) {
             return null;
         }
