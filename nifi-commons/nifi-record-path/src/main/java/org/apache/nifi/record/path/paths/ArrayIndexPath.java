@@ -42,7 +42,7 @@ public class ArrayIndexPath extends RecordPathSegment {
 
         return parentResult
             .filter(Filters.fieldTypeFilter(RecordFieldType.ARRAY))
-            .filter(fieldValue -> fieldValue.getValue() != null && ((Object[]) fieldValue.getValue()).length > getArrayIndex(((Object[]) fieldValue.getValue()).length))
+            .filter(fieldValue -> fieldValue.getValue() != null && isArrayIndexFound(((Object[]) fieldValue.getValue()).length))
             .map(fieldValue -> {
                 final ArrayDataType arrayDataType = (ArrayDataType) fieldValue.getField().getDataType();
                 final DataType elementDataType = arrayDataType.getElementType();
@@ -57,5 +57,10 @@ public class ArrayIndexPath extends RecordPathSegment {
 
     private int getArrayIndex(final int arrayLength) {
         return index < 0 ? arrayLength + index : index;
+    }
+
+    private boolean isArrayIndexFound(final int arrayLength) {
+        final int arrayIndex = getArrayIndex(arrayLength);
+        return arrayIndex >= 0 && arrayIndex < arrayLength;
     }
 }
