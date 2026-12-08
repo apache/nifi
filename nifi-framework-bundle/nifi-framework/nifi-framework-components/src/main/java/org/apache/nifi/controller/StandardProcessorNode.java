@@ -1456,15 +1456,21 @@ public class StandardProcessorNode extends ProcessorNode implements Connectable 
      * <ul>
      * <li>Validate Processor's state (e.g., PropertyDescriptors,
      * ControllerServices etc.)</li>
-     * <li>Transition (atomically) Processor's scheduled state form STOPPED to
+     * <li>Transition (atomically) Processor's scheduled state from STOPPED to
      * STARTING. If the above state transition succeeds, then execute the start
      * task (asynchronously) which will be re-tried until @OnScheduled is
      * executed successfully and "schedulingAgentCallback' is invoked, or until
-     * STOP operation is initiated on this processor. If state transition fails
-     * it means processor is already being started and WARN message will be
-     * logged explaining it.</li>
+     * STOP operation is initiated on this processor. If the Processor is already
+     * STARTING, this request joins the start attempt in progress. If the
+     * Processor is STOPPING and failIfStopping is false, the Processor is
+     * restarted once the stop completes.</li>
      * </ul>
      * </i>
+     * <p>
+     * The returned Future completes when the Processor is running. If the Processor is already RUNNING, it is already complete. It completes exceptionally
+     * with a {@link CancellationException} if the Processor is stopped, terminated, or disabled before it starts, and with an {@link IllegalStateException}
+     * if the Processor cannot be started from its current state.
+     * </p>
      * <p>
      * Any exception thrown while invoking operations annotated with @OnSchedule
      * will be caught and logged after which @OnUnscheduled operation will be

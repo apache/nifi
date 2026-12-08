@@ -236,8 +236,8 @@ public abstract class ProcessorNode extends AbstractComponentNode implements Con
      *            execute upon successful start of the Processor
      * @param failIfStopping If <code>false</code>, and the Processor is in the STOPPING state, the Processor restarts once its last thread finishes
      *            and the returned Future completes when that restart is running. The Future completes exceptionally with a {@link CancellationException}
-     *            if the stop does not restart the Processor, for example because it was still starting when it was stopped. If <code>true</code> while the Processor is STOPPING, or the Processor
-     *            is disabled or otherwise cannot be started, the returned Future completes exceptionally with an {@link IllegalStateException}.
+     *            if the Processor is stopped again, terminated, or disabled before the restart happens. If <code>true</code> while the Processor is STOPPING,
+     *            or the Processor is disabled or otherwise cannot be started, the returned Future completes exceptionally with an {@link IllegalStateException}.
      * @param triggerLifecycleMethods Whether or not the lifecycle methods (@OnScheduled, @OnUnscheduled, @OnStopped, etc.) should be called.
      * @return a Future that completes when the Processor is running, or completes exceptionally when the start is rejected or abandoned
      */
