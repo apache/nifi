@@ -164,6 +164,15 @@ public interface ConnectorRepository {
 
     void applyUpdate(ConnectorNode connector, ConnectorUpdateContext context) throws FlowUpdateException;
 
+    /**
+     * Verifies that an update can be applied to the given Connector. An update cannot be applied while an earlier update
+     * to the same Connector is still in progress, because two updates applied concurrently race on the Connector's state.
+     *
+     * @param connector the Connector to verify
+     * @throws IllegalStateException if an update to the Connector is already in progress
+     */
+    void verifyApplyUpdate(ConnectorNode connector);
+
     void inheritConfiguration(ConnectorNode connector, List<VersionedConfigurationStep> activeFlowConfiguration,
         List<VersionedConfigurationStep> workingFlowConfiguration, Bundle flowContextBundle) throws FlowUpdateException;
 

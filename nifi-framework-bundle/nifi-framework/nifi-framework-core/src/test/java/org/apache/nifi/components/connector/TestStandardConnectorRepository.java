@@ -53,6 +53,8 @@ import org.apache.nifi.nar.ExtensionManager;
 import org.apache.nifi.security.encryption.InternalPassThroughPropertyEncryptionProvider;
 import org.apache.nifi.util.MockComponentLog;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 
@@ -70,8 +72,10 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -90,6 +94,7 @@ import static org.mockito.ArgumentMatchers.anySet;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
@@ -1472,6 +1477,229 @@ public class TestStandardConnectorRepository {
         // success while the Connector was still in Troubleshooting.
         verify(provider, never()).shouldApplyUpdate(anyString());
         verify(connector, never()).transitionStateForUpdating();
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = ConnectorState.class, names = {"PREPARING_FOR_UPDATE", "UPDATING"})
+    public void testApplyUpdateWhileUpdateInProgressThrowsBeforeProviderConsultation(final ConnectorState inProgressState) {
+        final ConnectorConfigurationProvider provider = mock(ConnectorConfigurationProvider.class);
+        final StandardConnectorRepository repository = createRepositoryWithProvider(provider);
+
+        final ConnectorNode connector = mock(ConnectorNode.class);
+        when(connector.getIdentifier()).thenReturn("connector-1");
+        when(connector.getCurrentState()).thenReturn(inProgressState);
+        repository.restoreConnector(connector);
+
+        assertThrows(IllegalStateException.class, () -> repository.verifyApplyUpdate(connector));
+        assertThrows(IllegalStateException.class, () -> repository.applyUpdate(connector, mock(ConnectorUpdateContext.class)));
+
+        verify(provider, never()).shouldApplyUpdate(anyString());
+        verify(provider, never()).syncAssets(anyString());
+        verify(connector, never()).transitionStateForUpdating();
+    }
+
+    @Test
+    public void testApplyUpdateRejectedWhileEarlierUpdateTaskIsRunning() throws Exception {
+        final AssetManager assetManager = mock(AssetManager.class);
+        when(assetManager.getAssets("connector-1")).thenReturn(List.of());
+        final StandardConnectorRepository repository = createRepositoryWithProviderAndAssetManager(null, assetManager);
+
+        // The mock never leaves its stubbed state, so the update task in flight is the only sign of the first update.
+        final ConnectorNode connector = mock(ConnectorNode.class);
+        when(connector.getIdentifier()).thenReturn("connector-1");
+        when(connector.getCurrentState()).thenReturn(ConnectorState.RUNNING);
+        when(connector.getDesiredState()).thenReturn(ConnectorState.RUNNING);
+        final CountDownLatch updateTaskStarted = new CountDownLatch(1);
+        final CountDownLatch releaseUpdateTask = new CountDownLatch(1);
+        doAnswer(invocation -> {
+            updateTaskStarted.countDown();
+            releaseUpdateTask.await(5, TimeUnit.SECONDS);
+            throw new FlowUpdateException("Simulated failure after the second apply was attempted");
+        }).when(connector).prepareForUpdate();
+        repository.addConnector(connector);
+
+        repository.applyUpdate(connector, mock(ConnectorUpdateContext.class));
+        assertTrue(updateTaskStarted.await(5, TimeUnit.SECONDS));
+
+        assertThrows(IllegalStateException.class, () -> repository.verifyApplyUpdate(connector));
+        assertThrows(IllegalStateException.class, () -> repository.applyUpdate(connector, mock(ConnectorUpdateContext.class)));
+        verify(connector, times(1)).transitionStateForUpdating();
+
+        releaseUpdateTask.countDown();
+        verify(connector, timeout(5000)).abortUpdate(any(FlowUpdateException.class));
+
+        // Once the first update task has finished, a new apply is accepted. The connector still fails to prepare, so
+        // this second update ends the same way.
+        assertDoesNotThrowEventually(() -> repository.verifyApplyUpdate(connector));
+        repository.applyUpdate(connector, mock(ConnectorUpdateContext.class));
+        verify(connector, times(2)).transitionStateForUpdating();
+    }
+
+    @Test
+    public void testConcurrentApplyUpdateRejectedWhileProviderIsConsulted() throws Exception {
+        final ConnectorConfigurationProvider provider = mock(ConnectorConfigurationProvider.class);
+        final StandardConnectorRepository repository = createRepositoryWithProvider(provider);
+
+        final ConnectorNode connector = mock(ConnectorNode.class);
+        when(connector.getIdentifier()).thenReturn("connector-1");
+        when(connector.getCurrentState()).thenReturn(ConnectorState.RUNNING);
+        repository.restoreConnector(connector);
+
+        final CountDownLatch providerConsulted = new CountDownLatch(1);
+        final CountDownLatch releaseProvider = new CountDownLatch(1);
+        when(provider.shouldApplyUpdate("connector-1")).thenAnswer(invocation -> {
+            providerConsulted.countDown();
+            releaseProvider.await(5, TimeUnit.SECONDS);
+            return false;
+        });
+
+        final CompletableFuture<Void> firstApply = CompletableFuture.runAsync(() -> {
+            try {
+                repository.applyUpdate(connector, mock(ConnectorUpdateContext.class));
+            } catch (final FlowUpdateException e) {
+                throw new RuntimeException(e);
+            }
+        });
+        assertTrue(providerConsulted.await(5, TimeUnit.SECONDS));
+
+        assertThrows(IllegalStateException.class, () -> repository.applyUpdate(connector, mock(ConnectorUpdateContext.class)));
+
+        releaseProvider.countDown();
+        firstApply.get(5, TimeUnit.SECONDS);
+        verify(provider, times(1)).shouldApplyUpdate("connector-1");
+    }
+
+    @Test
+    public void testApplyUpdateAcceptedAgainAfterProviderDeclines() throws FlowUpdateException {
+        final ConnectorConfigurationProvider provider = mock(ConnectorConfigurationProvider.class);
+        final StandardConnectorRepository repository = createRepositoryWithProvider(provider);
+
+        final ConnectorNode connector = mock(ConnectorNode.class);
+        when(connector.getIdentifier()).thenReturn("connector-1");
+        when(connector.getCurrentState()).thenReturn(ConnectorState.RUNNING);
+        when(provider.shouldApplyUpdate("connector-1")).thenReturn(false);
+        repository.restoreConnector(connector);
+
+        repository.applyUpdate(connector, mock(ConnectorUpdateContext.class));
+        repository.applyUpdate(connector, mock(ConnectorUpdateContext.class));
+
+        verify(provider, times(2)).shouldApplyUpdate("connector-1");
+        verify(connector, never()).transitionStateForUpdating();
+    }
+
+    @Test
+    public void testApplyUpdateAcceptedAgainAfterAssetSyncFails() {
+        final ConnectorConfigurationProvider provider = mock(ConnectorConfigurationProvider.class);
+        final StandardConnectorRepository repository = createRepositoryWithProvider(provider);
+
+        final ConnectorNode connector = mock(ConnectorNode.class);
+        when(connector.getIdentifier()).thenReturn("connector-1");
+        when(connector.getCurrentState()).thenReturn(ConnectorState.RUNNING);
+        when(provider.shouldApplyUpdate("connector-1")).thenReturn(true);
+        doThrow(new ConnectorConfigurationProviderException("Stage unavailable")).when(provider).syncAssets("connector-1");
+        repository.restoreConnector(connector);
+
+        assertThrows(ConnectorConfigurationProviderException.class, () -> repository.applyUpdate(connector, mock(ConnectorUpdateContext.class)));
+        assertThrows(ConnectorConfigurationProviderException.class, () -> repository.applyUpdate(connector, mock(ConnectorUpdateContext.class)));
+
+        verify(provider, times(2)).syncAssets("connector-1");
+        verify(connector, never()).transitionStateForUpdating();
+    }
+
+    @Test
+    public void testApplyUpdateAcceptedAgainAfterStateTransitionFails() throws FlowUpdateException {
+        final AssetManager assetManager = mock(AssetManager.class);
+        when(assetManager.getAssets("connector-1")).thenReturn(List.of());
+        final StandardConnectorRepository repository = createRepositoryWithProviderAndAssetManager(null, assetManager);
+
+        final ConnectorNode connector = mock(ConnectorNode.class);
+        when(connector.getIdentifier()).thenReturn("connector-1");
+        when(connector.getCurrentState()).thenReturn(ConnectorState.RUNNING);
+        doThrow(new IllegalStateException("Simulated transition failure")).when(connector).transitionStateForUpdating();
+        repository.addConnector(connector);
+
+        assertThrows(IllegalStateException.class, () -> repository.applyUpdate(connector, mock(ConnectorUpdateContext.class)));
+        assertThrows(IllegalStateException.class, () -> repository.applyUpdate(connector, mock(ConnectorUpdateContext.class)));
+
+        // Both calls reached the transition, so the first released its reservation.
+        verify(connector, times(2)).transitionStateForUpdating();
+        verify(connector, never()).prepareForUpdate();
+    }
+
+    @Test
+    public void testApplyUpdateAcceptedFromUpdatedState() throws FlowUpdateException {
+        final AssetManager assetManager = mock(AssetManager.class);
+        when(assetManager.getAssets("connector-1")).thenReturn(List.of());
+        final StandardConnectorRepository repository = createRepositoryWithProviderAndAssetManager(null, assetManager);
+
+        final ConnectorNode connector = mock(ConnectorNode.class);
+        when(connector.getIdentifier()).thenReturn("connector-1");
+        when(connector.getCurrentState()).thenReturn(ConnectorState.UPDATED);
+        when(connector.getDesiredState()).thenReturn(ConnectorState.UPDATED);
+        doThrow(new FlowUpdateException("Simulated failure")).when(connector).prepareForUpdate();
+        repository.addConnector(connector);
+
+        repository.verifyApplyUpdate(connector);
+        repository.applyUpdate(connector, mock(ConnectorUpdateContext.class));
+
+        verify(connector).transitionStateForUpdating();
+    }
+
+    @Test
+    public void testApplyUpdateAcceptedOnceConnectorIsRestoredWhileFlowIsStillSaving() throws Exception {
+        final StandardConnectorRepository repository = new StandardConnectorRepository();
+        final ConnectorRepositoryInitializationContext initContext = mock(ConnectorRepositoryInitializationContext.class);
+        when(initContext.getFlowManager()).thenReturn(mock(FlowManager.class));
+        when(initContext.getExtensionManager()).thenReturn(mock(ExtensionManager.class));
+        final AssetManager assetManager = mock(AssetManager.class);
+        when(assetManager.getAssets("connector-1")).thenReturn(List.of());
+        when(initContext.getAssetManager()).thenReturn(assetManager);
+        final ConnectorRequestReplicator requestReplicator = mock(ConnectorRequestReplicator.class);
+        when(requestReplicator.getState("connector-1")).thenReturn(ConnectorState.UPDATING, ConnectorState.UPDATED);
+        when(initContext.getRequestReplicator()).thenReturn(requestReplicator);
+        repository.initialize(initContext);
+
+        final ConnectorNode connector = mock(ConnectorNode.class);
+        when(connector.getIdentifier()).thenReturn("connector-1");
+        when(connector.getCurrentState()).thenReturn(ConnectorState.RUNNING);
+        when(connector.getDesiredState()).thenReturn(ConnectorState.RUNNING);
+        repository.addConnector(connector);
+
+        // The update saves the flow once after applying and again after restoring the Connector; hold the second save.
+        final CountDownLatch restoredFlowSaveStarted = new CountDownLatch(1);
+        final CountDownLatch releaseRestoredFlowSave = new CountDownLatch(1);
+        final AtomicInteger saves = new AtomicInteger();
+        final ConnectorUpdateContext updateContext = mock(ConnectorUpdateContext.class);
+        doAnswer(invocation -> {
+            if (saves.incrementAndGet() == 2) {
+                restoredFlowSaveStarted.countDown();
+                releaseRestoredFlowSave.await(5, TimeUnit.SECONDS);
+            }
+            return null;
+        }).when(updateContext).saveFlow();
+
+        repository.applyUpdate(connector, updateContext);
+        assertTrue(restoredFlowSaveStarted.await(5, TimeUnit.SECONDS));
+
+        verify(connector).start(any());
+        repository.verifyApplyUpdate(connector);
+
+        releaseRestoredFlowSave.countDown();
+    }
+
+    private static void assertDoesNotThrowEventually(final Runnable assertion) throws InterruptedException {
+        final long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (true) {
+            try {
+                assertion.run();
+                return;
+            } catch (final IllegalStateException e) {
+                if (System.nanoTime() > deadline) {
+                    throw e;
+                }
+                Thread.sleep(10);
+            }
+        }
     }
 
     /**

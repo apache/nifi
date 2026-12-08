@@ -1878,6 +1878,8 @@ public class ConnectorResource extends ApplicationResource {
                     connector.authorize(authorizer, RequestAction.WRITE, NiFiUserUtils.getNiFiUser());
                 },
                 () -> {
+                    // Refuse a duplicate before reading the connector, which syncs it from the provider
+                    serviceFacade.verifyApplyConnectorUpdate(id);
                     // Verify the connector exists
                     serviceFacade.getConnector(id);
                 },

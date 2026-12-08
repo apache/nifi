@@ -4138,6 +4138,11 @@ public class StandardNiFiServiceFacade implements NiFiServiceFacade {
     }
 
     @Override
+    public void verifyApplyConnectorUpdate(final String connectorId) {
+        connectorDAO.verifyApplyConnectorUpdate(connectorId);
+    }
+
+    @Override
     public ConnectorEntity applyConnectorUpdate(final Revision revision, final String connectorId) {
         final NiFiUser user = NiFiUserUtils.getNiFiUser();
         final RevisionClaim claim = new StandardRevisionClaim(revision);

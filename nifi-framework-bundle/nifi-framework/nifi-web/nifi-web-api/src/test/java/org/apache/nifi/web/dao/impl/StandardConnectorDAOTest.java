@@ -205,6 +205,16 @@ class StandardConnectorDAOTest {
     }
 
     @Test
+    void testVerifyApplyConnectorUpdateDelegatesToRepository() {
+        when(connectorRepository.getConnector(CONNECTOR_ID, ConnectorSyncMode.LOCAL_ONLY)).thenReturn(connectorNode);
+        doThrow(new IllegalStateException("update already in progress")).when(connectorRepository).verifyApplyUpdate(connectorNode);
+
+        assertThrows(IllegalStateException.class, () -> connectorDAO.verifyApplyConnectorUpdate(CONNECTOR_ID));
+
+        verify(connectorRepository, never()).getConnector(CONNECTOR_ID, ConnectorSyncMode.SYNC_WITH_PROVIDER);
+    }
+
+    @Test
     void testGetConnectorLocalOnly() {
         when(connectorRepository.getConnector(CONNECTOR_ID, ConnectorSyncMode.LOCAL_ONLY)).thenReturn(connectorNode);
 
