@@ -20,12 +20,13 @@ import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSSigner;
 import com.nimbusds.jose.JWSVerifier;
+import com.nimbusds.jose.crypto.ECDSASigner;
+import com.nimbusds.jose.crypto.ECDSAVerifier;
+import com.nimbusds.jose.jwk.Curve;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import org.apache.nifi.web.security.jwt.jws.JwsSignerContainer;
 import org.apache.nifi.web.security.jwt.jws.JwsSignerProvider;
-import org.apache.nifi.web.security.jwt.key.Ed25519Signer;
-import org.apache.nifi.web.security.jwt.key.Ed25519Verifier;
 import org.apache.nifi.web.security.token.LoginAuthenticationToken;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,9 +38,11 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
 import java.net.URI;
+import java.security.GeneralSecurityException;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
-import java.security.NoSuchAlgorithmException;
+import java.security.interfaces.ECPublicKey;
+import java.security.spec.ECGenParameterSpec;
 import java.text.ParseException;
 import java.time.Duration;
 import java.time.Instant;
@@ -69,9 +72,11 @@ public class StandardBearerTokenProviderTest {
 
     private static final URI ISSUER = URI.create("https://localhost:8443");
 
-    private static final String KEY_ALGORITHM = "Ed25519";
+    private static final String KEY_ALGORITHM = "EC";
 
-    private static final JWSAlgorithm JWS_ALGORITHM = JWSAlgorithm.EdDSA;
+    private static final Curve CURVE = Curve.P_384;
+
+    private static final JWSAlgorithm JWS_ALGORITHM = JWSAlgorithm.ES384;
 
     private static final String GROUP = "ProviderGroup";
 
@@ -88,17 +93,19 @@ public class StandardBearerTokenProviderTest {
     private JWSVerifier jwsVerifier;
 
     @BeforeAll
-    public static void setKeyPair() throws NoSuchAlgorithmException {
+    public static void setKeyPair() throws GeneralSecurityException {
         final KeyPairGenerator keyPairGenerator = KeyPairGenerator.getInstance(KEY_ALGORITHM);
+        keyPairGenerator.initialize(new ECGenParameterSpec(CURVE.getStdName()));
         keyPair = keyPairGenerator.generateKeyPair();
     }
 
     @BeforeEach
-    public void setProvider() {
+    public void setProvider() throws JOSEException {
         provider = new StandardBearerTokenProvider(jwsSignerProvider, issuerProvider);
 
-        jwsVerifier = new Ed25519Verifier(keyPair.getPublic());
-        final JWSSigner jwsSigner = new Ed25519Signer(keyPair.getPrivate());
+        final ECPublicKey publicKey = (ECPublicKey) keyPair.getPublic();
+        jwsVerifier = new ECDSAVerifier(publicKey);
+        final JWSSigner jwsSigner = new ECDSASigner(keyPair.getPrivate(), CURVE);
 
         final String keyIdentifier = UUID.randomUUID().toString();
         final JwsSignerContainer jwsSignerContainer = new JwsSignerContainer(keyIdentifier, JWS_ALGORITHM, jwsSigner);

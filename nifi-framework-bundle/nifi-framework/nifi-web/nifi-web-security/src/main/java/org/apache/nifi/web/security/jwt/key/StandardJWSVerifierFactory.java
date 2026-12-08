@@ -21,13 +21,12 @@ import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
 import com.nimbusds.jose.JWSVerifier;
 import com.nimbusds.jose.KeyTypeException;
-import com.nimbusds.jose.crypto.RSASSAVerifier;
+import com.nimbusds.jose.crypto.ECDSAVerifier;
 import com.nimbusds.jose.jca.JCAContext;
 import com.nimbusds.jose.proc.JWSVerifierFactory;
 
 import java.security.Key;
-import java.security.PublicKey;
-import java.security.interfaces.RSAPublicKey;
+import java.security.interfaces.ECPublicKey;
 import java.util.Set;
 
 /**
@@ -35,15 +34,15 @@ import java.util.Set;
  */
 public class StandardJWSVerifierFactory implements JWSVerifierFactory {
     /** Supported Algorithms aligned with supported Signers */
-    private static final Set<JWSAlgorithm> SUPPORTED_ALGORITHMS = Set.of(JWSAlgorithm.EdDSA, JWSAlgorithm.PS512);
+    private static final Set<JWSAlgorithm> SUPPORTED_ALGORITHMS = Set.of(JWSAlgorithm.ES384);
 
     private final JCAContext jcaContext = new JCAContext();
 
     /**
-     * Create JSON Web Security Verifier for EdDSA using Ed25519 Public Key or PS512 using RSA Public Key
+     * Create JSON Web Security Verifier for ES384 using Elliptic Curve P-384 Public Key
      *
      * @param jwsHeader JSON Web Security Header
-     * @param key Ed25519 or RSA Public Key required
+     * @param key Elliptic Curve Public Key required
      * @return JSON Web Security Verifier
      * @throws JOSEException Thrown on failure to create verifier
      */
@@ -53,12 +52,10 @@ public class StandardJWSVerifierFactory implements JWSVerifierFactory {
         final JWSVerifier verifier;
 
         if (SUPPORTED_ALGORITHMS.contains(algorithm)) {
-            if (key instanceof final RSAPublicKey rsaPublicKey) {
-                verifier = new RSASSAVerifier(rsaPublicKey);
-            } else if (key instanceof final PublicKey publicKey) {
-                verifier = new Ed25519Verifier(publicKey);
+            if (key instanceof final ECPublicKey ecPublicKey) {
+                verifier = new ECDSAVerifier(ecPublicKey);
             } else {
-                throw new KeyTypeException(PublicKey.class);
+                throw new KeyTypeException(ECPublicKey.class);
             }
         } else {
             throw new JOSEException("JWS Algorithm [%s] not supported".formatted(algorithm));
