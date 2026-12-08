@@ -19,6 +19,10 @@
 
 $handle-size: 15px;
 
+:host {
+    position: relative;
+}
+
 :host:hover .resizable-triangle {
     opacity: 1;
 }
@@ -38,9 +42,11 @@ $handle-size: 15px;
 }
 
 :host:has(.resizable-handle.cdk-drag-dragging) {
-    position: relative;
     cursor: se-resize;
 
+    // A mouseup released over a disabled button is never dispatched, which would leave the resize drag
+    // active. While resizing, this layer sits above the editor content so the release lands on the host
+    // and ends the drag.
     &::after {
         content: '';
         position: absolute;
