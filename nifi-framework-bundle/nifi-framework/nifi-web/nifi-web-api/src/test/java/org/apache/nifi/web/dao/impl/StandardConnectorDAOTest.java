@@ -194,6 +194,17 @@ class StandardConnectorDAOTest {
     }
 
     @Test
+    void testGetConnectorsDoesNotSyncWithProvider() {
+        when(connectorRepository.getConnectors(ConnectorSyncMode.LOCAL_ONLY)).thenReturn(List.of(connectorNode));
+
+        final List<ConnectorNode> result = connectorDAO.getConnectors();
+
+        assertEquals(List.of(connectorNode), result);
+        verify(connectorRepository).getConnectors(ConnectorSyncMode.LOCAL_ONLY);
+        verify(connectorRepository, never()).getConnectors(ConnectorSyncMode.SYNC_WITH_PROVIDER);
+    }
+
+    @Test
     void testGetConnectorLocalOnly() {
         when(connectorRepository.getConnector(CONNECTOR_ID, ConnectorSyncMode.LOCAL_ONLY)).thenReturn(connectorNode);
 
