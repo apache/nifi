@@ -26,11 +26,13 @@ package org.apache.nifi.components.connector;
  * <p>Choosing {@link #SYNC_WITH_PROVIDER} causes the repository to call into
  * the configuration provider (which may perform network I/O, secret lookups,
  * and other potentially expensive or failure-prone operations) before returning
- * the connector. This is appropriate for user-facing reads that must reflect
- * the latest external state, such as REST API responses. Callers operating on
- * critical paths that must not block on or fail because of the external store
- * (for example, periodic flow serialization) should use {@link #LOCAL_ONLY}
- * instead.</p>
+ * the connector. This is appropriate for user-facing reads of a single connector
+ * that must reflect the latest external state, such as REST API responses for
+ * that connector. Callers operating on critical paths that must not block on or
+ * fail because of the external store (for example, periodic flow serialization),
+ * and reads that span every connector, such as listing them, should use
+ * {@link #LOCAL_ONLY} instead: syncing each connector in turn multiplies the
+ * external calls by the number of connectors.</p>
  */
 public enum ConnectorSyncMode {
 

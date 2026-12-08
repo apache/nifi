@@ -136,8 +136,11 @@ public class StandardConnectorDAO implements ConnectorDAO {
 
     @Override
     public List<ConnectorNode> getConnectors() {
-        // Public read returned to clients; must reflect the latest configuration from the provider.
-        return getConnectorRepository().getConnectors(ConnectorSyncMode.SYNC_WITH_PROVIDER);
+        // Listing returns the in-memory state. Syncing every Connector from the provider here means one or more
+        // remote calls per Connector, made in turn while the request holds the facade and cluster request read locks,
+        // which holds up every request that needs a write lock, such as applying an update. A client that needs a
+        // Connector's latest configuration reads that Connector on its own, which still syncs it.
+        return getConnectorRepository().getConnectors(ConnectorSyncMode.LOCAL_ONLY);
     }
 
     @Override
