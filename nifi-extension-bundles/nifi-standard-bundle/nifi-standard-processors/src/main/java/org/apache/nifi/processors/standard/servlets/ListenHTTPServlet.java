@@ -437,7 +437,7 @@ public class ListenHTTPServlet extends HttpServlet {
         flowFile = session.putAttribute(flowFile, REMOTE_SOURCE_HOST_ATTRIBUTE, request.getRemoteHost());
         flowFile = session.putAttribute(flowFile, REQUEST_URI_ATTRIBUTE, request.getRequestURI());
         String queryString = request.getQueryString();
-        if (!StringUtils.isBlank(queryString)) {
+        if (StringUtils.isNotBlank(queryString)) {
             flowFile = session.putAttribute(flowFile, REQUEST_QUERY_ATTRIBUTE, queryString);
         }
         flowFile = session.putAttribute(flowFile, REMOTE_USER_DN_ATTRIBUTE, foundSubject);
