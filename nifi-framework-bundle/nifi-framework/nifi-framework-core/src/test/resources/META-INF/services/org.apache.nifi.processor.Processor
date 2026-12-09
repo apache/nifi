@@ -25,3 +25,4 @@ org.apache.nifi.components.connector.processors.ExposeFileValues
 org.apache.nifi.components.connector.processors.Sleep
 org.apache.nifi.components.connector.processors.OnPropertyModifiedTracker
 org.apache.nifi.controller.scheduling.processors.FailOnScheduledProcessor
+org.apache.nifi.groups.processors.GatedLifecycleProcessor
