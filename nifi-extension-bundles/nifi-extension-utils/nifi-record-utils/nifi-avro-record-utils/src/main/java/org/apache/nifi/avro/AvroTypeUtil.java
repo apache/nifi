@@ -688,7 +688,15 @@ public class AvroTypeUtil {
             recordFields.add(new RecordField(fieldName, dataType, field.aliases(), nullable));
         } else {
             Object defaultValue = field.defaultVal();
-            if (defaultValue != null && fieldSchema.getType() == Schema.Type.ARRAY && !DataTypeUtils.isArrayTypeCompatible(defaultValue, ((ArrayDataType) dataType).getElementType())) {
+            Schema defaultValueSchema = fieldSchema;
+            if (fieldSchema.getType() == Schema.Type.UNION) {
+                final List<Schema> nonNullSubSchemas = getNonNullSubSchemas(fieldSchema);
+                if (nonNullSubSchemas.size() == 1) {
+                    defaultValueSchema = nonNullSubSchemas.getFirst();
+                }
+            }
+
+            if (defaultValue != null && defaultValueSchema.getType() == Schema.Type.ARRAY && !DataTypeUtils.isArrayTypeCompatible(defaultValue, ((ArrayDataType) dataType).getElementType())) {
                 defaultValue = defaultValue instanceof final List<?> list ? list.toArray() : new Object[0];
             }
             recordFields.add(new RecordField(fieldName, dataType, defaultValue, field.aliases(), nullable));
