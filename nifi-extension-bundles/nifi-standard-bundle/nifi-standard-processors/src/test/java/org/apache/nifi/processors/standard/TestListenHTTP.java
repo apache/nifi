@@ -850,7 +850,7 @@ public class TestListenHTTP {
         provenanceEvents.forEach(provenanceEvent -> assertEquals("urn:nifi:dummy-uuid", provenanceEvent.getSourceSystemFlowFileIdentifier()));
     }
 
-    public enum FilenameSource {
+    enum FilenameSource {
         HTTP_HEADER,
         FLOWFILEV3,
         HTTP_HEADER_FOR_ATTRIBUTES
@@ -858,7 +858,7 @@ public class TestListenHTTP {
 
     @ParameterizedTest
     @MethodSource("testFilenameScenarios")
-    public void testFilenameSanitization(final FilenameSource filenameSource, final String inputFilename, final String expectedFilename) throws IOException {
+    void testFilenameSanitization(final FilenameSource filenameSource, final String inputFilename, final String expectedFilename) throws IOException {
         if (filenameSource.equals(FilenameSource.HTTP_HEADER_FOR_ATTRIBUTES)) {
             runner.setProperty(ListenHTTP.HEADERS_AS_ATTRIBUTES_REGEX, "path|filename");
         }
@@ -914,13 +914,10 @@ public class TestListenHTTP {
         );
     }
 
-    /*
-     * Create FFv3 package containing a FlowFile with attributes
-     */
-    byte[] createFlowFileV3Bytes(final byte[] payload, final Map<String, String> attributes) throws IOException {
+    private byte[] createFlowFileV3Bytes(final byte[] payload, final Map<String, String> attributes) throws IOException {
         final FlowFilePackagerV3 packager = new FlowFilePackagerV3();
         final ByteArrayOutputStream baos = new ByteArrayOutputStream();
-        ByteArrayInputStream content = new ByteArrayInputStream(payload);
+        final ByteArrayInputStream content = new ByteArrayInputStream(payload);
         packager.packageFlowFile(content, baos, attributes, payload.length);
         return baos.toByteArray();
     }
