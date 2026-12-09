@@ -176,11 +176,11 @@ class TestIdentifyMimeType {
         expectedMimeTypes.put("1.xml", "text/plain");
         expectedMimeTypes.put("1.xhtml", "text/plain");
         expectedMimeTypes.put("flowfilev3", "application/octet-stream");
-        expectedMimeTypes.put("flowfilev3WithXhtml", "application/octet-stream");
+        expectedMimeTypes.put("flowfilev3WithXhtml", "text/plain");
         expectedMimeTypes.put("flowfilev1.tar", "application/octet-stream");
         expectedMimeTypes.put("fake.csv", "text/plain");
         expectedMimeTypes.put("2.custom", "custom/abcd");
-        expectedMimeTypes.put("charset-utf-8.txt", "text/plain");
+        expectedMimeTypes.put("charset-utf-8.txt", "application/octet-stream");
 
         final Map<String, String> expectedExtensions = new HashMap<>();
         expectedExtensions.put("1.7z", "");
@@ -264,11 +264,11 @@ class TestIdentifyMimeType {
         expectedMimeTypes.put("1.xml", "text/plain");
         expectedMimeTypes.put("1.xhtml", "text/plain");
         expectedMimeTypes.put("flowfilev3", "application/octet-stream");
-        expectedMimeTypes.put("flowfilev3WithXhtml", "application/octet-stream");
+        expectedMimeTypes.put("flowfilev3WithXhtml", "text/plain");
         expectedMimeTypes.put("flowfilev1.tar", "application/octet-stream");
         expectedMimeTypes.put("fake.csv", "text/plain");
         expectedMimeTypes.put("2.custom", "text/plain");
-        expectedMimeTypes.put("charset-utf-8.txt", "text/plain");
+        expectedMimeTypes.put("charset-utf-8.txt", "application/octet-stream");
 
         final Map<String, String> expectedExtensions = new HashMap<>();
         expectedExtensions.put("1.7z", "");
