@@ -59,6 +59,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.locks.ReentrantLock;
 
 public class StandardConnectorRepository implements ConnectorRepository {
     private static final Logger logger = LoggerFactory.getLogger(StandardConnectorRepository.class);
@@ -80,6 +81,10 @@ public class StandardConnectorRepository implements ConnectorRepository {
     // holds it. Putting the reservation both checks for and claims the update, so two concurrent apply requests cannot
     // both start one, and removing it by value means only the apply that holds it can release it.
     private final Map<String, Object> connectorsBeingUpdated = new ConcurrentHashMap<>();
+    // A sync downloads a Connector's Assets from the provider and then loads the configuration that references them;
+    // cleanup deletes the Connector's Assets that no configuration references. Both hold the Connector's asset lock so
+    // that cleanup cannot delete Assets a sync has downloaded but not yet loaded a configuration for.
+    private final Map<String, ReentrantLock> assetLocks = new ConcurrentHashMap<>();
     private final FlowEngine lifecycleExecutor = new FlowEngine(8, "NiFi Connector Lifecycle");
     private final ExecutorService flowEvolutionCoordinatorExecutor = Executors.newThreadPerTaskExecutor(
             Thread.ofVirtual().name("NiFi Connector Flow Evolution Coordinator-", 1).factory());
@@ -525,6 +530,7 @@ public class StandardConnectorRepository implements ConnectorRepository {
             configurationProvider.delete(connectorId);
         }
         connectors.remove(connectorId);
+        assetLocks.remove(connectorId);
 
         final Class<?> taskClass = connectorNode.getConnector().getClass();
         try (final NarCloseable ignored = NarCloseable.withComponentNarLoader(extensionManager, taskClass, connectorId)) {
@@ -1070,6 +1076,16 @@ public class StandardConnectorRepository implements ConnectorRepository {
             return;
         }
 
+        final ReentrantLock assetLock = getAssetLock(connector.getIdentifier());
+        assetLock.lock();
+        try {
+            deleteUnreferencedAssets(connector);
+        } finally {
+            assetLock.unlock();
+        }
+    }
+
+    private void deleteUnreferencedAssets(final ConnectorNode connector) {
         final String connectorId = connector.getIdentifier();
         final Set<String> referencedAssetIds = ConnectorAssetReferences.getReferencedAssetIds(connector);
 
@@ -1320,12 +1336,22 @@ public class StandardConnectorRepository implements ConnectorRepository {
 
         final String connectorId = connector.getIdentifier();
 
-        // Step 1: Sync Connector Assets from Provider
-        logger.debug("Syncing assets from provider for connector [{}]", connectorId);
-        configurationProvider.syncAssets(connectorId);
+        final ReentrantLock assetLock = getAssetLock(connectorId);
+        assetLock.lock();
+        try {
+            // Step 1: Sync Connector Assets from Provider
+            logger.debug("Syncing assets from provider for connector [{}]", connectorId);
+            configurationProvider.syncAssets(connectorId);
 
-        // Step 2: Sync ConnectorNode Configuration from Provider
-        syncFromProvider(connector);
+            // Step 2: Sync ConnectorNode Configuration from Provider
+            syncFromProvider(connector);
+        } finally {
+            assetLock.unlock();
+        }
+    }
+
+    private ReentrantLock getAssetLock(final String connectorId) {
+        return assetLocks.computeIfAbsent(connectorId, id -> new ReentrantLock());
     }
 
     private void syncFromProvider(final ConnectorNode connector) {

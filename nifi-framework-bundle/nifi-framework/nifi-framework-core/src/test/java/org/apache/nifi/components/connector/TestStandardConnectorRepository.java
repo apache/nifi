@@ -75,6 +75,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -1309,6 +1310,44 @@ public class TestStandardConnectorRepository {
         repository.syncAssetsFromProvider(connector);
 
         verifyNoInteractions(assetManager);
+    }
+
+    @Test
+    public void testCleanUpAssetsWaitsForAssetSyncInProgress() throws Exception {
+        final ConnectorConfigurationProvider provider = mock(ConnectorConfigurationProvider.class);
+        final AssetManager assetManager = mock(AssetManager.class);
+        final StandardConnectorRepository repository = createRepositoryWithProviderAndAssetManager(provider, assetManager);
+
+        final ConnectorNode connector = mock(ConnectorNode.class);
+        when(connector.getIdentifier()).thenReturn("connector-1");
+        when(connector.getCurrentState()).thenReturn(ConnectorState.STOPPED);
+        repository.restoreConnector(connector);
+
+        // The sync has downloaded an Asset that no configuration references yet, because it has not loaded the
+        // configuration that references it. Cleanup run in that window would delete it.
+        final Asset syncedAsset = mock(Asset.class);
+        when(syncedAsset.getIdentifier()).thenReturn("synced-asset");
+        when(syncedAsset.getName()).thenReturn("driver.jar");
+        when(assetManager.getAssets("connector-1")).thenReturn(List.of(syncedAsset));
+
+        final CountDownLatch assetsDownloaded = new CountDownLatch(1);
+        final CountDownLatch releaseSync = new CountDownLatch(1);
+        doAnswer(invocation -> {
+            assetsDownloaded.countDown();
+            releaseSync.await(5, TimeUnit.SECONDS);
+            return null;
+        }).when(provider).syncAssets("connector-1");
+
+        final CompletableFuture<Void> sync = CompletableFuture.runAsync(() -> repository.syncAssetsFromProvider(connector));
+        assertTrue(assetsDownloaded.await(5, TimeUnit.SECONDS));
+
+        final CompletableFuture<Void> discard = CompletableFuture.runAsync(() -> repository.discardWorkingConfiguration(connector));
+        assertThrows(TimeoutException.class, () -> discard.get(500, TimeUnit.MILLISECONDS));
+        verify(provider, never()).deleteAsset(anyString(), anyString());
+
+        releaseSync.countDown();
+        sync.get(5, TimeUnit.SECONDS);
+        discard.get(5, TimeUnit.SECONDS);
     }
 
     @Test
