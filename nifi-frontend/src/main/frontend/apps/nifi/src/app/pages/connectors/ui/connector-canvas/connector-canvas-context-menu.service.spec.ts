@@ -625,6 +625,67 @@ describe('ConnectorCanvasContextMenu', () => {
         });
     });
 
+    describe('Remote Ports', () => {
+        function remoteProcessGroup(id = 'rpg-1', canRead = true) {
+            return {
+                entity: {
+                    id,
+                    permissions: { canRead, canWrite: true },
+                    revision: { version: 1 },
+                    component: {}
+                },
+                ui: { componentType: ComponentType.RemoteProcessGroup }
+            } as unknown as SelectionTarget;
+        }
+
+        it('navigates to the remote ports of a single readable Remote Process Group', async () => {
+            const { itemNamed, dispatch } = await setup();
+            const rpg = remoteProcessGroup();
+
+            itemNamed(componentContext(rpg, [rpg]), 'Remote Ports')!.action!(null, new MouseEvent('click'));
+
+            expect(dispatch).toHaveBeenCalledWith(
+                ConnectorCanvasActions.navigateToManageRemotePorts({ request: { rpgId: 'rpg-1' } })
+            );
+        });
+
+        it('is offered after Refresh Remote', async () => {
+            const { itemTexts } = await setup();
+            const rpg = remoteProcessGroup();
+            const texts = itemTexts(componentContext(rpg, [rpg]));
+
+            expect(texts.indexOf('Remote Ports')).toBe(texts.indexOf('Refresh Remote') + 1);
+        });
+
+        it('is offered outside troubleshooting', async () => {
+            const { itemTexts } = await setup({ state: 'RUNNING' });
+            const rpg = remoteProcessGroup();
+
+            expect(itemTexts(componentContext(rpg, [rpg]))).toContain('Remote Ports');
+        });
+
+        it('is not offered for a multi-selection', async () => {
+            const { itemTexts } = await setup();
+            const rpg = remoteProcessGroup();
+
+            expect(itemTexts(componentContext(rpg, [rpg, remoteProcessGroup('rpg-2')]))).not.toContain('Remote Ports');
+        });
+
+        it('is not offered when the Remote Process Group cannot be read', async () => {
+            const { itemTexts } = await setup();
+            const rpg = remoteProcessGroup('rpg-1', false);
+
+            expect(itemTexts(componentContext(rpg, [rpg]))).not.toContain('Remote Ports');
+        });
+
+        it('is not offered for other components', async () => {
+            const { itemTexts } = await setup();
+            const clicked = target('proc-1', ComponentType.Processor);
+
+            expect(itemTexts(componentContext(clicked, [clicked]))).not.toContain('Remote Ports');
+        });
+    });
+
     describe('Clear Bulletins', () => {
         const older: BulletinEntity = { id: 1, timestampIso: '2026-01-01T10:00:00.000Z' } as BulletinEntity;
         const newer: BulletinEntity = { id: 2, timestampIso: '2026-01-01T11:00:00.000Z' } as BulletinEntity;

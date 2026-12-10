@@ -855,6 +855,41 @@ export class ConnectorCanvasEffects {
     );
 
     /**
+     * Navigate to the remote port listing of a Remote Process Group. Back navigation
+     * returns to the canvas with the Remote Process Group selected, and the
+     * routeBoundary clears it once the user leaves the remote port listing.
+     */
+    navigateToManageRemotePorts$ = createEffect(
+        () =>
+            this.actions$.pipe(
+                ofType(ConnectorCanvasActions.navigateToManageRemotePorts),
+                concatLatestFrom(() => [
+                    this.store.select(selectConnectorIdFromRoute),
+                    this.store.select(selectProcessGroupIdFromRoute)
+                ]),
+                tap(([action, connectorId, processGroupId]) => {
+                    const canvasRoute = ['/connectors', connectorId, 'canvas', processGroupId];
+                    const routeBoundary = [
+                        ...canvasRoute,
+                        ComponentType.RemoteProcessGroup,
+                        action.request.rpgId,
+                        'manage-remote-ports'
+                    ];
+                    this.router.navigate(routeBoundary, {
+                        state: {
+                            backNavigation: {
+                                route: [...canvasRoute, ComponentType.RemoteProcessGroup, action.request.rpgId],
+                                routeBoundary,
+                                context: 'Remote Process Group'
+                            } as BackNavigation
+                        }
+                    });
+                })
+            ),
+        { dispatch: false }
+    );
+
+    /**
      * Navigate to a specific controller service within a process group, appending
      * the serviceId for deep linking.
      */

@@ -89,6 +89,7 @@ import {
     moveCanvasComponents,
     navigateToControllerService,
     navigateToControllerServices,
+    navigateToManageRemotePorts,
     navigateToProvenanceForComponent,
     navigateToQueueListing,
     navigateWithoutTransform,
@@ -2468,6 +2469,44 @@ describe('ConnectorCanvasEffects', () => {
                     }
                 }
             );
+        });
+    });
+
+    describe('navigateToManageRemotePorts$', () => {
+        it('should navigate to the remote ports with back navigation to the selected Remote Process Group', async () => {
+            const { effects, actions$, mockRouter } = await setup({
+                connectorId: 'conn-1',
+                processGroupIdFromRoute: 'pg-root'
+            });
+            actions$(of(navigateToManageRemotePorts({ request: { rpgId: 'rpg-1' } })));
+
+            await firstValueFrom(effects.navigateToManageRemotePorts$);
+
+            const routeBoundary = [
+                '/connectors',
+                'conn-1',
+                'canvas',
+                'pg-root',
+                ComponentType.RemoteProcessGroup,
+                'rpg-1',
+                'manage-remote-ports'
+            ];
+            expect(mockRouter.navigate).toHaveBeenCalledWith(routeBoundary, {
+                state: {
+                    backNavigation: {
+                        route: [
+                            '/connectors',
+                            'conn-1',
+                            'canvas',
+                            'pg-root',
+                            ComponentType.RemoteProcessGroup,
+                            'rpg-1'
+                        ],
+                        routeBoundary,
+                        context: 'Remote Process Group'
+                    }
+                }
+            });
         });
     });
 

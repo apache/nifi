@@ -16,7 +16,7 @@
  */
 
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import { BulletinEntity } from '../rest-api.types';
+import { BulletinEntity, Permissions, Revision } from '../rest-api.types';
 import { ComponentEntityBase, PositionableComponentDTO } from './component-entity';
 import {
     ConnectableDTO,
@@ -65,6 +65,7 @@ import {
     ProcessGroupDrainRequestEntity
 } from './process-group-drain-request-entity';
 import { ProcessGroupDrainSummary } from './process-group-drain-summary';
+import { RemoteProcessGroupPortEntity } from './remote-process-group-port-entity';
 
 const permissions = { canRead: true, canWrite: true };
 const deniedPermissions = { canRead: false, canWrite: false };
@@ -798,6 +799,32 @@ describe('canonical response entity contracts', () => {
             'group',
             'remote-group'
         ]);
+    });
+
+    it('models sparse remote process group port update responses', () => {
+        const readable: RemoteProcessGroupPortEntity = {
+            revision: { version: 2, clientId: 'client-id' },
+            remoteProcessGroupPort: {
+                id: 'remote-input',
+                groupId: 'remote-group',
+                concurrentlySchedulableTaskCount: 2,
+                transmitting: true,
+                useCompression: true,
+                exists: true,
+                targetRunning: true,
+                connected: true,
+                batchSettings: { count: 5, size: '1 MB', duration: '1 sec' }
+            }
+        };
+        const denied: RemoteProcessGroupPortEntity = {
+            revision: { version: 2 }
+        };
+
+        expect(readable.remoteProcessGroupPort?.batchSettings.count).toBe(5);
+        expect(denied.remoteProcessGroupPort).toBeUndefined();
+        expectTypeOf<RemoteProcessGroupPortEntity['revision']>().toEqualTypeOf<Revision>();
+        expectTypeOf<RemoteProcessGroupPortEntity['id']>().toEqualTypeOf<string | undefined>();
+        expectTypeOf<RemoteProcessGroupPortEntity['permissions']>().toEqualTypeOf<Permissions | undefined>();
     });
 
     it('keeps nested DTO and status graphs strict', () => {

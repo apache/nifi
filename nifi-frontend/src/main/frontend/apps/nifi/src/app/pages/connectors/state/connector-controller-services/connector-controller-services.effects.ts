@@ -88,8 +88,7 @@ import { selectConnectorCanvasEntity } from '../connector-canvas-entity/connecto
 import { DocumentVisibility } from '../../../../state/document-visibility';
 import { selectDocumentVisibilityState } from '../../../../state/document-visibility/document-visibility.selectors';
 import { BackNavigation } from '../../../../state/navigation';
-
-const CONNECTOR_ENTITY_POLL_MS = 15_000;
+import { CONNECTOR_ENTITY_POLL_MS } from '../connector-canvas-entity';
 
 @Injectable()
 export class ConnectorControllerServicesEffects {

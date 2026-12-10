@@ -50,6 +50,11 @@ const routes: Routes = [
             )
     },
     {
+        path: `:processGroupId/${ComponentType.RemoteProcessGroup}/:rpgId/manage-remote-ports`,
+        loadChildren: () =>
+            import('../connector-remote-ports/connector-remote-ports.module').then((m) => m.ConnectorRemotePortsModule)
+    },
+    {
         path: `:processGroupId/${ComponentType.Processor}/:processorId/advanced`,
         canActivate: [connectorTroubleshootingGuard],
         data: { troubleshootingDenyRedirect: 'canvas' },
