@@ -398,6 +398,57 @@ public class TestRecordPath {
             final List<FieldValue> fieldValues = evaluateMultiFieldValue(recordPath, record);
             assertEquals(List.of(), fieldValues);
         }
+
+        @Test
+        public void yieldsNoResultWhenNegativeArrayIndexOutOfBounds() {
+            final RecordPath recordPath = assertDoesNotThrow(() -> RecordPath.compile("/friends[-5]"));
+
+            final List<FieldValue> fieldValues = evaluateMultiFieldValue(recordPath, record);
+            assertEquals(List.of(), fieldValues);
+        }
+
+        @Test
+        public void supportReferenceToRangeOfNegativeArrayIndices() {
+            final RecordPath recordPath = assertDoesNotThrow(() -> RecordPath.compile("/friends[-4..-1]"));
+
+            final List<FieldValue> fieldValues = evaluateMultiFieldValue(recordPath, record);
+            assertSingleFieldMultipleValueResult(record, "friends", friendValues, fieldValues);
+        }
+
+        @Test
+        public void supportReferenceToMultipleArrayIndicesWithNegativeIndexOfArrayLength() {
+            final RecordPath recordPath = assertDoesNotThrow(() -> RecordPath.compile("/friends[-4, 1]"));
+
+            String[] expectedValues = new String[]{friendValues[0], friendValues[1]};
+            final List<FieldValue> fieldValues = evaluateMultiFieldValue(recordPath, record);
+            assertSingleFieldMultipleValueResult(record, "friends", expectedValues, fieldValues);
+        }
+
+        @Test
+        public void supportReferenceToRangeOfArrayIndicesStartingBeforeArray() {
+            final RecordPath recordPath = assertDoesNotThrow(() -> RecordPath.compile("/friends[-6..1]"));
+
+            String[] expectedValues = new String[]{friendValues[0], friendValues[1]};
+            final List<FieldValue> fieldValues = evaluateMultiFieldValue(recordPath, record);
+            assertSingleFieldMultipleValueResult(record, "friends", expectedValues, fieldValues);
+        }
+
+        @Test
+        public void yieldsNoResultWhenMultipleArrayIndicesOutOfBounds() {
+            final RecordPath recordPath = assertDoesNotThrow(() -> RecordPath.compile("/friends[-6..-5, 4..9001]"));
+
+            final List<FieldValue> fieldValues = evaluateMultiFieldValue(recordPath, record);
+            assertEquals(List.of(), fieldValues);
+        }
+
+        @Test
+        public void yieldsNoResultWhenMultipleArrayIndicesOnNullArray() {
+            record.setValue("friends", null);
+            final RecordPath recordPath = assertDoesNotThrow(() -> RecordPath.compile("/friends[0, 1]"));
+
+            final List<FieldValue> fieldValues = evaluateMultiFieldValue(recordPath, record);
+            assertEquals(List.of(), fieldValues);
+        }
     }
 
     @Nested

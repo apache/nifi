@@ -45,6 +45,7 @@ public class MultiArrayIndexPath extends RecordPathSegment {
 
         return parentResult
             .filter(Filters.fieldTypeFilter(RecordFieldType.ARRAY))
+            .filter(fieldValue -> fieldValue.getValue() != null)
             .flatMap(fieldValue -> {
                 final ArrayDataType arrayDataType = (ArrayDataType) fieldValue.getField().getDataType();
                 final DataType elementDataType = arrayDataType.getElementType();
@@ -53,18 +54,16 @@ public class MultiArrayIndexPath extends RecordPathSegment {
                 final Object[] values = (Object[]) fieldValue.getValue();
 
                 return indices.stream()
-                    .filter(range -> values.length > Math.abs(range.getMin()))
                     .flatMap(range -> {
-                        final int min = range.getMin() < 0 ? values.length + range.getMin() : range.getMin();
-                        final int max = range.getMax() < 0 ? values.length + range.getMax() : range.getMax();
+                        // Skip indices outside the array bounds
+                        final int min = Math.max(0, range.getMin() < 0 ? values.length + range.getMin() : range.getMin());
+                        final int max = Math.min(values.length - 1, range.getMax() < 0 ? values.length + range.getMax() : range.getMax());
 
                         final List<FieldValue> indexFieldValues = new ArrayList<>(Math.max(0, max - min));
                         for (int i = min; i <= max; i++) {
-                            if (values.length > i) {
-                                final RecordField elementField = new RecordField(arrayField.getFieldName(), elementDataType);
-                                final FieldValue arrayIndexFieldValue = new ArrayIndexFieldValue(values[i], elementField, fieldValue, i);
-                                indexFieldValues.add(arrayIndexFieldValue);
-                            }
+                            final RecordField elementField = new RecordField(arrayField.getFieldName(), elementDataType);
+                            final FieldValue arrayIndexFieldValue = new ArrayIndexFieldValue(values[i], elementField, fieldValue, i);
+                            indexFieldValues.add(arrayIndexFieldValue);
                         }
 
                         return indexFieldValues.stream();
