@@ -30,6 +30,7 @@ import org.apache.nifi.flowfile.attributes.CoreAttributes;
 import org.apache.nifi.flowfile.attributes.StandardFlowFileMediaType;
 import org.apache.nifi.processors.standard.http.ContentEncodingStrategy;
 import org.apache.nifi.processors.standard.http.HttpProtocolStrategy;
+import org.apache.nifi.processors.standard.servlets.ListenHTTPServlet;
 import org.apache.nifi.provenance.ProvenanceEventRecord;
 import org.apache.nifi.reporting.InitializationException;
 import org.apache.nifi.security.cert.builder.StandardCertificateBuilder;
@@ -369,6 +370,24 @@ public class TestListenHTTP {
     }
 
     @Test
+    public void testRequestAttributes() throws Exception {
+        final int port = startWebServer();
+        final String query = "datatype=logs&format=json";
+        final String uriPath = HTTP_BASE_PATH + "?" + query;
+
+        final int statusCode = sendMessage("", false, port, uriPath, false, HTTP_POST);
+
+        assertEquals(HttpServletResponse.SC_OK, statusCode, "HTTP Status Code not matched");
+        runner.assertTransferCount(RELATIONSHIP_SUCCESS, 1);
+
+        MockFlowFile mockFlowFile = runner.getFlowFilesForRelationship(RELATIONSHIP_SUCCESS).getFirst();
+        mockFlowFile.assertAttributeEquals(ListenHTTPServlet.REQUEST_URI_ATTRIBUTE, "/" + HTTP_BASE_PATH);
+        mockFlowFile.assertAttributeEquals(ListenHTTPServlet.REQUEST_QUERY_ATTRIBUTE, query);
+        mockFlowFile.assertAttributeEquals(ListenHTTPServlet.REMOTE_USER_DN_ATTRIBUTE, ListenHTTPServlet.DEFAULT_FOUND_SUBJECT);
+        mockFlowFile.assertAttributeEquals(ListenHTTPServlet.REMOTE_ISSUER_DN_ATTRIBUTE, ListenHTTPServlet.DEFAULT_FOUND_ISSUER);
+    }
+
+    @Test
     public void testMaxThreadPoolSizeTooLow() {
         runner.setProperty(ListenHTTP.BASE_PATH, HTTP_BASE_PATH);
         runner.setProperty(ListenHTTP.MAX_THREAD_POOL_SIZE, "7");
@@ -628,8 +647,8 @@ public class TestListenHTTP {
             mockFlowFiles.get(3).assertContentEquals("payload 2");
 
             if (twoWaySsl) {
-                mockFlowFiles.getFirst().assertAttributeEquals("restlistener.remote.user.dn", LOCALHOST_DN);
-                mockFlowFiles.getFirst().assertAttributeEquals("restlistener.remote.issuer.dn", LOCALHOST_DN);
+                mockFlowFiles.getFirst().assertAttributeEquals(ListenHTTPServlet.REMOTE_USER_DN_ATTRIBUTE, LOCALHOST_DN);
+                mockFlowFiles.getFirst().assertAttributeEquals(ListenHTTPServlet.REMOTE_ISSUER_DN_ATTRIBUTE, LOCALHOST_DN);
             }
         }
     }
