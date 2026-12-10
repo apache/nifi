@@ -53,6 +53,9 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -79,6 +82,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLSession;
 import javax.net.ssl.SSLSocket;
@@ -844,6 +848,78 @@ public class TestListenHTTP {
         final List<ProvenanceEventRecord> provenanceEvents = runner.getProvenanceEvents();
         assertEquals(2, provenanceEvents.size());
         provenanceEvents.forEach(provenanceEvent -> assertEquals("urn:nifi:dummy-uuid", provenanceEvent.getSourceSystemFlowFileIdentifier()));
+    }
+
+    enum FilenameSource {
+        HTTP_HEADER,
+        FLOWFILEV3,
+        HTTP_HEADER_FOR_ATTRIBUTES
+    }
+
+    @ParameterizedTest
+    @MethodSource("testFilenameScenarios")
+    void testFilenameSanitization(final FilenameSource filenameSource, final String inputFilename, final String expectedFilename) throws IOException {
+        if (filenameSource.equals(FilenameSource.HTTP_HEADER_FOR_ATTRIBUTES)) {
+            runner.setProperty(ListenHTTP.HEADERS_AS_ATTRIBUTES_REGEX, "path|filename");
+        }
+        final int port = startSecureServer();
+
+        final RequestBody requestBody = switch (filenameSource) {
+            case FLOWFILEV3 -> RequestBody.create(
+                    createFlowFileV3Bytes(generateRandomBinaryData(), Map.of(CoreAttributes.FILENAME.key(), inputFilename)),
+                    MediaType.parse(StandardFlowFileMediaType.VERSION_3.getMediaType())
+            );
+            case HTTP_HEADER, HTTP_HEADER_FOR_ATTRIBUTES -> RequestBody.create(
+                    generateRandomBinaryData(),
+                    APPLICATION_OCTET_STREAM);
+        };
+
+        final Request.Builder requestBuilder = new Request.Builder();
+        final String url = buildUrl(false, port, HTTP_BASE_PATH);
+        requestBuilder.url(url);
+        requestBuilder.post(requestBody);
+
+        switch (filenameSource) {
+            case HTTP_HEADER, HTTP_HEADER_FOR_ATTRIBUTES -> requestBuilder.addHeader(CoreAttributes.FILENAME.key(), inputFilename);
+            case FLOWFILEV3 -> { }
+        }
+
+        Request request = requestBuilder.build();
+        final OkHttpClient okHttpClient = getOkHttpClient(false, false);
+        try (final Response response = okHttpClient.newCall(request).execute()) {
+            assertTrue(response.isSuccessful());
+        }
+
+        runner.assertTransferCount(RELATIONSHIP_SUCCESS, 1);
+        final List<MockFlowFile> flowFiles = runner.getFlowFilesForRelationship(RELATIONSHIP_SUCCESS);
+        if (expectedFilename.equals(".mockFlowFile")) {
+            // when there is no filename, MockFlowFile dynamically generates one ending with ".mockFlowFile"
+            assertTrue(flowFiles.getFirst().getAttribute(CoreAttributes.FILENAME.key()).endsWith(expectedFilename));
+        } else {
+            assertEquals(expectedFilename, flowFiles.getFirst().getAttribute(CoreAttributes.FILENAME.key()));
+        }
+    }
+
+    private static Stream<Arguments> testFilenameScenarios() {
+        return Stream.of(
+                // filename does not change
+                Arguments.of(FilenameSource.HTTP_HEADER, "", ".mockFlowFile"),
+                Arguments.of(FilenameSource.HTTP_HEADER, "file.txt", "file.txt"),
+                Arguments.of(FilenameSource.FLOWFILEV3, "no-extension", "no-extension"),
+                Arguments.of(FilenameSource.HTTP_HEADER_FOR_ATTRIBUTES, "'Named file'", "'Named file'"),
+                // filename changes
+                Arguments.of(FilenameSource.HTTP_HEADER, "../../../tmp/file.txt", ".._.._.._tmp_file.txt"),
+                Arguments.of(FilenameSource.FLOWFILEV3, "A|B,1>0?", "A_B,1_0_"),
+                Arguments.of(FilenameSource.HTTP_HEADER_FOR_ATTRIBUTES, "C:\\\\system\\file", "C___system_file")
+        );
+    }
+
+    private byte[] createFlowFileV3Bytes(final byte[] payload, final Map<String, String> attributes) throws IOException {
+        final FlowFilePackagerV3 packager = new FlowFilePackagerV3();
+        final ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        final ByteArrayInputStream content = new ByteArrayInputStream(payload);
+        packager.packageFlowFile(content, baos, attributes, payload.length);
+        return baos.toByteArray();
     }
 
     private byte[] generateRandomBinaryData() {
