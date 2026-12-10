@@ -765,8 +765,9 @@ public class StandardProcessSession implements ProcessSession, ProvenanceEventEn
 
     /**
      * Sends the session's state update to the State Manager. An update that was made only by patching state always sends its patches, because
-     * the patches change only their own keys and so apply on top of whatever state is stored at the time of the commit. Any other update sends
-     * the whole state, unless the State Manager already reports the session's version.
+     * the patches change only their own keys and so apply on top of whatever state is stored at the time of the commit. Any other update replaces
+     * the whole state, but only if the State Manager still holds the state that the session retrieved before making the update. If another writer
+     * has stored state since then, the session's update is not stored, so that it does not overwrite the other writer's state.
      */
     private void commitStateUpdate(final StateManager stateManager, final SessionStateUpdate stateUpdate, final Scope scope) {
         if (stateUpdate == null) {
@@ -782,16 +783,12 @@ public class StandardProcessSession implements ProcessSession, ProvenanceEventEn
                 return;
             }
 
-            final Optional<String> stateVersion = stateManager.getState(scope).getStateVersion();
-            final Optional<String> sessionStateVersion = stateUpdate.getStateMap().getStateVersion();
-            if (stateVersion.equals(sessionStateVersion)) {
-                LOG.debug("Will not update State Manager's {} State because the State Manager reports the latest version as {}, which is newer than the session's known version of {}.",
-                        scopeName, stateVersion, sessionStateVersion);
-                return;
+            final boolean replaced = stateManager.replace(stateUpdate.getRetrievedStateMap(), stateUpdate.getStateMap().toMap(), scope);
+            if (replaced) {
+                LOG.debug("Updated State Manager's {} State for {}", scopeName, connectableDescription);
+            } else {
+                LOG.debug("Did not update State Manager's {} State for {} because the State was changed after this session retrieved it", scopeName, connectableDescription);
             }
-
-            LOG.debug("Updating State Manager's {} State", scopeName);
-            stateManager.setState(stateUpdate.getStateMap().toMap(), scope);
         } catch (final Exception e) {
             LOG.warn("Failed to update {} State for {}. If NiFi is restarted before the state is able to be updated, it could result in data duplication.", scopeName, connectableDescription, e);
         }
@@ -4027,14 +4024,25 @@ public class StandardProcessSession implements ProcessSession, ProvenanceEventEn
 
     @Override
     public void setState(final Map<String, String> state, final Scope scope) throws IOException {
-        final Optional<String> currentVersion = getState(scope).getStateVersion();
-        final String version = currentVersion.map(this::getIncrementedVersion).orElse(INITIAL_VERSION);
+        final StateMap currentState = getState(scope);
+        final String version = currentState.getStateVersion().map(this::getIncrementedVersion).orElse(INITIAL_VERSION);
         final StateMap stateMap = new StandardStateMap(state, Optional.of(version));
-        setState(stateMap, scope);
+        setState(stateMap, getRetrievedState(currentState, scope), scope);
     }
 
-    private void setState(final StateMap stateMap, final Scope scope) {
-        setStateUpdate(SessionStateUpdate.createWholeStateUpdate(stateMap), scope);
+    private void setState(final StateMap stateMap, final StateMap retrievedStateMap, final Scope scope) {
+        setStateUpdate(SessionStateUpdate.createWholeStateUpdate(stateMap, retrievedStateMap), scope);
+    }
+
+    /**
+     * @param currentState the state that {@link #getState(Scope)} returned for the given scope, with no state update made since
+     * @return the state that the State Manager returned to this session before the session made its first pending update for the given scope,
+     *         including an update held by a checkpoint, or the given state if there is no pending update, because in that case the given state
+     *         came directly from the State Manager
+     */
+    private StateMap getRetrievedState(final StateMap currentState, final Scope scope) {
+        final SessionStateUpdate pendingUpdate = getPendingStateUpdate(scope);
+        return pendingUpdate == null ? currentState : pendingUpdate.getRetrievedStateMap();
     }
 
     private void setStateUpdate(final SessionStateUpdate stateUpdate, final Scope scope) {
@@ -4073,7 +4081,7 @@ public class StandardProcessSession implements ProcessSession, ProvenanceEventEn
         final StateMap current = getState(scope);
         if (!current.getStateVersion().isPresent() && (oldValue == null || !oldValue.getStateVersion().isPresent())) {
             final StateMap stateMap = new StandardStateMap(newValue, Optional.of(INITIAL_VERSION));
-            setState(stateMap, scope);
+            setState(stateMap, getRetrievedState(current, scope), scope);
             return true;
         }
 
@@ -4084,7 +4092,7 @@ public class StandardProcessSession implements ProcessSession, ProvenanceEventEn
         if (current.getStateVersion().equals(oldValue.getStateVersion()) && current.toMap().equals(oldValue.toMap())) {
             final String version = current.getStateVersion().map(this::getIncrementedVersion).orElse(INITIAL_VERSION);
             final StateMap stateMap = new StandardStateMap(newValue, Optional.of(version));
-            setState(stateMap, scope);
+            setState(stateMap, getRetrievedState(current, scope), scope);
             return true;
         }
 
@@ -4094,7 +4102,8 @@ public class StandardProcessSession implements ProcessSession, ProvenanceEventEn
     /**
      * Applies the given changes to the session's view of the state. When the session commits, only the patches are sent to the
      * State Manager, unless the session or its checkpoint already holds a whole-state update from {@link #setState(Map, Scope)},
-     * {@link #replaceState(StateMap, Map, Scope)}, or {@link #clearState(Scope)}, in which case the whole state is sent.
+     * {@link #replaceState(StateMap, Map, Scope)}, or {@link #clearState(Scope)}, in which case the whole state is sent and is stored only if
+     * the State Manager still holds the state that the session retrieved before making that update.
      */
     @Override
     public void patchState(final Map<String, String> updatedState, final Scope scope) throws IOException {
@@ -4110,18 +4119,18 @@ public class StandardProcessSession implements ProcessSession, ProvenanceEventEn
 
         final SessionStateUpdate pendingUpdate = getPendingStateUpdate(scope);
         if (pendingUpdate == null) {
-            setStateUpdate(SessionStateUpdate.createPatchUpdate(patchedStateMap, updatedState), scope);
+            setStateUpdate(SessionStateUpdate.createPatchUpdate(patchedStateMap, currentState, updatedState), scope);
             return;
         }
 
         if (pendingUpdate.getPatches() == null) {
-            setState(patchedStateMap, scope);
+            setState(patchedStateMap, pendingUpdate.getRetrievedStateMap(), scope);
             return;
         }
 
         final Map<String, String> combinedPatches = new HashMap<>(pendingUpdate.getPatches());
         combinedPatches.putAll(updatedState);
-        setStateUpdate(SessionStateUpdate.createPatchUpdate(patchedStateMap, combinedPatches), scope);
+        setStateUpdate(SessionStateUpdate.createPatchUpdate(patchedStateMap, pendingUpdate.getRetrievedStateMap(), combinedPatches), scope);
     }
 
     @Override
