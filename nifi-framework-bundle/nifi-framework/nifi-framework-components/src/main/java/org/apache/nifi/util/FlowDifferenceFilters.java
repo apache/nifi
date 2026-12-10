@@ -52,6 +52,7 @@ import org.apache.nifi.registry.flow.mapping.InstantiatedVersionedControllerServ
 import org.apache.nifi.registry.flow.mapping.InstantiatedVersionedProcessGroup;
 import org.apache.nifi.registry.flow.mapping.InstantiatedVersionedProcessor;
 import org.apache.nifi.registry.flow.mapping.VersionedComponentFlowMapper;
+import org.apache.nifi.scheduling.ExecutionNode;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -103,6 +104,7 @@ public class FlowDifferenceFilters {
             || isParameterContextChange(difference)
             || isLogFileSuffixChange(difference)
             || isStaticPropertyRemoved(difference, flowManager)
+            || isExecutionNodeForcedToPrimary(difference, flowManager)
             || isControllerServiceCreatedForNewProperty(difference, evaluatedContext)
             || isPropertyParameterizationRename(difference, evaluatedContext)
             || isPropertyRenameWithMatchingValue(difference, evaluatedContext)
@@ -577,6 +579,32 @@ public class FlowDifferenceFilters {
 
     private static <T> T replaceNull(final T value, final T replacement) {
         return value == null ? replacement : value;
+    }
+
+    /**
+     * Determines whether an execution node difference is caused by the framework forcing a processor to run on the primary node only, for example
+     * because the processor is annotated with {@code @PrimaryNodeOnly}. The proposed execution node of such a processor is ignored when the flow is
+     * synchronized, so a flow that specifies {@link ExecutionNode#ALL} cannot be reconciled with the local processor and should not report a local change.
+     *
+     * @param difference the flow difference under evaluation
+     * @param flowManager the flow manager used to resolve instantiated components
+     * @return {@code true} if the local processor is restricted to the primary node and the flow specifies all nodes; {@code false} otherwise
+     */
+    private static boolean isExecutionNodeForcedToPrimary(final FlowDifference difference, final FlowManager flowManager) {
+        if (difference.getDifferenceType() != DifferenceType.EXECUTION_MODE_CHANGED) {
+            return false;
+        }
+
+        if (!ExecutionNode.ALL.name().equals(difference.getValueA()) || !ExecutionNode.PRIMARY.name().equals(difference.getValueB())) {
+            return false;
+        }
+
+        if (!(difference.getComponentB() instanceof final InstantiatedVersionedProcessor instantiatedProcessor)) {
+            return false;
+        }
+
+        final ProcessorNode processorNode = flowManager.getProcessorNode(instantiatedProcessor.getInstanceIdentifier());
+        return processorNode != null && processorNode.isExecutionNodeRestricted();
     }
 
     /**

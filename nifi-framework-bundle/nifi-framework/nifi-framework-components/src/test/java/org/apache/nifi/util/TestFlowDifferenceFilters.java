@@ -48,6 +48,7 @@ import org.apache.nifi.registry.flow.mapping.InstantiatedVersionedConnection;
 import org.apache.nifi.registry.flow.mapping.InstantiatedVersionedControllerService;
 import org.apache.nifi.registry.flow.mapping.InstantiatedVersionedProcessGroup;
 import org.apache.nifi.registry.flow.mapping.InstantiatedVersionedProcessor;
+import org.apache.nifi.scheduling.ExecutionNode;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
@@ -291,6 +292,30 @@ public class TestFlowDifferenceFilters {
                 null,
                 "Dynamic property parameterization removed");
         assertFalse(FlowDifferenceFilters.isStaticPropertyRemoved(parameterizationRemovedDifference, flowManager));
+    }
+
+    @Test
+    public void testExecutionNodeForcedToPrimaryIsEnvironmentalChange() {
+        final FlowManager flowManager = Mockito.mock(FlowManager.class);
+        final ProcessorNode processorNode = Mockito.mock(ProcessorNode.class);
+        final String instanceId = "processor-instance";
+        Mockito.when(flowManager.getProcessorNode(instanceId)).thenReturn(processorNode);
+
+        final VersionedProcessor registryProcessor = new VersionedProcessor();
+        final InstantiatedVersionedProcessor localProcessor = new InstantiatedVersionedProcessor(instanceId, "group-id");
+        final FlowDifference forcedToPrimary = new StandardFlowDifference(DifferenceType.EXECUTION_MODE_CHANGED, registryProcessor, localProcessor,
+                ExecutionNode.ALL.name(), ExecutionNode.PRIMARY.name(), "Execution mode changed");
+        final FlowDifference changedToAll = new StandardFlowDifference(DifferenceType.EXECUTION_MODE_CHANGED, registryProcessor, localProcessor,
+                ExecutionNode.PRIMARY.name(), ExecutionNode.ALL.name(), "Execution mode changed");
+
+        // Processor restricted to the primary node, such as one annotated with @PrimaryNodeOnly
+        Mockito.when(processorNode.isExecutionNodeRestricted()).thenReturn(true);
+        assertTrue(FlowDifferenceFilters.isEnvironmentalChange(forcedToPrimary, null, flowManager));
+        assertFalse(FlowDifferenceFilters.isEnvironmentalChange(changedToAll, null, flowManager));
+
+        // Processor without restriction, where the execution node reflects a user choice
+        Mockito.when(processorNode.isExecutionNodeRestricted()).thenReturn(false);
+        assertFalse(FlowDifferenceFilters.isEnvironmentalChange(forcedToPrimary, null, flowManager));
     }
 
     @Test
