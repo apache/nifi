@@ -125,7 +125,7 @@ describe('remotePortsReducer', () => {
     });
 
     it('should mark saving while a configuration is in flight and clear it on failure', () => {
-        const { state } = setup({ rpgId: 'rpg-1' });
+        const { state } = setup({ rpgId: 'rpg-1', rpg: createRpg() });
 
         const saving = remotePortsReducer(
             state,
@@ -147,10 +147,32 @@ describe('remotePortsReducer', () => {
         const failed = remotePortsReducer(
             saving,
             configureRemotePortFailure({
-                failure: { rpgId: 'rpg-1', errorResponse: new HttpErrorResponse({ status: 409 }) }
+                failure: { rpgId: 'rpg-1', portId: 'in-1', errorResponse: new HttpErrorResponse({ status: 409 }) }
             })
         );
         expect(failed.saving).toBe(false);
+    });
+
+    it('should not mark saving for a configuration whose Remote Process Group is not loaded', () => {
+        const { state } = setup({ rpgId: 'rpg-1' });
+
+        const result = remotePortsReducer(
+            state,
+            configureRemotePort({
+                request: {
+                    rpgId: 'rpg-1',
+                    portType: ComponentType.InputPort,
+                    configuration: {
+                        id: 'port-1',
+                        concurrentlySchedulableTaskCount: 2,
+                        useCompression: true,
+                        batchSettings: { count: 1 }
+                    }
+                }
+            })
+        );
+
+        expect(result).toBe(state);
     });
 
     it('should patch the configured port and keep its type', () => {

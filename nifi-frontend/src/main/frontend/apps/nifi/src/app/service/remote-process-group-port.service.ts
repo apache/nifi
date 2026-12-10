@@ -20,7 +20,6 @@ import { HttpClient } from '@angular/common/http';
 import { defer, Observable } from 'rxjs';
 import {
     ComponentType,
-    RemoteProcessGroupEntity,
     RemoteProcessGroupPortDTO,
     RemoteProcessGroupPortEntity,
     RevisionRequest,
@@ -55,7 +54,7 @@ export interface UpdateRemotePortRunStatusBody {
 }
 
 /**
- * Reads and updates the remote ports of a Remote Process Group. Callers pass only identifiers and plain values so the
+ * Updates the remote ports of a Remote Process Group. Callers pass only identifiers and plain values so the
  * service can be shared by any page that manages remote ports.
  */
 @Injectable({ providedIn: 'root' })
@@ -63,14 +62,6 @@ export class RemoteProcessGroupPortService {
     private static readonly API: string = '../nifi-api';
 
     private httpClient = inject(HttpClient);
-
-    getRemoteProcessGroup(rpgId: string): Observable<RemoteProcessGroupEntity> {
-        return defer(() =>
-            this.httpClient.get<RemoteProcessGroupEntity>(
-                `${RemoteProcessGroupPortService.API}/remote-process-groups/${safeApiPath(rpgId)}`
-            )
-        );
-    }
 
     updateRemotePort(
         rpgId: string,

@@ -20,7 +20,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
 import { concatLatestFrom } from '@ngrx/operators';
 import { Store } from '@ngrx/store';
-import { catchError, concatMap, defer, map, of, switchMap, take, takeUntil } from 'rxjs';
+import { catchError, concatMap, defer, EMPTY, map, of, switchMap, take, takeUntil } from 'rxjs';
 import { ComponentType, RemoteProcessGroupEntity } from '@nifi/shared';
 import { RemoteProcessGroupPortService } from '../../service/remote-process-group-port.service';
 import { Client } from '../../service/client.service';
@@ -60,15 +60,22 @@ export class RemotePortsEffects {
         )
     );
 
+    /**
+     * A request is sent only while its Remote Process Group is loaded, since the revision comes from the loaded group.
+     */
     configureRemotePort$ = createEffect(() =>
         this.actions$.pipe(
             ofType(RemotePortsActions.configureRemotePort),
             map((action) => action.request),
             concatLatestFrom(() => this.store.select(selectRemotePortsRpg)),
-            switchMap(([request, rpg]) =>
-                this.remoteProcessGroupPortService
+            switchMap(([request, rpg]) => {
+                if (rpg?.id !== request.rpgId) {
+                    return EMPTY;
+                }
+
+                return this.remoteProcessGroupPortService
                     .updateRemotePort(request.rpgId, request.portType, request.configuration.id, {
-                        revision: this.getRevision(rpg, request.rpgId),
+                        revision: this.client.getRevision(rpg),
                         disconnectedNodeAcknowledged: this.clusterConnectionService.isDisconnectionAcknowledged(),
                         remoteProcessGroupPort: request.configuration
                     })
@@ -86,18 +93,20 @@ export class RemotePortsEffects {
                         catchError((errorResponse: HttpErrorResponse) =>
                             of(
                                 RemotePortsActions.configureRemotePortFailure({
-                                    failure: { rpgId: request.rpgId, errorResponse }
+                                    failure: { rpgId: request.rpgId, portId: request.configuration.id, errorResponse }
                                 })
                             )
-                        )
-                    )
-            )
+                        ),
+                        takeUntil(this.actions$.pipe(ofType(RemotePortsActions.resetRemotePortsState)))
+                    );
+            })
         )
     );
 
     /**
      * Run status updates are applied one at a time, and each reads the Remote Process Group revision when it starts,
-     * so a second toggle uses the revision returned by the first instead of a stale one.
+     * so a second toggle uses the revision returned by the first instead of a stale one. A toggle whose group is no
+     * longer loaded when it starts, such as one still queued when the state is reset, is not sent.
      */
     updateRemotePortRunStatus$ = createEffect(() =>
         this.actions$.pipe(
@@ -106,17 +115,19 @@ export class RemotePortsEffects {
             concatMap((request) =>
                 defer(() => this.store.select(selectRemotePortsRpg).pipe(take(1))).pipe(
                     switchMap((rpg) =>
-                        this.remoteProcessGroupPortService.updateRemotePortRunStatus(
-                            request.rpgId,
-                            request.portType,
-                            request.portId,
-                            {
-                                revision: this.getRevision(rpg, request.rpgId),
-                                disconnectedNodeAcknowledged:
-                                    this.clusterConnectionService.isDisconnectionAcknowledged(),
-                                state: request.state
-                            }
-                        )
+                        rpg?.id !== request.rpgId
+                            ? EMPTY
+                            : this.remoteProcessGroupPortService.updateRemotePortRunStatus(
+                                  request.rpgId,
+                                  request.portType,
+                                  request.portId,
+                                  {
+                                      revision: this.client.getRevision(rpg),
+                                      disconnectedNodeAcknowledged:
+                                          this.clusterConnectionService.isDisconnectionAcknowledged(),
+                                      state: request.state
+                                  }
+                              )
                     ),
                     switchMap((response) =>
                         of(
@@ -154,18 +165,6 @@ export class RemotePortsEffects {
             ...contents.inputPorts.map((port) => ({ ...port, type: ComponentType.InputPort as const })),
             ...contents.outputPorts.map((port) => ({ ...port, type: ComponentType.OutputPort as const }))
         ];
-    }
-
-    /**
-     * The revision always belongs to the loaded Remote Process Group. A missing or different group falls back to
-     * version 0 so the server rejects the request with a revision conflict instead of applying it blindly.
-     */
-    private getRevision(rpg: RemoteProcessGroupEntity | null, rpgId: string) {
-        if (rpg?.id === rpgId) {
-            return this.client.getRevision(rpg);
-        }
-
-        return { clientId: this.client.getClientId(), version: 0 };
     }
 
     private formatLoadedTimestamp(timeOffset: number | undefined, timezone: string | undefined): string {

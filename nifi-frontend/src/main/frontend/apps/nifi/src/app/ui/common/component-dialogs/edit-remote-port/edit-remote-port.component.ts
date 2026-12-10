@@ -71,7 +71,8 @@ export class EditRemotePortDialog extends CloseOnEscapeDialog {
         this.editPortForm = this.formBuilder.group({
             concurrentTasks: new FormControl(port.concurrentlySchedulableTaskCount, [
                 Validators.required,
-                Validators.pattern(WHOLE_NUMBER)
+                Validators.pattern(WHOLE_NUMBER),
+                Validators.min(1)
             ]),
             compressed: new FormControl(port.useCompression),
             count: new FormControl(port.batchSettings.count, Validators.pattern(WHOLE_NUMBER)),

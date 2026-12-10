@@ -175,18 +175,40 @@ describe('RemotePortsEffects', () => {
             );
         });
 
-        it('should send version 0 when the loaded group does not match', async () => {
-            const { actions$, effects, service } = setup({ rpg: createRpg('rpg-other') });
-            service.updateRemotePort.mockReturnValue(of({ revision: { version: 1 } }));
+        it.each([
+            ['another group is loaded', createRpg('rpg-other')],
+            ['no group is loaded', null]
+        ])('should not send a request when %s', (_label, rpg) => {
+            const { actions$, effects, service } = setup({ rpg });
+            const emitted: Action[] = [];
+            effects.configureRemotePort$.subscribe((action) => emitted.push(action));
 
             actions$.next(
                 RemotePortsActions.configureRemotePort({
                     request: { rpgId: 'rpg-1', portType: ComponentType.InputPort, configuration }
                 })
             );
-            await firstValueFrom(effects.configureRemotePort$);
 
-            expect(service.updateRemotePort.mock.calls[0][3].revision).toEqual({ clientId: 'client-1', version: 0 });
+            expect(service.updateRemotePort).not.toHaveBeenCalled();
+            expect(emitted).toEqual([]);
+        });
+
+        it('should drop an in-flight request when the state is reset', () => {
+            const { actions$, effects, service } = setup();
+            const pending = new Subject<RemoteProcessGroupPortEntity>();
+            service.updateRemotePort.mockReturnValue(pending);
+            const emitted: Action[] = [];
+            effects.configureRemotePort$.subscribe((action) => emitted.push(action));
+
+            actions$.next(
+                RemotePortsActions.configureRemotePort({
+                    request: { rpgId: 'rpg-1', portType: ComponentType.InputPort, configuration }
+                })
+            );
+            actions$.next(RemotePortsActions.resetRemotePortsState());
+            pending.next({ revision: { version: 4 } });
+
+            expect(emitted).toEqual([]);
         });
 
         it('should emit a failure', async () => {
@@ -202,7 +224,9 @@ describe('RemotePortsEffects', () => {
             const result = await firstValueFrom(effects.configureRemotePort$);
 
             expect(result).toEqual(
-                RemotePortsActions.configureRemotePortFailure({ failure: { rpgId: 'rpg-1', errorResponse } })
+                RemotePortsActions.configureRemotePortFailure({
+                    failure: { rpgId: 'rpg-1', portId: 'in-1', errorResponse }
+                })
             );
         });
     });
@@ -299,6 +323,40 @@ describe('RemotePortsEffects', () => {
             pending.next({ revision: { version: 4 } });
 
             expect(emitted).toEqual([]);
+        });
+
+        it('should not send a queued toggle once its group is no longer loaded', () => {
+            const { actions$, effects, service, store } = setup();
+            const first = new Subject<RemoteProcessGroupPortEntity>();
+            service.updateRemotePortRunStatus.mockReturnValue(first);
+            effects.updateRemotePortRunStatus$.subscribe();
+
+            actions$.next(
+                RemotePortsActions.updateRemotePortRunStatus({
+                    request: {
+                        rpgId: 'rpg-1',
+                        portId: 'in-1',
+                        portType: ComponentType.InputPort,
+                        state: 'TRANSMITTING'
+                    }
+                })
+            );
+            actions$.next(
+                RemotePortsActions.updateRemotePortRunStatus({
+                    request: {
+                        rpgId: 'rpg-1',
+                        portId: 'out-1',
+                        portType: ComponentType.OutputPort,
+                        state: 'TRANSMITTING'
+                    }
+                })
+            );
+            store.overrideSelector(selectRemotePortsRpg, null);
+            store.refreshState();
+            first.next({ revision: { version: 4 } });
+            first.complete();
+
+            expect(service.updateRemotePortRunStatus).toHaveBeenCalledTimes(1);
         });
 
         it('should emit a failure', async () => {

@@ -20,10 +20,8 @@ import { initialRemotePortsState, RemotePort, remotePortsFeatureKey, RemotePorts
 import {
     selectRemotePort,
     selectRemotePorts,
-    selectRemotePortsLoadedTimestamp,
     selectRemotePortsRpg,
-    selectRemotePortsSaving,
-    selectRemotePortsStatus
+    selectRemotePortsSaving
 } from './remote-ports.selectors';
 
 describe('remote-ports selectors', () => {
@@ -60,8 +58,6 @@ describe('remote-ports selectors', () => {
         expect(selectRemotePorts(rootState)).toEqual([port]);
         expect(selectRemotePortsRpg(rootState)).toBe(rpg);
         expect(selectRemotePortsSaving(rootState)).toBe(true);
-        expect(selectRemotePortsLoadedTimestamp(rootState)).toBe('10:00:00 UTC');
-        expect(selectRemotePortsStatus(rootState)).toBe('success');
     });
 
     it('should select a port by id', () => {

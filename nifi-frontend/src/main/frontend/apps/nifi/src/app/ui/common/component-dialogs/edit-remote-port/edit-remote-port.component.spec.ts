@@ -24,7 +24,7 @@ import { ComponentType, RemoteProcessGroupEntity } from '@nifi/shared';
 import { EditRemotePortDialog } from './edit-remote-port.component';
 import { EditRemotePortDialogData, RemotePort } from '../../../../state/remote-ports';
 import { initialState as initialErrorState } from '../../../../state/error/error.reducer';
-import { errorFeatureKey } from '../../../../state/error';
+import { BannerErrors, ErrorContextKey, errorFeatureKey } from '../../../../state/error';
 
 describe('EditRemotePortDialog', () => {
     function createPort(overrides: Partial<RemotePort> = {}): RemotePort {
@@ -44,7 +44,7 @@ describe('EditRemotePortDialog', () => {
         };
     }
 
-    async function setup(port: RemotePort = createPort()) {
+    async function setup(port: RemotePort = createPort(), bannerErrors: BannerErrors = {}) {
         const data: EditRemotePortDialogData = {
             rpg: { id: 'rpg-1', revision: { version: 1 } } as RemoteProcessGroupEntity,
             port
@@ -54,7 +54,7 @@ describe('EditRemotePortDialog', () => {
             imports: [EditRemotePortDialog, NoopAnimationsModule],
             providers: [
                 { provide: MAT_DIALOG_DATA, useValue: data },
-                provideMockStore({ initialState: { [errorFeatureKey]: initialErrorState } }),
+                provideMockStore({ initialState: { [errorFeatureKey]: { ...initialErrorState, bannerErrors } } }),
                 { provide: MatDialogRef, useValue: null }
             ]
         }).compileComponents();
@@ -129,6 +129,27 @@ describe('EditRemotePortDialog', () => {
 
         component.editPortForm.patchValue({ count: '' });
         expect(component.editPortForm.valid).toBe(true);
+    });
+
+    it('should require at least one concurrent task', async () => {
+        const { component } = await setup();
+
+        component.editPortForm.patchValue({ concurrentTasks: '0' });
+        expect(component.editPortForm.invalid).toBe(true);
+
+        component.editPortForm.patchValue({ concurrentTasks: '1' });
+        expect(component.editPortForm.valid).toBe(true);
+    });
+
+    it('should show errors for the edit dialog but not for the remote ports page', async () => {
+        const { fixture } = await setup(createPort(), {
+            [ErrorContextKey.EDIT_REMOTE_PORT]: ['Configuration failed'],
+            [ErrorContextKey.MANAGE_REMOTE_PORTS]: ['Listing failed']
+        });
+        const element: HTMLElement = fixture.nativeElement;
+
+        expect(element.textContent).toContain('Configuration failed');
+        expect(element.textContent).not.toContain('Listing failed');
     });
 
     it('should report dirty state for close confirmation', async () => {

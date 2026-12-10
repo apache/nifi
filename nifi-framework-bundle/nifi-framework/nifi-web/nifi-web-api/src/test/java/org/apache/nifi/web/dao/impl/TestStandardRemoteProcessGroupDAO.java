@@ -157,6 +157,14 @@ public class TestStandardRemoteProcessGroupDAO {
     }
 
     @Test
+    public void testLocateConnectorManagedRemoteProcessGroupIncludingConnectorManagedOutsideTroubleshooting() {
+        final StandardRemoteProcessGroupDAO dao = new StandardRemoteProcessGroupDAO();
+        final RemoteProcessGroup remoteProcessGroup = mockConnectorManagedRemoteProcessGroup(dao, ConnectorState.RUNNING);
+
+        assertSame(remoteProcessGroup, dao.locateRemoteProcessGroup(CONNECTOR_REMOTE_PROCESS_GROUP_ID, true));
+    }
+
+    @Test
     public void testLocateUnknownRemoteProcessGroup() {
         final StandardRemoteProcessGroupDAO dao = new StandardRemoteProcessGroupDAO();
         mockConnectorManagedRemoteProcessGroup(dao, ConnectorState.TROUBLESHOOTING);

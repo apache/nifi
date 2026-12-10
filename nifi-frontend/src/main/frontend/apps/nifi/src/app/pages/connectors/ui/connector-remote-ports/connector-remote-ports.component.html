@@ -22,35 +22,35 @@
     <div class="pb-5 px-5 flex-1 flex flex-col">
         <h3 class="primary-color">Remote Ports</h3>
         @if (remotePortsState(); as state) {
-            <div class="flex flex-col h-full gap-y-2">
-                <context-error-banner [context]="ErrorContextKey.MANAGE_REMOTE_PORTS"></context-error-banner>
-                <div class="grid grid-cols-2">
-                    <div class="col-span-1 pr-5">
-                        <div class="flex flex-col mb-5">
-                            <div>Name</div>
-                            <div
-                                class="text-ellipsis overflow-hidden whitespace-nowrap tertiary-color font-medium"
-                                [title]="state.rpg?.component?.name ?? state.rpgId">
-                                {{ state.rpg?.component?.name ?? state.rpgId }}
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-span-1">
-                        <div class="flex flex-col mb-5">
-                            <div>URLs</div>
-                            <div
-                                class="text-ellipsis overflow-hidden whitespace-nowrap tertiary-color font-medium"
-                                [title]="state.rpg?.component?.targetUris">
-                                {{ state.rpg?.component?.targetUris }}
-                            </div>
-                        </div>
-                    </div>
+            @if (isInitialLoading()) {
+                <div>
+                    <ngx-skeleton-loader count="3"></ngx-skeleton-loader>
                 </div>
-                @if (isInitialLoading()) {
-                    <div>
-                        <ngx-skeleton-loader count="3"></ngx-skeleton-loader>
+            } @else {
+                <div class="flex flex-col h-full gap-y-2">
+                    <context-error-banner [context]="ErrorContextKey.MANAGE_REMOTE_PORTS"></context-error-banner>
+                    <div class="grid grid-cols-2">
+                        <div class="col-span-1 pr-5">
+                            <div class="flex flex-col mb-5">
+                                <div>Name</div>
+                                <div
+                                    class="text-ellipsis overflow-hidden whitespace-nowrap tertiary-color font-medium"
+                                    [title]="state.rpg?.component?.name ?? state.rpgId">
+                                    {{ state.rpg?.component?.name ?? state.rpgId }}
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-span-1">
+                            <div class="flex flex-col mb-5">
+                                <div>URLs</div>
+                                <div
+                                    class="text-ellipsis overflow-hidden whitespace-nowrap tertiary-color font-medium"
+                                    [title]="state.rpg?.component?.targetUris">
+                                    {{ state.rpg?.component?.targetUris }}
+                                </div>
+                            </div>
+                        </div>
                     </div>
-                } @else {
                     <div class="flex-1">
                         <remote-port-table
                             [ports]="state.ports"
@@ -61,24 +61,24 @@
                             (configurePort)="configurePort($event)"
                             (toggleTransmission)="toggleTransmission($event)"></remote-port-table>
                     </div>
-                }
-                <div class="flex justify-between">
-                    <div class="text-sm flex items-center gap-x-2">
-                        <button
-                            mat-icon-button
-                            class="primary-icon-button"
-                            type="button"
-                            aria-label="Refresh"
-                            (click)="refreshRemotePorts()">
-                            <i class="fa fa-refresh" [class.fa-spin]="state.status === 'loading'"></i>
-                        </button>
-                        <div>Last updated:</div>
-                        <div class="tertiary-color font-medium">
-                            {{ state.loadedTimestamp }}
+                    <div class="flex justify-between">
+                        <div class="text-sm flex items-center gap-x-2">
+                            <button
+                                mat-icon-button
+                                class="primary-icon-button"
+                                type="button"
+                                aria-label="Refresh"
+                                (click)="refreshRemotePorts()">
+                                <i class="fa fa-refresh" [class.fa-spin]="state.status === 'loading'"></i>
+                            </button>
+                            <div>Last updated:</div>
+                            <div class="tertiary-color font-medium">
+                                {{ state.loadedTimestamp }}
+                            </div>
                         </div>
                     </div>
                 </div>
-            </div>
+            }
         }
     </div>
 </div>

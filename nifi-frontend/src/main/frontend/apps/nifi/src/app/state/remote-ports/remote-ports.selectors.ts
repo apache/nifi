@@ -26,12 +26,5 @@ export const selectRemotePortsRpg = createSelector(selectRemotePortsState, (stat
 
 export const selectRemotePortsSaving = createSelector(selectRemotePortsState, (state) => state.saving);
 
-export const selectRemotePortsLoadedTimestamp = createSelector(
-    selectRemotePortsState,
-    (state) => state.loadedTimestamp
-);
-
-export const selectRemotePortsStatus = createSelector(selectRemotePortsState, (state) => state.status);
-
 export const selectRemotePort = (portId: string) =>
     createSelector(selectRemotePorts, (ports: RemotePort[]) => ports.find((port) => port.id === portId) ?? null);

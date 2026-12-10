@@ -33,6 +33,7 @@ export enum ErrorContextKey {
     CONTROLLER_SERVICES = 'controller-services',
     FLOW = 'flow',
     MANAGE_REMOTE_PORTS = 'manage-remote-ports',
+    EDIT_REMOTE_PORT = 'edit-remote-port',
     PARAMETER_CONTEXTS = 'parameter-contexts',
     PARAMETER_PROVIDERS = 'parameter-providers',
     REGISTRY_CLIENTS = 'registry-clients',

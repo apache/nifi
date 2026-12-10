@@ -21,7 +21,7 @@ import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { MatSortModule, Sort } from '@angular/material/sort';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { ComponentType, NifiTooltipDirective, NiFiCommon, TextTip } from '@nifi/shared';
-import { RemotePort } from '../../../state/remote-ports';
+import { isRemotePortConfigurable, RemotePort } from '../../../state/remote-ports';
 
 export type RemotePortSortColumn =
     | 'name'
@@ -121,7 +121,7 @@ export class RemotePortTable {
         if (!port.exists && !port.transmitting) {
             return 'This port has been removed.';
         }
-        if (!port.connected) {
+        if (!port.connected && !port.transmitting) {
             return port.type === ComponentType.InputPort
                 ? 'This remote input port does not have any incoming connections.'
                 : 'This remote output port does not have any outgoing connections.';
@@ -170,7 +170,7 @@ export class RemotePortTable {
     }
 
     canConfigure(port: RemotePort): boolean {
-        return this.canModify && port.exists && port.connected && !port.transmitting;
+        return this.canModify && isRemotePortConfigurable(port);
     }
 
     canEnableTransmission(port: RemotePort): boolean {

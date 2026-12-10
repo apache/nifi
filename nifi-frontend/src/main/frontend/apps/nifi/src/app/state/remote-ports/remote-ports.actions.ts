@@ -17,6 +17,7 @@
 
 import { createAction, props } from '@ngrx/store';
 import {
+    ConfigureRemotePortFailure,
     ConfigureRemotePortRequest,
     ConfigureRemotePortSuccess,
     LoadRemotePortsRequest,
@@ -59,7 +60,7 @@ export const configureRemotePortSuccess = createAction(
 
 export const configureRemotePortFailure = createAction(
     '[Remote Ports] Configure Remote Port Failure',
-    props<{ failure: RemotePortsFailure }>()
+    props<{ failure: ConfigureRemotePortFailure }>()
 );
 
 export const updateRemotePortRunStatus = createAction(

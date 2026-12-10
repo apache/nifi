@@ -47,7 +47,7 @@ import {
     selectRemotePortsRpg,
     selectRemotePortsSaving
 } from '../../../../state/remote-ports/remote-ports.selectors';
-import { ConfigureRemotePortRequest } from '../../../../state/remote-ports';
+import { ConfigureRemotePortRequest, isRemotePortConfigurable } from '../../../../state/remote-ports';
 import { EditRemotePortDialog } from '../../../../ui/common/component-dialogs/edit-remote-port/edit-remote-port.component';
 import { ConnectorService } from '../../service/connector.service';
 import { TroubleshootingDialogsService } from '../../service/troubleshooting-dialogs.service';
@@ -131,8 +131,9 @@ export class ConnectorRemotePortsEffects {
     );
 
     /**
-     * Shows load, configure and run status failures in the remote ports banner. A 409 on a write means the Connector
-     * likely left Troubleshooting, so the connector entity is reloaded to notice the exit without waiting for the poll.
+     * Shows a configure failure in the edit dialog's banner while that port's dialog is open, and every other load,
+     * configure and run status failure in the page banner. A 409 on a write means the Connector likely left
+     * Troubleshooting, so the connector entity is reloaded to notice the exit without waiting for the poll.
      */
     remotePortsFailure$ = createEffect(() =>
         this.actions$.pipe(
@@ -145,11 +146,14 @@ export class ConnectorRemotePortsEffects {
             concatLatestFrom(() => this.routeContext()),
             filter(([failure, connectorId, , rpgId]) => !!connectorId && failure.rpgId === rpgId),
             switchMap(([failure, connectorId]) => {
+                const inEditDialog = 'portId' in failure && this.dialog.getDialogById(failure.portId) !== undefined;
                 const actions: Action[] = [
                     ErrorActions.addBannerError({
                         errorContext: {
                             errors: [this.errorHelper.getErrorString(failure.errorResponse)],
-                            context: ErrorContextKey.MANAGE_REMOTE_PORTS
+                            context: inEditDialog
+                                ? ErrorContextKey.EDIT_REMOTE_PORT
+                                : ErrorContextKey.MANAGE_REMOTE_PORTS
                         }
                     })
                 ];
@@ -197,8 +201,9 @@ export class ConnectorRemotePortsEffects {
 
     /**
      * Opens the edit dialog for a loaded remote port. A port that cannot be edited, because the Connector is not in
-     * Troubleshooting or the Remote Process Group is not writable, returns to the port listing instead. Closing the
-     * dialog returns to the port's listing route only while the edit route for that port is still active.
+     * Troubleshooting, the Remote Process Group is not writable, or the port itself is not configurable, returns to
+     * the port listing instead. Closing the dialog returns to the port's listing route only while the edit route for
+     * that port is still active.
      */
     openEditConnectorRemotePortDialog$ = createEffect(
         () =>
@@ -220,7 +225,8 @@ export class ConnectorRemotePortsEffects {
                     const canModify =
                         connectorEntity !== null &&
                         isConnectorInTroubleshooting(connectorEntity) &&
-                        rpg.permissions.canWrite;
+                        rpg.permissions.canWrite &&
+                        isRemotePortConfigurable(port);
                     if (!canModify) {
                         this.store.dispatch(
                             ConnectorRemotePortsActions.selectConnectorRemotePort({ request: { portId } })

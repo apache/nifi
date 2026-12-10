@@ -33,6 +33,14 @@ export const remotePortsFeatureKey = 'remotePorts';
 
 export type RemotePort = RemoteProcessGroupPortDTO & { type: RemotePortType };
 
+/**
+ * A remote port can be configured only while it still exists on the remote instance, has a connection, and is not
+ * transmitting.
+ */
+export function isRemotePortConfigurable(port: RemotePort): boolean {
+    return port.exists && port.connected && !port.transmitting;
+}
+
 export interface LoadRemotePortsRequest {
     rpgId: string;
 }
@@ -82,6 +90,10 @@ export interface EditRemotePortDialogData {
 export interface RemotePortsFailure {
     rpgId: string;
     errorResponse: HttpErrorResponse;
+}
+
+export interface ConfigureRemotePortFailure extends RemotePortsFailure {
+    portId: string;
 }
 
 export interface RemotePortsState {

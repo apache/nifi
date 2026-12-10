@@ -60,7 +60,14 @@ describe('ConnectorRemotePortsEffects', () => {
         revision: { version: 1 },
         permissions: { canRead: true, canWrite: true }
     } as RemoteProcessGroupEntity;
-    const port = { id: 'port-1', groupId: 'rpg-1', type: ComponentType.InputPort } as RemotePort;
+    const port = {
+        id: 'port-1',
+        groupId: 'rpg-1',
+        type: ComponentType.InputPort,
+        exists: true,
+        connected: true,
+        transmitting: false
+    } as RemotePort;
     const remotePortsRoute = [
         '/connectors',
         'conn-1',
@@ -249,7 +256,10 @@ describe('ConnectorRemotePortsEffects', () => {
 
         it.each([
             ['load', RemotePortsActions.loadRemotePortsFailure({ failure: failure(500) })],
-            ['configure', RemotePortsActions.configureRemotePortFailure({ failure: failure(400) })],
+            [
+                'configure',
+                RemotePortsActions.configureRemotePortFailure({ failure: { ...failure(400), portId: 'port-1' } })
+            ],
             ['run status', RemotePortsActions.updateRemotePortRunStatusFailure({ failure: failure(500) })]
         ])('should show a %s failure in the banner', (_label, action) => {
             const { actionStream, collect, effects } = setup();
@@ -264,9 +274,51 @@ describe('ConnectorRemotePortsEffects', () => {
             const { actionStream, collect, effects } = setup();
             const results = collect(effects.remotePortsFailure$);
 
-            actionStream.next(RemotePortsActions.configureRemotePortFailure({ failure: failure(409) }));
+            actionStream.next(
+                RemotePortsActions.configureRemotePortFailure({ failure: { ...failure(409), portId: 'port-1' } })
+            );
 
             expect(results).toEqual([banner, loadConnectorEntity({ connectorId: 'conn-1' })]);
+        });
+
+        it("should show a configure failure in the dialog's banner while that port's dialog is open", () => {
+            const { actionStream, collect, effects } = setup({ openDialogIds: ['port-1'] });
+            const results = collect(effects.remotePortsFailure$);
+
+            actionStream.next(
+                RemotePortsActions.configureRemotePortFailure({ failure: { ...failure(400), portId: 'port-1' } })
+            );
+
+            expect(results).toEqual([
+                ErrorActions.addBannerError({
+                    errorContext: { errors: ['failed'], context: ErrorContextKey.EDIT_REMOTE_PORT }
+                })
+            ]);
+        });
+
+        it("should show a configure conflict in the dialog's banner and reload the connector entity", () => {
+            const { actionStream, collect, effects } = setup({ openDialogIds: ['port-1'] });
+            const results = collect(effects.remotePortsFailure$);
+
+            actionStream.next(
+                RemotePortsActions.configureRemotePortFailure({ failure: { ...failure(409), portId: 'port-1' } })
+            );
+
+            expect(results).toEqual([
+                ErrorActions.addBannerError({
+                    errorContext: { errors: ['failed'], context: ErrorContextKey.EDIT_REMOTE_PORT }
+                }),
+                loadConnectorEntity({ connectorId: 'conn-1' })
+            ]);
+        });
+
+        it('should show a run status failure in the page banner while an edit dialog is open', () => {
+            const { actionStream, collect, effects } = setup({ openDialogIds: ['port-1'] });
+            const results = collect(effects.remotePortsFailure$);
+
+            actionStream.next(RemotePortsActions.updateRemotePortRunStatusFailure({ failure: failure(500) }));
+
+            expect(results).toEqual([banner]);
         });
 
         it('should ignore failures for another Remote Process Group', () => {
@@ -389,6 +441,21 @@ describe('ConnectorRemotePortsEffects', () => {
         it('should return to the port listing instead of opening when the group is not writable', () => {
             const { actionStream, dialog, effects, store } = setup();
             store.overrideSelector(selectRemotePortsRpg, { ...rpg, permissions: { canRead: true, canWrite: false } });
+            store.refreshState();
+            const dispatch = vi.spyOn(store, 'dispatch');
+            effects.openEditConnectorRemotePortDialog$.subscribe();
+
+            actionStream.next(open);
+
+            expect(dialog.open).not.toHaveBeenCalled();
+            expect(dispatch).toHaveBeenCalledWith(
+                ConnectorRemotePortsActions.selectConnectorRemotePort({ request: { portId: 'port-1' } })
+            );
+        });
+
+        it('should return to the port listing instead of opening when the port is transmitting', () => {
+            const { actionStream, dialog, effects, store } = setup();
+            store.overrideSelector(selectRemotePorts, [{ ...port, transmitting: true }]);
             store.refreshState();
             const dispatch = vi.spyOn(store, 'dispatch');
             effects.openEditConnectorRemotePortDialog$.subscribe();

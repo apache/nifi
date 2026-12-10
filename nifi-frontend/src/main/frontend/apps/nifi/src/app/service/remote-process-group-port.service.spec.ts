@@ -53,18 +53,6 @@ describe('RemoteProcessGroupPortService', () => {
         TestBed.inject(HttpTestingController).verify();
     });
 
-    it('should get the remote process group', async () => {
-        const { service, httpTesting } = setup();
-
-        const response = firstValueFrom(service.getRemoteProcessGroup('rpg-1'));
-
-        const request = httpTesting.expectOne(`${API}/rpg-1`);
-        expect(request.request.method).toBe('GET');
-        request.flush({ id: 'rpg-1' });
-
-        await expect(response).resolves.toEqual({ id: 'rpg-1' });
-    });
-
     it('should update an input port and set the group id from the remote process group id', async () => {
         const { service, httpTesting } = setup();
         const body = createUpdateBody();
@@ -119,9 +107,11 @@ describe('RemoteProcessGroupPortService', () => {
     it('should encode identifiers in the path', async () => {
         const { service, httpTesting } = setup();
 
-        const response = firstValueFrom(service.getRemoteProcessGroup('rpg 1'));
+        const response = firstValueFrom(
+            service.updateRemotePort('rpg 1', ComponentType.InputPort, 'port 1', createUpdateBody())
+        );
 
-        httpTesting.expectOne(`${API}/rpg%201`).flush({ id: 'rpg 1' });
+        httpTesting.expectOne(`${API}/rpg%201/input-ports/port%201`).flush({ revision: { version: 4 } });
 
         await response;
     });
@@ -131,9 +121,9 @@ describe('RemoteProcessGroupPortService', () => {
         async (unsafe) => {
             const { service, httpTesting } = setup();
 
-            await expect(firstValueFrom(service.getRemoteProcessGroup(unsafe))).rejects.toBeInstanceOf(
-                UnsafeApiPathError
-            );
+            await expect(
+                firstValueFrom(service.updateRemotePort(unsafe, ComponentType.InputPort, 'port-1', createUpdateBody()))
+            ).rejects.toBeInstanceOf(UnsafeApiPathError);
             await expect(
                 firstValueFrom(service.updateRemotePort('rpg-1', ComponentType.InputPort, unsafe, createUpdateBody()))
             ).rejects.toBeInstanceOf(UnsafeApiPathError);

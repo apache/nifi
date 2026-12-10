@@ -96,10 +96,9 @@ export const remotePortsReducer = createReducer(
         };
     }),
 
-    on(configureRemotePort, (state) => ({
-        ...state,
-        saving: true
-    })),
+    on(configureRemotePort, (state, { request }) =>
+        state.rpg?.id === request.rpgId ? { ...state, saving: true } : state
+    ),
 
     on(configureRemotePortSuccess, (state, { response }) => ({
         ...state,

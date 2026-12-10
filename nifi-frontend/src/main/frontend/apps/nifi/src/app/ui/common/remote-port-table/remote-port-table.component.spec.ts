@@ -115,9 +115,9 @@ describe('RemotePortTable', () => {
         expect(component.getTransmissionUnavailableReason(createPort({ connected: false }))).toBe(
             'This remote input port does not have any incoming connections.'
         );
-        expect(component.getTransmissionUnavailableReason(createPort({ connected: false, transmitting: true }))).toBe(
-            'This remote input port does not have any incoming connections.'
-        );
+        expect(
+            component.getTransmissionUnavailableReason(createPort({ connected: false, transmitting: true }))
+        ).toBeNull();
         expect(
             component.getTransmissionUnavailableReason(createPort({ connected: false, type: ComponentType.OutputPort }))
         ).toBe('This remote output port does not have any outgoing connections.');

@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
@@ -66,6 +67,7 @@ describe('ConnectorRemotePortsComponent', () => {
         state?: Partial<RemotePortsState>;
         connectorState?: string | null;
         editedPortId?: string | null;
+        renderTemplate?: boolean;
     }
 
     function setup(options: SetupOptions = {}) {
@@ -92,8 +94,12 @@ describe('ConnectorRemotePortsComponent', () => {
                         { selector: selectConnectorCanvasEntity, value: connectorEntity }
                     ]
                 })
-            ]
-        }).overrideComponent(ConnectorRemotePortsComponent, { set: { template: '' } });
+            ],
+            schemas: options.renderTemplate ? [NO_ERRORS_SCHEMA] : []
+        });
+        if (!options.renderTemplate) {
+            TestBed.overrideComponent(ConnectorRemotePortsComponent, { set: { template: '' } });
+        }
 
         const store = TestBed.inject(MockStore);
         const dispatch = vi.spyOn(store, 'dispatch');
@@ -249,5 +255,15 @@ describe('ConnectorRemotePortsComponent', () => {
         store.refreshState();
 
         expect(dispatch).toHaveBeenCalledWith(openEditConnectorRemotePortDialog({ request: { portId: 'port-1' } }));
+    });
+
+    it('should render only the placeholder during the initial load', () => {
+        const { fixture } = setup({ state: { status: 'loading', hasAttemptedLoad: false }, renderTemplate: true });
+        fixture.detectChanges();
+        const element: HTMLElement = fixture.nativeElement;
+
+        expect(element.querySelector('ngx-skeleton-loader')).toBeTruthy();
+        expect(element.querySelector('remote-port-table')).toBeNull();
+        expect(element.textContent).not.toContain('URLs');
     });
 });
