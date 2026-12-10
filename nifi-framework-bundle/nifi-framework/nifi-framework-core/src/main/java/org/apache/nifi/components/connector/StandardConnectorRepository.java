@@ -59,6 +59,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.locks.ReentrantLock;
 
 public class StandardConnectorRepository implements ConnectorRepository {
     private static final Logger logger = LoggerFactory.getLogger(StandardConnectorRepository.class);
@@ -76,6 +77,14 @@ public class StandardConnectorRepository implements ConnectorRepository {
 
     private final Map<String, ConnectorNode> connectors = new ConcurrentHashMap<>();
     private final Set<String> connectorsBeingMigrated = ConcurrentHashMap.newKeySet();
+    // Connectors with an applyUpdate call or update task still running, each mapped to the reservation of the apply that
+    // holds it. Putting the reservation both checks for and claims the update, so two concurrent apply requests cannot
+    // both start one, and removing it by value means only the apply that holds it can release it.
+    private final Map<String, Object> connectorsBeingUpdated = new ConcurrentHashMap<>();
+    // A sync downloads a Connector's Assets from the provider and then loads the configuration that references them;
+    // cleanup deletes the Connector's Assets that no configuration references. Both hold the Connector's asset lock so
+    // that cleanup cannot delete Assets a sync has downloaded but not yet loaded a configuration for.
+    private final Map<String, ReentrantLock> assetLocks = new ConcurrentHashMap<>();
     private final FlowEngine lifecycleExecutor = new FlowEngine(8, "NiFi Connector Lifecycle");
     private final ExecutorService flowEvolutionCoordinatorExecutor = Executors.newThreadPerTaskExecutor(
             Thread.ofVirtual().name("NiFi Connector Flow Evolution Coordinator-", 1).factory());
@@ -521,6 +530,7 @@ public class StandardConnectorRepository implements ConnectorRepository {
             configurationProvider.delete(connectorId);
         }
         connectors.remove(connectorId);
+        assetLocks.remove(connectorId);
 
         final Class<?> taskClass = connectorNode.getConnector().getClass();
         try (final NarCloseable ignored = NarCloseable.withComponentNarLoader(extensionManager, taskClass, connectorId)) {
@@ -793,6 +803,19 @@ public class StandardConnectorRepository implements ConnectorRepository {
     }
 
     @Override
+    public void verifyApplyUpdate(final ConnectorNode connector) {
+        final ConnectorState currentState = connector.getCurrentState();
+        if (currentState == ConnectorState.PREPARING_FOR_UPDATE || currentState == ConnectorState.UPDATING
+                || connectorsBeingUpdated.containsKey(connector.getIdentifier())) {
+            throw updateAlreadyInProgress(connector);
+        }
+    }
+
+    private static IllegalStateException updateAlreadyInProgress(final ConnectorNode connector) {
+        return new IllegalStateException("Cannot apply an update to " + connector + " because an update to it is already in progress");
+    }
+
+    @Override
     public void applyUpdate(final ConnectorNode connector, final ConnectorUpdateContext context) throws FlowUpdateException {
         logger.debug("Applying update to {}", connector);
 
@@ -809,34 +832,63 @@ public class StandardConnectorRepository implements ConnectorRepository {
             throw new IllegalStateException("Cannot apply an update to " + connector + " while an upgrade is pending; start the connector instead.");
         }
 
-        if (configurationProvider != null && !configurationProvider.shouldApplyUpdate(connector.getIdentifier())) {
-            logger.info("ConnectorConfigurationProvider indicated framework should not apply update for {}; skipping framework update process", connector);
-            return;
+        // A second update applied while the first is still running races it: whichever finishes first restores the
+        // Connector's state and the other then fails the update. Refuse it before the provider or assets are touched.
+        verifyApplyUpdate(connector);
+        final String connectorId = connector.getIdentifier();
+        final Object reservation = new Object();
+        if (connectorsBeingUpdated.putIfAbsent(connectorId, reservation) != null) {
+            throw updateAlreadyInProgress(connector);
         }
+        final Runnable releaseReservation = () -> connectorsBeingUpdated.remove(connectorId, reservation);
 
-        final ConnectorState initialDesiredState = connector.getDesiredState();
-        logger.info("Applying update to Connector {}", connector);
+        boolean updateTaskSubmitted = false;
+        try {
+            if (configurationProvider != null && !configurationProvider.shouldApplyUpdate(connectorId)) {
+                logger.info("ConnectorConfigurationProvider indicated framework should not apply update for {}; skipping framework update process", connector);
+                return;
+            }
 
-        // Sync asset binaries first (provider downloads changed assets, assigns new UUIDs),
-        // then load the updated configuration (which will reflect any new NiFi UUIDs).
-        syncAssetsFromProvider(connector);
+            final ConnectorState initialDesiredState = connector.getDesiredState();
+            logger.info("Applying update to Connector {}", connector);
 
-        // Transition the connector's state to PREPARING_FOR_UPDATE before starting the background process.
-        // This allows us to ensure that if we poll and see the state in the same state it was in before that
-        // we know the update has already completed (successfully or otherwise).
-        logger.debug("Transitioning {} to PREPARING_FOR_UPDATE state before applying update", connector);
-        connector.transitionStateForUpdating();
-        logger.debug("{} is now in PREPARING_FOR_UPDATE state", connector);
+            // Sync asset binaries first (provider downloads changed assets, assigns new UUIDs),
+            // then load the updated configuration (which will reflect any new NiFi UUIDs).
+            syncAssetsFromProvider(connector);
 
-        // Update connector in a background thread. This will handle transitioning the Connector state appropriately
-        // so that it's clear when the update has completed.
-        lifecycleExecutor.submit(() -> {
-            updateConnector(connector, initialDesiredState, context);
-            cleanUpAssets(connector);
-        });
+            // Transition the connector's state to PREPARING_FOR_UPDATE before starting the background process.
+            // This allows us to ensure that if we poll and see the state in the same state it was in before that
+            // we know the update has already completed (successfully or otherwise).
+            logger.debug("Transitioning {} to PREPARING_FOR_UPDATE state before applying update", connector);
+            connector.transitionStateForUpdating();
+            logger.debug("{} is now in PREPARING_FOR_UPDATE state", connector);
+
+            // Update connector in a background thread. This will handle transitioning the Connector state appropriately
+            // so that it's clear when the update has completed.
+            lifecycleExecutor.submit(() -> {
+                try {
+                    updateConnector(connector, initialDesiredState, context, releaseReservation);
+                    cleanUpAssets(connector);
+                } finally {
+                    releaseReservation.run();
+                }
+            });
+            updateTaskSubmitted = true;
+        } finally {
+            if (!updateTaskSubmitted) {
+                releaseReservation.run();
+            }
+        }
     }
 
-    private void updateConnector(final ConnectorNode connector, final ConnectorState initialDesiredState, final ConnectorUpdateContext context) {
+    /**
+     * Applies the update and restores the Connector to its state before the update. The reservation is released as soon
+     * as the Connector has been asked to return to that state, or has been marked as having failed the update, so that a
+     * client that sees the Connector settle can apply another update without being refused while this task saves the
+     * flow and cleans up assets.
+     */
+    private void updateConnector(final ConnectorNode connector, final ConnectorState initialDesiredState, final ConnectorUpdateContext context,
+                                 final Runnable releaseReservation) {
         logger.debug("Updating {}", connector);
         try {
             // Perform whatever preparation is necessary for the update. Default implementation is to stop the connector.
@@ -858,12 +910,14 @@ public class StandardConnectorRepository implements ConnectorRepository {
                 logger.info("{} has been successfully updated; stopping to resume initial state", connector);
                 connector.stop(lifecycleExecutor);
             }
+            releaseReservation.run();
 
             // We've updated the state of the connector so save flow again
             context.saveFlow();
         } catch (final Exception e) {
             logger.error("Failed to apply update for {}", connector, e);
             connector.abortUpdate(e);
+            releaseReservation.run();
         }
     }
 
@@ -1022,6 +1076,16 @@ public class StandardConnectorRepository implements ConnectorRepository {
             return;
         }
 
+        final ReentrantLock assetLock = getAssetLock(connector.getIdentifier());
+        assetLock.lock();
+        try {
+            deleteUnreferencedAssets(connector);
+        } finally {
+            assetLock.unlock();
+        }
+    }
+
+    private void deleteUnreferencedAssets(final ConnectorNode connector) {
         final String connectorId = connector.getIdentifier();
         final Set<String> referencedAssetIds = ConnectorAssetReferences.getReferencedAssetIds(connector);
 
@@ -1272,12 +1336,22 @@ public class StandardConnectorRepository implements ConnectorRepository {
 
         final String connectorId = connector.getIdentifier();
 
-        // Step 1: Sync Connector Assets from Provider
-        logger.debug("Syncing assets from provider for connector [{}]", connectorId);
-        configurationProvider.syncAssets(connectorId);
+        final ReentrantLock assetLock = getAssetLock(connectorId);
+        assetLock.lock();
+        try {
+            // Step 1: Sync Connector Assets from Provider
+            logger.debug("Syncing assets from provider for connector [{}]", connectorId);
+            configurationProvider.syncAssets(connectorId);
 
-        // Step 2: Sync ConnectorNode Configuration from Provider
-        syncFromProvider(connector);
+            // Step 2: Sync ConnectorNode Configuration from Provider
+            syncFromProvider(connector);
+        } finally {
+            assetLock.unlock();
+        }
+    }
+
+    private ReentrantLock getAssetLock(final String connectorId) {
+        return assetLocks.computeIfAbsent(connectorId, id -> new ReentrantLock());
     }
 
     private void syncFromProvider(final ConnectorNode connector) {

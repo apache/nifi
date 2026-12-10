@@ -326,6 +326,12 @@ public class StandardConnectorDAO implements ConnectorDAO {
     }
 
     @Override
+    public void verifyApplyConnectorUpdate(final String id) {
+        final ConnectorNode connector = requireConnector(id, ConnectorSyncMode.LOCAL_ONLY);
+        getConnectorRepository().verifyApplyUpdate(connector);
+    }
+
+    @Override
     public void applyConnectorUpdate(final String id, final ConnectorUpdateContext updateContext) {
         // ConnectorRepository.applyUpdate calls syncAssetsFromProvider internally, which refreshes
         // the connector from the provider; a sync at the lookup would be redundant.

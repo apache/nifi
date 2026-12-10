@@ -78,6 +78,8 @@ public interface ConnectorDAO {
 
     void updateConnectorConfigurationStep(String id, String configurationStepName, ConfigurationStepConfigurationDTO configurationStepConfiguration);
 
+    void verifyApplyConnectorUpdate(String id);
+
     void applyConnectorUpdate(String id, ConnectorUpdateContext updateContext);
 
     void discardWorkingConfiguration(String id);
