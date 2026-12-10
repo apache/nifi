@@ -117,3 +117,24 @@ that follow the following schema (in Avro format):
   ]
 }
 ```
+
+## Tracking Entities Limitations
+
+The Tracking Entities listing strategy is intended for buckets or prefixes that contain a small number of objects.
+
+* Each run of the Processor reads only the first page of the object listing. Amazon S3 returns at most 1,000 objects in
+  a page, so objects after the first 1,000 keys for the configured Prefix are not listed. Configure a Prefix that matches
+  fewer objects, or use the Tracking Timestamps listing strategy, when more objects need to be listed.
+* The Processor keeps every tracked object within the Entity Tracking Time Window in JVM heap memory and stores all of
+  them as a single entry in the configured cache. Heap usage and the size of the cache entry grow with the number of
+  objects in the window. Splitting objects across several Prefixes reduces what each run lists, but not the memory
+  needed for each tracked object.
+* The single cache entry holds the state for all tracked objects. An expiration configured on that entry, such as a TTL
+  in a Redis cache service, removes the state for every object at once. When the Processor restores its state from the
+  cache after that, it lists all objects in the Entity Tracking Time Window again.
+
+The Tracking Timestamps listing strategy stores only the latest listed timestamp, so it can handle large numbers of
+objects. An object that appears in the listing with a last modified time older than an object that was already listed
+can be missed, such as a large multipart upload that completes after smaller objects were listed. Configuring a
+Minimum Object Age that is longer than the time such objects need to appear in the listing avoids this, at the cost of
+listing objects later.

@@ -147,9 +147,12 @@ public class ListS3 extends AbstractS3Processor implements VerifiableProcessor, 
 
     public static final AllowableValue BY_ENTITIES = new AllowableValue("entities", "Tracking Entities",
         "This strategy tracks information of all the listed entities within the latest 'Entity Tracking Time Window' to determine new/updated entities." +
-            " This strategy can pick entities having old timestamp that can be missed with 'Tracing Timestamps'." +
+            " This strategy can pick entities having old timestamp that can be missed with 'Tracking Timestamps'." +
             " Works even when multiple subdirectories are being written at the same time while listing is running." +
             " However an additional DistributedMapCache controller service is required and more JVM heap memory is used." +
+            " Each run reads only the first page of the listing, which contains at most 1,000 objects, and all tracked entities" +
+            " are held in JVM heap memory and stored in a single cache entry, so this strategy is not suitable for large numbers of objects." +
+            " See Additional Details for these limitations." +
             " For more information on how the 'Entity Tracking Time Window' property works, see the description.");
 
     public static final AllowableValue NO_TRACKING = new AllowableValue("none", "No Tracking",
