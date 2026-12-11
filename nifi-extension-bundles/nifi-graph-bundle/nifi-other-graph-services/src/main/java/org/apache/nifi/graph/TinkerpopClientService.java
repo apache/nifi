@@ -476,9 +476,7 @@ public class TinkerpopClientService extends AbstractControllerService implements
             if (result instanceof Map) {
                 Map<String, Object> resultMap = (Map<String, Object>) result;
                 if (!resultMap.isEmpty()) {
-                    Iterator outerResultSet = resultMap.entrySet().iterator();
-                    while (outerResultSet.hasNext()) {
-                        Map.Entry<String, Object> innerResultSet = (Map.Entry<String, Object>) outerResultSet.next();
+                    for (Map.Entry<String, Object> innerResultSet : resultMap.entrySet()) {
                         if (innerResultSet.getValue() instanceof Map) {
                             Iterator resultSet = ((Map) innerResultSet.getValue()).entrySet().iterator();
                             while (resultSet.hasNext()) {
