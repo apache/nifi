@@ -46,7 +46,6 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Date;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -739,20 +738,14 @@ public class VolatileProvenanceRepository implements ProvenanceRepository {
         public void run() {
             final Date now = new Date();
 
-            final Iterator<Map.Entry<String, AsyncQuerySubmission>> queryIterator = querySubmissionMap.entrySet().iterator();
-            while (queryIterator.hasNext()) {
-                final Map.Entry<String, AsyncQuerySubmission> entry = queryIterator.next();
-
+            for (Map.Entry<String, AsyncQuerySubmission> entry : querySubmissionMap.entrySet()) {
                 final StandardQueryResult result = entry.getValue().getResult();
                 if (result.isFinished() && result.getExpiration().before(now)) {
                     querySubmissionMap.remove(entry.getKey());
                 }
             }
 
-            final Iterator<Map.Entry<String, AsyncLineageSubmission>> lineageIterator = lineageSubmissionMap.entrySet().iterator();
-            while (lineageIterator.hasNext()) {
-                final Map.Entry<String, AsyncLineageSubmission> entry = lineageIterator.next();
-
+            for (Map.Entry<String, AsyncLineageSubmission> entry : lineageSubmissionMap.entrySet()) {
                 final StandardLineageResult result = entry.getValue().getResult();
                 if (result.isFinished() && result.getExpiration().before(now)) {
                     querySubmissionMap.remove(entry.getKey());
