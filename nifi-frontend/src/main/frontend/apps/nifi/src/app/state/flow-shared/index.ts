@@ -436,6 +436,15 @@ export interface SnippetComponentRequest {
 
 export type MoveComponentRequest = SnippetComponentRequest;
 
+export interface ChangeColorRequest {
+    id: string;
+    uri: string;
+    type: ComponentType;
+    color: string | null;
+    revision: Revision;
+    style: any | null;
+}
+
 export interface PasteRequest {
     copyResponse: CopyResponseEntity;
     strategy: PasteRequestStrategy;

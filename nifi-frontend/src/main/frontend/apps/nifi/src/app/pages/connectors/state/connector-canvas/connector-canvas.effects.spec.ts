@@ -34,7 +34,7 @@ import {
 } from '@nifi/shared';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { ParameterContextEntity, ProcessGroupFlowEntity, UpdateConnectionRequest } from '../../../../state/shared';
-import { CreateConnection, CreateConnectionRequest } from '../../../../state/flow-shared';
+import { CreateConnection, CreateConnectionRequest, GroupComponentsRequest } from '../../../../state/flow-shared';
 import { createParameterContextFixture } from '../../testing/parameter-context-fixture';
 import {
     makeConnectableDto,
@@ -132,6 +132,7 @@ import {
     selectPendingAuthoritativeSnapshot,
     selectProcessGroupId,
     selectProcessGroupIdFromRoute,
+    selectProcessGroupRevision,
     selectRefreshRpgDetails,
     selectSaving
 } from './connector-canvas.selectors';
@@ -161,6 +162,16 @@ import { selectConnectorCanvasEntity } from '../connector-canvas-entity/connecto
 import { Client } from '../../../../service/client.service';
 import { ControllerServiceService } from '../../../flow-designer/service/controller-service.service';
 import { PropertyTableHelperService } from '../../../../service/property-table-helper.service';
+import { CopyPasteService } from '../../../../service/flow/copy-paste.service';
+import { ExtensionTypesService } from '../../../../service/extension-types.service';
+import {
+    ConnectorCanvasViewport,
+    ConnectorCanvasViewportService
+} from '../../service/connector-canvas-viewport.service';
+import { CopyResponseEntity, PasteRequestStrategy } from '../../../../state/copy';
+import { GroupComponents } from '../../../../ui/common/component-dialogs/group-components/group-components.component';
+import { ChangeColorDialog } from '../../../../ui/common/canvas/dialogs/change-color-dialog/change-color-dialog.component';
+import { ChangeComponentVersionDialog } from '../../../../ui/common/change-component-version-dialog/change-component-version-dialog';
 
 describe('ConnectorCanvasEffects', () => {
     // Setup function following SIFERS pattern
@@ -182,6 +193,8 @@ describe('ConnectorCanvasEffects', () => {
             parameterContextError?: unknown;
             connectorEntity?: ConnectorEntity | null;
             canvasRunnables?: CanvasRunnables;
+            processGroupRevision?: { version: number } | null;
+            viewport?: ConnectorCanvasViewport | null;
         } = {}
     ) {
         let actions$: Observable<Action>;
@@ -228,8 +241,25 @@ describe('ConnectorCanvasEffects', () => {
             uploadProcessGroup: vi.fn(),
             deleteComponent: vi.fn(),
             deleteComponents: vi.fn(),
-            getComponent: vi.fn()
+            getComponent: vi.fn(),
+            createProcessGroup: vi.fn(),
+            paste: vi.fn(),
+            stopSources: vi.fn(),
+            enableAllControllerServices: vi.fn(),
+            disableAllControllerServices: vi.fn()
         };
+        const mockCopyPasteService = {
+            isCopiedContentInView: vi.fn().mockReturnValue(true),
+            toOffsetPasteRequest: vi.fn(),
+            toCenteredPasteRequest: vi.fn()
+        };
+        const mockExtensionTypesService = {
+            getProcessorVersionsForType: vi.fn()
+        };
+        const canvasViewport = new ConnectorCanvasViewportService();
+        if (options.viewport) {
+            canvasViewport.attach(options.viewport);
+        }
         const mockClusterConnectionService = {
             isDisconnectionAcknowledged: vi.fn().mockReturnValue(false)
         };
@@ -326,7 +356,14 @@ describe('ConnectorCanvasEffects', () => {
                             selector: selectConnectorParameterContext,
                             value: options.parameterContext ?? null
                         },
-                        { selector: selectConnectorCanvasEntity, value: options.connectorEntity ?? null }
+                        { selector: selectConnectorCanvasEntity, value: options.connectorEntity ?? null },
+                        {
+                            selector: selectProcessGroupRevision,
+                            value:
+                                options.processGroupRevision !== undefined
+                                    ? options.processGroupRevision
+                                    : { version: 3 }
+                        }
                     ]
                 }),
                 { provide: ConnectorService, useValue: mockConnectorService },
@@ -336,9 +373,21 @@ describe('ConnectorCanvasEffects', () => {
                 { provide: ErrorHelper, useValue: mockErrorHelper },
                 { provide: Router, useValue: mockRouter },
                 { provide: MatDialog, useValue: mockDialog },
-                { provide: Client, useValue: { getClientId: () => 'client-1' } },
+                {
+                    provide: Client,
+                    useValue: {
+                        getClientId: () => 'client-1',
+                        getRevision: (entity: { revision: { version: number } }) => ({
+                            clientId: 'client-1',
+                            version: entity.revision.version
+                        })
+                    }
+                },
                 { provide: ControllerServiceService, useValue: mockControllerServiceService },
                 { provide: PropertyTableHelperService, useValue: mockPropertyTableHelperService },
+                { provide: CopyPasteService, useValue: mockCopyPasteService },
+                { provide: ExtensionTypesService, useValue: mockExtensionTypesService },
+                { provide: ConnectorCanvasViewportService, useValue: canvasViewport },
                 ComponentTypeNamePipe
             ]
         }).compileComponents();
@@ -361,7 +410,9 @@ describe('ConnectorCanvasEffects', () => {
             mockDialogRef,
             afterClosed$,
             mockControllerServiceService,
-            mockPropertyTableHelperService
+            mockPropertyTableHelperService,
+            mockCopyPasteService,
+            mockExtensionTypesService
         };
     }
 
@@ -964,6 +1015,7 @@ describe('ConnectorCanvasEffects', () => {
                     breadcrumb: null,
                     permissions: { canRead: true, canWrite: true },
                     currentProcessGroupDrainSummary: null,
+                    resolvedExecutionEngine: null,
                     labels: [label],
                     funnels: [],
                     inputPorts: [],
@@ -1026,6 +1078,29 @@ describe('ConnectorCanvasEffects', () => {
             });
         });
 
+        it('maps the resolved execution engine of the process group onto the success action', async () => {
+            const { effects, actions$, mockConnectorService } = await setup();
+            (mockConnectorService.getConnectorFlow as Mock).mockReturnValue(
+                of({
+                    permissions: { canRead: true, canWrite: true },
+                    processGroupFlow: {
+                        id: 'pg-123',
+                        parentGroupId: null,
+                        breadcrumb: null,
+                        resolvedExecutionEngine: 'STATELESS',
+                        flow: {}
+                    }
+                })
+            );
+            actions$(of(loadConnectorFlow({ connectorId: 'conn-a', processGroupId: 'pg-in' })));
+
+            const action = expectActionOfType(
+                await firstValueFrom(effects.loadConnectorFlow$),
+                loadConnectorFlowSuccess
+            );
+            expect(action.resolvedExecutionEngine).toBe('STATELESS');
+        });
+
         it('should default flow collections when processGroupFlow.flow is missing', async () => {
             const { effects, actions$, mockConnectorService } = await setup();
             const flowResponse = {
@@ -1055,6 +1130,7 @@ describe('ConnectorCanvasEffects', () => {
                     breadcrumb: null,
                     permissions: null,
                     currentProcessGroupDrainSummary: null,
+                    resolvedExecutionEngine: null,
                     labels: [],
                     funnels: [],
                     inputPorts: [],
@@ -1207,6 +1283,7 @@ describe('ConnectorCanvasEffects', () => {
                         breadcrumb: null,
                         permissions: null,
                         currentProcessGroupDrainSummary: null,
+                        resolvedExecutionEngine: null,
                         labels: [],
                         funnels: [],
                         inputPorts: [],
@@ -2920,6 +2997,7 @@ describe('ConnectorCanvasEffects', () => {
                 breadcrumb: null,
                 permissions: null,
                 currentProcessGroupDrainSummary: null,
+                resolvedExecutionEngine: null,
                 labels: [],
                 funnels: [],
                 inputPorts: [],
@@ -4717,6 +4795,525 @@ describe('ConnectorCanvasEffects', () => {
                     })
                 ]);
             });
+        });
+    });
+
+    describe('copy, paste, and edit gestures', () => {
+        function createViewport(pasteCount: number | null): ConnectorCanvasViewport {
+            return {
+                getCanvasBoundingClientRect: vi.fn(),
+                getCanvasPosition: vi.fn(),
+                isBoundingBoxInViewport: vi.fn(),
+                getRenderedComponentPositions: vi.fn(),
+                getOwnCopySessionPasteCount: vi.fn().mockReturnValue(pasteCount),
+                recordOffsetPaste: vi.fn(),
+                registerOwnCopySession: vi.fn()
+            };
+        }
+
+        const copyResponse: CopyResponseEntity = { id: 'copy-1', processors: [] };
+        const pastedFlow = {
+            flow: {
+                processors: [makeProcessor('pasted-processor')],
+                labels: [makeLabel('pasted-label')]
+            },
+            revision: { version: 4 }
+        };
+
+        it('offsets a paste from an own copy session that is still in view and records the paste', async () => {
+            const viewport = createViewport(2);
+            const { effects, actions$, mockConnectorEditService, mockCopyPasteService } = await setup({ viewport });
+            mockCopyPasteService.toOffsetPasteRequest.mockReturnValue({
+                copyResponse,
+                strategy: PasteRequestStrategy.OFFSET_FROM_ORIGINAL
+            });
+            mockConnectorEditService.paste.mockReturnValue(of(pastedFlow));
+            actions$(of(ConnectorCanvasActions.pasteFromClipboard({ request: copyResponse })));
+
+            const result = await firstValueFrom(effects.pasteFromClipboard$);
+
+            expect(viewport.getOwnCopySessionPasteCount).toHaveBeenCalledWith('copy-1', 'child-pg');
+            expect(mockCopyPasteService.toOffsetPasteRequest).toHaveBeenCalledWith(copyResponse, 2);
+            expect(mockConnectorEditService.paste).toHaveBeenCalledWith({
+                processGroupId: 'child-pg',
+                pasteRequest: { copyResponse, revision: { clientId: 'client-1', version: 3 } },
+                pasteStrategy: PasteRequestStrategy.OFFSET_FROM_ORIGINAL
+            });
+            expect(viewport.recordOffsetPaste).toHaveBeenCalledWith('copy-1');
+            expect(result).toEqual(ConnectorCanvasActions.pasteFromClipboardSuccess({ response: pastedFlow }));
+        });
+
+        it('centers a paste of content the canvas did not copy', async () => {
+            const viewport = createViewport(null);
+            const { effects, actions$, mockConnectorEditService, mockCopyPasteService } = await setup({ viewport });
+            mockCopyPasteService.toCenteredPasteRequest.mockReturnValue({
+                copyResponse,
+                strategy: PasteRequestStrategy.CENTER_ON_CANVAS
+            });
+            mockConnectorEditService.paste.mockReturnValue(of(pastedFlow));
+            actions$(of(ConnectorCanvasActions.pasteFromClipboard({ request: copyResponse })));
+
+            await firstValueFrom(effects.pasteFromClipboard$);
+
+            expect(mockCopyPasteService.toCenteredPasteRequest).toHaveBeenCalledWith(copyResponse, viewport);
+            expect(mockCopyPasteService.toOffsetPasteRequest).not.toHaveBeenCalled();
+            expect(viewport.recordOffsetPaste).not.toHaveBeenCalled();
+        });
+
+        it('centers a paste from an own copy session whose original is out of view', async () => {
+            const viewport = createViewport(0);
+            const { effects, actions$, mockConnectorEditService, mockCopyPasteService } = await setup({ viewport });
+            mockCopyPasteService.isCopiedContentInView.mockReturnValue(false);
+            mockCopyPasteService.toCenteredPasteRequest.mockReturnValue({
+                copyResponse,
+                strategy: PasteRequestStrategy.CENTER_ON_CANVAS
+            });
+            mockConnectorEditService.paste.mockReturnValue(of(pastedFlow));
+            actions$(of(ConnectorCanvasActions.pasteFromClipboard({ request: copyResponse })));
+
+            await firstValueFrom(effects.pasteFromClipboard$);
+
+            expect(mockCopyPasteService.toCenteredPasteRequest).toHaveBeenCalledWith(copyResponse, viewport);
+            expect(viewport.recordOffsetPaste).not.toHaveBeenCalled();
+        });
+
+        it('ignores a paste while no canvas viewport is mounted', async () => {
+            const { effects, actions$, mockConnectorEditService } = await setup({ viewport: null });
+            actions$(of(ConnectorCanvasActions.pasteFromClipboard({ request: copyResponse })));
+
+            const results = await firstValueFrom(effects.pasteFromClipboard$.pipe(toArray()));
+
+            expect(results).toEqual([]);
+            expect(mockConnectorEditService.paste).not.toHaveBeenCalled();
+        });
+
+        it('reports a failed paste on the canvas banner and reloads the flow', async () => {
+            const viewport = createViewport(null);
+            const { effects, actions$, mockConnectorEditService, mockCopyPasteService } = await setup({ viewport });
+            mockCopyPasteService.toCenteredPasteRequest.mockReturnValue({
+                copyResponse,
+                strategy: PasteRequestStrategy.CENTER_ON_CANVAS
+            });
+            mockConnectorEditService.paste.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+            actions$(of(ConnectorCanvasActions.pasteFromClipboard({ request: copyResponse })));
+
+            const results = await firstValueFrom(effects.pasteFromClipboard$.pipe(toArray()));
+
+            expect(results).toEqual([
+                ConnectorCanvasActions.pasteFromClipboardFailure({ error: 'Error message' }),
+                ErrorActions.addBannerError({
+                    errorContext: { errors: ['Error message'], context: ErrorContextKey.CONNECTOR_CANVAS }
+                }),
+                loadConnectorFlow({ connectorId: 'connector-1', processGroupId: 'child-pg' })
+            ]);
+        });
+
+        it('selects the pasted components', async () => {
+            const { effects, actions$ } = await setup();
+            actions$(of(ConnectorCanvasActions.pasteFromClipboardSuccess({ response: pastedFlow })));
+
+            const result = await firstValueFrom(effects.pasteFromClipboardSuccess$);
+
+            expect(result).toEqual(
+                selectComponents({
+                    request: {
+                        components: [
+                            { id: 'pasted-label', componentType: ComponentType.Label },
+                            { id: 'pasted-processor', componentType: ComponentType.Processor }
+                        ]
+                    }
+                })
+            );
+        });
+
+        it('opens the group dialog without parameter context selection and forwards the group request', async () => {
+            const { effects, actions$, store, mockDialog, mockDialogRef } = await setup();
+            const dispatchSpy = vi.spyOn(store, 'dispatch');
+            const groupComponents = new EventEmitter<unknown>();
+            mockDialogRef.componentInstance = { groupComponents } as unknown as typeof mockDialogRef.componentInstance;
+            const request = {
+                request: { position: { x: 10, y: 20 }, moveComponents: [] },
+                parameterContexts: []
+            };
+            actions$(of(ConnectorCanvasActions.openGroupComponentsDialog({ request })));
+
+            await firstValueFrom(effects.openGroupComponentsDialog$);
+            const groupRequest = {
+                revision: { version: 0, clientId: 'client-1' },
+                type: ComponentType.ProcessGroup,
+                position: { x: 10, y: 20 },
+                name: 'Grouped',
+                parameterContextId: null,
+                components: []
+            };
+            groupComponents.emit(groupRequest);
+
+            expect(mockDialog.open).toHaveBeenCalledWith(GroupComponents, expect.objectContaining({ data: request }));
+            expect(mockDialogRef.componentInstance.supportsParameters).toBe(false);
+            expect(dispatchSpy).toHaveBeenCalledWith(
+                ConnectorCanvasActions.groupCanvasComponents({ request: groupRequest as never })
+            );
+        });
+
+        it('creates a process group and moves the grouped components into it', async () => {
+            const { effects, actions$, mockConnectorEditService } = await setup();
+            const processor = makeProcessor('processor-1', { revision: { version: 5 } });
+            const processGroup = makeProcessGroup('new-pg');
+            mockConnectorEditService.createProcessGroup.mockReturnValue(of(processGroup));
+            mockConnectorEditService.moveComponents.mockReturnValue(of({}));
+            const request: GroupComponentsRequest = {
+                revision: { version: 0, clientId: 'client-1' },
+                type: ComponentType.ProcessGroup,
+                position: { x: 10, y: 20 },
+                name: 'Grouped',
+                parameterContextId: null,
+                components: [
+                    { id: 'processor-1', uri: processor.uri, type: ComponentType.Processor, entity: processor }
+                ]
+            };
+            actions$(of(ConnectorCanvasActions.groupCanvasComponents({ request })));
+
+            const result = await firstValueFrom(effects.groupCanvasComponents$);
+
+            expect(mockConnectorEditService.createProcessGroup).toHaveBeenCalledWith('child-pg', request);
+            expect(mockConnectorEditService.moveComponents).toHaveBeenCalledWith(
+                [{ id: 'processor-1', type: ComponentType.Processor, revision: { clientId: 'client-1', version: 5 } }],
+                'child-pg',
+                'new-pg'
+            );
+            expect(result).toEqual(ConnectorCanvasActions.groupCanvasComponentsSuccess({ processGroup }));
+        });
+
+        it('reports a failed group on the canvas banner and reloads the flow', async () => {
+            const { effects, actions$, mockConnectorEditService } = await setup();
+            mockConnectorEditService.createProcessGroup.mockReturnValue(
+                throwError(() => new HttpErrorResponse({ status: 409 }))
+            );
+            actions$(
+                of(
+                    ConnectorCanvasActions.groupCanvasComponents({
+                        request: {
+                            revision: { version: 0, clientId: 'client-1' },
+                            type: ComponentType.ProcessGroup,
+                            position: { x: 0, y: 0 },
+                            name: 'Grouped',
+                            parameterContextId: null,
+                            components: []
+                        }
+                    })
+                )
+            );
+
+            const results = await firstValueFrom(effects.groupCanvasComponents$.pipe(toArray()));
+
+            expect(results.map((action) => action.type)).toEqual([
+                ConnectorCanvasActions.groupCanvasComponentsFailure.type,
+                ErrorActions.addBannerError.type,
+                loadConnectorFlow.type
+            ]);
+            expect(mockConnectorEditService.moveComponents).not.toHaveBeenCalled();
+        });
+
+        it('closes the group dialog and reloads the flow after grouping', async () => {
+            const { effects, actions$, mockDialog } = await setup();
+            actions$(
+                of(ConnectorCanvasActions.groupCanvasComponentsSuccess({ processGroup: makeProcessGroup('new-pg') }))
+            );
+
+            const result = await firstValueFrom(effects.groupCanvasComponentsSuccess$);
+
+            expect(mockDialog.closeAll).toHaveBeenCalled();
+            expect(result).toEqual(loadConnectorFlow({ connectorId: 'connector-1', processGroupId: 'child-pg' }));
+        });
+
+        it('raises a connection above the highest connection zIndex', async () => {
+            const { effects, actions$, mockConnectorEditService } = await setup();
+            const connection = makeConnectionEntity('connection-1');
+            mockConnectorEditService.updateComponent.mockReturnValue(of(connection));
+            actions$(
+                of(
+                    ConnectorCanvasActions.moveToFront({
+                        request: {
+                            componentType: ComponentType.Connection,
+                            id: 'connection-1',
+                            revision: { version: 1, clientId: 'client-1' },
+                            zIndex: 4
+                        }
+                    })
+                )
+            );
+
+            const result = await firstValueFrom(effects.moveToFront$);
+
+            expect(mockConnectorEditService.updateComponent).toHaveBeenCalledWith({
+                id: 'connection-1',
+                type: ComponentType.Connection,
+                payload: {
+                    revision: { version: 1, clientId: 'client-1' },
+                    disconnectedNodeAcknowledged: false,
+                    component: { id: 'connection-1', zIndex: 5 }
+                }
+            });
+            expect(result).toEqual(
+                ConnectorCanvasActions.updateCanvasComponentSuccess({
+                    componentId: 'connection-1',
+                    componentType: ComponentType.Connection,
+                    component: connection
+                })
+            );
+        });
+
+        it('does not raise a label that is already above every other label', async () => {
+            const { effects, actions$, mockConnectorEditService } = await setup();
+            actions$(
+                of(
+                    ConnectorCanvasActions.moveToFront({
+                        request: {
+                            componentType: ComponentType.Label,
+                            id: 'label-1',
+                            revision: { version: 1, clientId: 'client-1' },
+                            zIndex: 3
+                        }
+                    })
+                )
+            );
+
+            const results = await firstValueFrom(effects.moveToFront$.pipe(toArray()));
+
+            expect(results).toEqual([]);
+            expect(mockConnectorEditService.updateComponent).not.toHaveBeenCalled();
+        });
+
+        it('moves components into the parent process group', async () => {
+            const { effects, actions$ } = await setup();
+            const components = [
+                { id: 'processor-1', type: ComponentType.Processor, revision: { version: 1, clientId: 'client-1' } }
+            ];
+            actions$(of(ConnectorCanvasActions.moveToParentGroup({ components })));
+
+            const result = await firstValueFrom(effects.moveToParentGroup$);
+
+            expect(result).toEqual(
+                moveCanvasComponents({ processGroupId: 'child-pg', targetGroupId: 'parent-pg', components })
+            );
+        });
+
+        it('does not move components when the current process group has no parent', async () => {
+            const { effects, actions$ } = await setup({ parentProcessGroupId: null });
+            actions$(of(ConnectorCanvasActions.moveToParentGroup({ components: [] })));
+
+            const results = await firstValueFrom(effects.moveToParentGroup$.pipe(toArray()));
+
+            expect(results).toEqual([]);
+        });
+
+        it('removes a processor background color and sets a label background color to null when cleared', async () => {
+            const { effects, actions$, store, mockDialog, mockDialogRef } = await setup();
+            const dispatchSpy = vi.spyOn(store, 'dispatch');
+            const changeColor = new EventEmitter<unknown>();
+            mockDialogRef.componentInstance = { changeColor } as unknown as typeof mockDialogRef.componentInstance;
+            const processorChange = {
+                id: 'processor-1',
+                uri: '/processors/processor-1',
+                type: ComponentType.Processor,
+                color: null,
+                revision: { version: 1, clientId: 'client-1' },
+                style: { 'background-color': '#ff0000', 'font-size': '12px' }
+            };
+            const labelChange = {
+                id: 'label-1',
+                uri: '/labels/label-1',
+                type: ComponentType.Label,
+                color: null,
+                revision: { version: 2, clientId: 'client-1' },
+                style: { 'background-color': '#00ff00' }
+            };
+            actions$(of(ConnectorCanvasActions.openChangeColorDialog({ request: [processorChange, labelChange] })));
+
+            await firstValueFrom(effects.openChangeColorDialog$);
+            changeColor.emit([processorChange, labelChange]);
+
+            expect(mockDialog.open).toHaveBeenCalledWith(ChangeColorDialog, expect.anything());
+            expect(dispatchSpy).toHaveBeenCalledWith(
+                ConnectorCanvasActions.updateProcessor({
+                    request: {
+                        id: 'processor-1',
+                        type: ComponentType.Processor,
+                        payload: {
+                            revision: { version: 1, clientId: 'client-1' },
+                            component: { id: 'processor-1', style: { 'font-size': '12px' } }
+                        }
+                    }
+                })
+            );
+            expect(dispatchSpy).toHaveBeenCalledWith(
+                ConnectorCanvasActions.updateLabel({
+                    request: {
+                        id: 'label-1',
+                        type: ComponentType.Label,
+                        payload: {
+                            revision: { version: 2, clientId: 'client-1' },
+                            component: { id: 'label-1', style: { 'background-color': null } }
+                        }
+                    }
+                })
+            );
+            expect(mockDialogRef.close).toHaveBeenCalled();
+        });
+
+        it('opens the version dialog with the available processor versions and updates the bundle', async () => {
+            const { effects, actions$, store, mockDialog, mockDialogRef, mockExtensionTypesService } = await setup();
+            const dispatchSpy = vi.spyOn(store, 'dispatch');
+            const changeVersion = new EventEmitter<unknown>();
+            mockDialogRef.componentInstance = { changeVersion } as unknown as typeof mockDialogRef.componentInstance;
+            const bundle = { group: 'org.apache.nifi', artifact: 'nifi-standard-nar', version: '1.0' };
+            const newBundle = { ...bundle, version: '2.0' };
+            const processorTypes = [{ type: 'org.example.Processor', bundle: newBundle }];
+            mockExtensionTypesService.getProcessorVersionsForType.mockReturnValue(of({ processorTypes }));
+            const request = {
+                id: 'processor-1',
+                uri: '/processors/processor-1',
+                revision: { version: 1, clientId: 'client-1' },
+                type: 'org.example.Processor',
+                bundle
+            };
+            actions$(of(ConnectorCanvasActions.openChangeProcessorVersionDialog({ request })));
+
+            await firstValueFrom(effects.openChangeProcessorVersionDialog$);
+            changeVersion.emit({ type: 'org.example.Processor', bundle: newBundle });
+
+            expect(mockExtensionTypesService.getProcessorVersionsForType).toHaveBeenCalledWith(
+                'org.example.Processor',
+                bundle
+            );
+            expect(mockDialog.open).toHaveBeenCalledWith(
+                ChangeComponentVersionDialog,
+                expect.objectContaining({ data: { fetchRequest: request, componentVersions: processorTypes } })
+            );
+            expect(dispatchSpy).toHaveBeenCalledWith(
+                ConnectorCanvasActions.updateProcessor({
+                    request: {
+                        id: 'processor-1',
+                        type: ComponentType.Processor,
+                        payload: {
+                            revision: { version: 1, clientId: 'client-1' },
+                            component: { id: 'processor-1', bundle: newBundle }
+                        }
+                    }
+                })
+            );
+        });
+
+        it('reports a failure to load processor versions on the canvas banner', async () => {
+            const { effects, actions$, store, mockDialog, mockExtensionTypesService } = await setup();
+            const dispatchSpy = vi.spyOn(store, 'dispatch');
+            mockExtensionTypesService.getProcessorVersionsForType.mockReturnValue(
+                throwError(() => new HttpErrorResponse({ status: 500 }))
+            );
+            actions$(
+                of(
+                    ConnectorCanvasActions.openChangeProcessorVersionDialog({
+                        request: {
+                            id: 'processor-1',
+                            uri: '/processors/processor-1',
+                            revision: { version: 1 },
+                            type: 'org.example.Processor',
+                            bundle: { group: 'g', artifact: 'a', version: '1' }
+                        }
+                    })
+                )
+            );
+
+            await firstValueFrom(effects.openChangeProcessorVersionDialog$.pipe(toArray()));
+
+            expect(mockDialog.open).not.toHaveBeenCalled();
+            expect(dispatchSpy).toHaveBeenCalledWith(
+                ErrorActions.addBannerError({
+                    errorContext: { errors: ['Error message'], context: ErrorContextKey.CONNECTOR_CANVAS }
+                })
+            );
+        });
+
+        it('stops the sources of a process group', async () => {
+            const { effects, actions$, mockConnectorEditService } = await setup();
+            mockConnectorEditService.stopSources.mockReturnValue(of({}));
+            actions$(of(ConnectorCanvasActions.stopSources({ processGroupId: 'child-pg' })));
+
+            const result = await firstValueFrom(effects.stopSources$);
+
+            expect(mockConnectorEditService.stopSources).toHaveBeenCalledWith('child-pg');
+            expect(result).toEqual(ConnectorCanvasActions.stopSourcesSuccess({ processGroupId: 'child-pg' }));
+        });
+
+        it('reloads the flow after stopping the sources of the current process group', async () => {
+            const { effects, actions$ } = await setup();
+            actions$(of(ConnectorCanvasActions.stopSourcesSuccess({ processGroupId: 'child-pg' })));
+
+            const result = await firstValueFrom(effects.reloadAfterProcessGroupRunStatusChange$);
+
+            expect(result).toEqual(loadConnectorFlow({ connectorId: 'connector-1', processGroupId: 'child-pg' }));
+        });
+
+        it('reports a failure to stop sources on the canvas banner and reloads the flow', async () => {
+            const { effects, actions$, mockConnectorEditService } = await setup();
+            mockConnectorEditService.stopSources.mockReturnValue(
+                throwError(() => new HttpErrorResponse({ status: 409 }))
+            );
+            actions$(of(ConnectorCanvasActions.stopSources({ processGroupId: 'child-pg' })));
+
+            const results = await firstValueFrom(effects.stopSources$.pipe(toArray()));
+
+            expect(results).toEqual([
+                ConnectorCanvasActions.stopSourcesFailure({ processGroupId: 'child-pg', error: 'Error message' }),
+                ErrorActions.addBannerError({
+                    errorContext: { errors: ['Error message'], context: ErrorContextKey.CONNECTOR_CANVAS }
+                }),
+                loadConnectorFlow({ connectorId: 'connector-1', processGroupId: 'child-pg' })
+            ]);
+        });
+
+        it('enables and disables every controller service in a process group', async () => {
+            const { effects, actions$, mockConnectorEditService } = await setup();
+            mockConnectorEditService.enableAllControllerServices.mockReturnValue(of({}));
+            mockConnectorEditService.disableAllControllerServices.mockReturnValue(of({}));
+
+            actions$(of(ConnectorCanvasActions.enableAllControllerServices({ processGroupId: 'pg-1' })));
+            expect(await firstValueFrom(effects.enableAllControllerServices$)).toEqual(
+                ConnectorCanvasActions.enableAllControllerServicesSuccess({ processGroupId: 'pg-1' })
+            );
+
+            actions$(of(ConnectorCanvasActions.disableAllControllerServices({ processGroupId: 'pg-1' })));
+            expect(await firstValueFrom(effects.disableAllControllerServices$)).toEqual(
+                ConnectorCanvasActions.disableAllControllerServicesSuccess({ processGroupId: 'pg-1' })
+            );
+
+            expect(mockConnectorEditService.enableAllControllerServices).toHaveBeenCalledWith('pg-1');
+            expect(mockConnectorEditService.disableAllControllerServices).toHaveBeenCalledWith('pg-1');
+        });
+
+        it('reports a failure to change controller service state on the canvas banner and reloads the flow', async () => {
+            const { effects, actions$, mockConnectorEditService } = await setup();
+            mockConnectorEditService.disableAllControllerServices.mockReturnValue(
+                throwError(() => new HttpErrorResponse({ status: 409 }))
+            );
+            actions$(of(ConnectorCanvasActions.disableAllControllerServices({ processGroupId: 'pg-1' })));
+
+            const results = await firstValueFrom(effects.disableAllControllerServices$.pipe(toArray()));
+
+            expect(results.map((action) => action.type)).toEqual([
+                ConnectorCanvasActions.disableAllControllerServicesFailure.type,
+                ErrorActions.addBannerError.type,
+                loadConnectorFlow.type
+            ]);
+        });
+
+        it('reloads the flow after changing the state of every controller service', async () => {
+            const { effects, actions$ } = await setup();
+            actions$(of(ConnectorCanvasActions.enableAllControllerServicesSuccess({ processGroupId: 'pg-1' })));
+
+            const result = await firstValueFrom(effects.reloadAfterAllControllerServicesChange$);
+
+            expect(result).toEqual(loadConnectorFlow({ connectorId: 'connector-1', processGroupId: 'child-pg' }));
         });
     });
 });

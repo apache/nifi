@@ -259,4 +259,36 @@ describe('CanvasView', () => {
             });
         });
     });
+
+    describe('CanvasViewport implementation', () => {
+        it('returns no rendered positions before the canvas is initialized', () => {
+            expect(service.getRenderedComponentPositions()).toEqual([]);
+        });
+
+        it('returns the positions of rendered components', () => {
+            const { cleanup } = mountCanvasDom(service);
+            const canvas = service['canvas'];
+            canvas
+                .selectAll('g.component')
+                .data([{ position: { x: 10, y: 20 } }, { position: { x: 30, y: 40 } }, {}])
+                .enter()
+                .append('g')
+                .attr('class', 'component');
+
+            expect(service.getRenderedComponentPositions()).toEqual([
+                { x: 10, y: 20 },
+                { x: 30, y: 40 }
+            ]);
+            cleanup();
+        });
+
+        it('tracks offset pastes for a registered copy session', () => {
+            service.registerOwnCopySession('copy-1', 'pg-1');
+            service.recordOffsetPaste('copy-1');
+
+            expect(service.getOwnCopySessionPasteCount('copy-1', 'pg-1')).toBe(1);
+            expect(service.getOwnCopySessionPasteCount('copy-1', 'pg-2')).toBeNull();
+            expect(service.getOwnCopySessionPasteCount('unknown', 'pg-1')).toBeNull();
+        });
+    });
 });

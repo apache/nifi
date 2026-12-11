@@ -64,6 +64,12 @@ import { ConnectorCanvasFooterComponent } from './footer/footer.component';
 import { ConnectorGraphControls } from './graph-controls/connector-graph-controls.component';
 import { ContextErrorBanner } from '../../../../ui/common/context-error-banner/context-error-banner.component';
 import { ErrorContextKey } from '../../../../state/error';
+import * as ErrorActions from '../../../../state/error/error.actions';
+import { parseCopyResponseEntity } from '../../../../state/copy/copy-response.utils';
+import { isClipboardAvailable } from '../../../../ui/common/utils/clipboard.utils';
+import { isCopyableTargets } from '../../../../ui/common/canvas/utils/selection.utils';
+import { buildArrowNudgeUpdates, nudgeDeltaForKey } from '../../../../ui/common/canvas/utils/keyboard-shortcut.utils';
+import { ConnectorCanvasViewportService } from '../../service/connector-canvas-viewport.service';
 import { selectAbout } from '../../../../state/about/about.selectors';
 import { selectClusterSummary } from '../../../../state/cluster-summary/cluster-summary.selectors';
 import { ProvenanceEvent } from '../../../../state/shared';
@@ -95,7 +101,7 @@ import {
 import { ConnectorConnectablePolicy } from './connector-connectable.policy';
 import { ConnectorCanvasCommands } from './connector-canvas-commands.service';
 import * as ExtensionTypesActions from '../../../../state/extension-types/extension-types.actions';
-import { ConnectorCanvasContextMenu } from './connector-canvas-context-menu.service';
+import { ConnectorCanvasComponentLocation, ConnectorCanvasContextMenu } from './connector-canvas-context-menu.service';
 import { NewCanvasItem } from '../../../../ui/common/canvas/new-canvas-item/new-canvas-item.component';
 
 @Component({
@@ -129,6 +135,7 @@ export class ConnectorCanvasComponent implements OnInit, OnDestroy {
     private client = inject(Client);
     protected readonly commands = inject(ConnectorCanvasCommands);
     readonly contextMenu = inject(ConnectorCanvasContextMenu);
+    private readonly canvasViewport = inject(ConnectorCanvasViewportService);
 
     private static readonly CONTROL_VISIBILITY_KEY = 'graph-control-visibility';
     private static readonly GRAPH_CONTROL_KEY = 'connector-graph-controls';
@@ -147,6 +154,7 @@ export class ConnectorCanvasComponent implements OnInit, OnDestroy {
     canvasDimensions = signal<Dimension>({ width: 0, height: 0 });
 
     private canvasReady = false;
+    private attachedViewport: CanvasComponent | null = null;
 
     connectorEntity = this.store.selectSignal(selectConnectorCanvasEntity);
     entitySaving = this.store.selectSignal(selectConnectorCanvasEntitySaving);
@@ -159,6 +167,7 @@ export class ConnectorCanvasComponent implements OnInit, OnDestroy {
         ConnectorCanvasSelectors.selectConnectorCanvasCurrentProcessGroupDrainSummary
     );
     operationSelection = this.store.selectSignal(ConnectorCanvasSelectors.selectConnectorCanvasSelectedComponents);
+    private allComponentReferences = this.store.selectSignal(ConnectorCanvasSelectors.selectAllComponentReferences);
     private readonly connectorConnectablePolicy = new ConnectorConnectablePolicy(
         () => this.canvasComponent().canvasRootResolver(),
         () => this.currentProcessGroupId
@@ -189,7 +198,8 @@ export class ConnectorCanvasComponent implements OnInit, OnDestroy {
             connectorId: () => this.currentConnectorId,
             processGroupId: () => this.currentProcessGroupId,
             canNavigateToParent: () => this.canNavigateToParent,
-            centerOnSelection: () => this.canvasComponent().centerOnSelection(true)
+            centerOnSelection: () => this.canvasComponent().centerOnSelection(true),
+            goToComponent: (location) => this.goToComponent(location)
         });
 
         try {
@@ -410,6 +420,10 @@ export class ConnectorCanvasComponent implements OnInit, OnDestroy {
     }
 
     ngOnDestroy(): void {
+        if (this.attachedViewport) {
+            this.canvasViewport.detach(this.attachedViewport);
+            this.attachedViewport = null;
+        }
         this.store.dispatch(ConnectorCanvasActions.stopConnectorCanvasPolling());
         this.store.dispatch(ConnectorCanvasActions.resetConnectorCanvasState());
         this.store.dispatch(ConnectorCanvasEntityActions.resetConnectorCanvasEntityState());
@@ -711,6 +725,8 @@ export class ConnectorCanvasComponent implements OnInit, OnDestroy {
 
     onCanvasInitialized(): void {
         this.canvasReady = true;
+        this.attachedViewport = this.canvasComponent();
+        this.canvasViewport.attach(this.attachedViewport);
         this.refreshBirdseye();
 
         if (this.selectedComponentIds.length > 0) {
@@ -933,6 +949,107 @@ export class ConnectorCanvasComponent implements OnInit, OnDestroy {
         this.commands.delete(selection);
     }
 
+    @HostListener('window:keydown.control.c', ['$event'])
+    @HostListener('window:keydown.meta.c', ['$event'])
+    handleCopyShortcut(event: Event): void {
+        if (!this.inTroubleshooting() || !this.shouldProcessKeyboardEvent(event) || !isClipboardAvailable()) {
+            return;
+        }
+        // an active text selection keeps the native copy
+        if ((window.getSelection()?.toString() ?? '').length > 0) {
+            return;
+        }
+        const selection = this.operationSelection();
+        if (!isCopyableTargets(selection, this.currentProcessGroupId)) {
+            return;
+        }
+        event.preventDefault();
+        this.commands.copy(selection);
+    }
+
+    @HostListener('window:paste', ['$event'])
+    handlePasteEvent(event: ClipboardEvent): void {
+        if (
+            !this.canEdit() ||
+            !this.shouldProcessKeyboardEvent(event) ||
+            !isClipboardAvailable() ||
+            !this.canvasViewport.get()
+        ) {
+            return;
+        }
+        const textToPaste = event.clipboardData?.getData('text/plain');
+        if (!textToPaste) {
+            return;
+        }
+        event.preventDefault();
+        const copyResponse = parseCopyResponseEntity(textToPaste);
+        if (copyResponse) {
+            this.store.dispatch(ConnectorCanvasActions.pasteFromClipboard({ request: copyResponse }));
+        } else {
+            this.store.dispatch(
+                ErrorActions.addBannerError({
+                    errorContext: {
+                        errors: ['Cannot paste: incompatible format'],
+                        context: ErrorContextKey.CONNECTOR_CANVAS
+                    }
+                })
+            );
+        }
+    }
+
+    @HostListener('window:keydown.control.a', ['$event'])
+    @HostListener('window:keydown.meta.a', ['$event'])
+    handleSelectAllShortcut(event: Event): void {
+        if (!this.shouldProcessKeyboardEvent(event)) {
+            return;
+        }
+        event.preventDefault();
+        this.commands.selectAll(this.allComponentReferences());
+    }
+
+    /**
+     * Moves the selection by the snap grid, or by 1px while Shift is held, persisting through the
+     * same bulk position update as a drag.
+     */
+    @HostListener('window:keydown.arrowup', ['$event'])
+    @HostListener('window:keydown.arrowdown', ['$event'])
+    @HostListener('window:keydown.arrowleft', ['$event'])
+    @HostListener('window:keydown.arrowright', ['$event'])
+    @HostListener('window:keydown.shift.arrowup', ['$event'])
+    @HostListener('window:keydown.shift.arrowdown', ['$event'])
+    @HostListener('window:keydown.shift.arrowleft', ['$event'])
+    @HostListener('window:keydown.shift.arrowright', ['$event'])
+    handleArrowNudge(event: Event): void {
+        if (!this.canEdit() || !this.shouldProcessKeyboardEvent(event) || !this.currentProcessGroupId) {
+            return;
+        }
+        const delta = nudgeDeltaForKey(event as KeyboardEvent);
+        const selection = this.operationSelection();
+        if (
+            delta === null ||
+            selection.length === 0 ||
+            !selection.every((target) => target.entity.permissions.canWrite === true)
+        ) {
+            return;
+        }
+        event.preventDefault();
+        const updates = buildArrowNudgeUpdates(
+            selection.map((target) => ({ entity: target.entity, type: target.ui.componentType })),
+            delta,
+            (entity) => this.client.getRevision(entity)
+        );
+        this.store.dispatch(
+            ConnectorCanvasActions.updateComponentPositionsBulk({
+                processGroupId: this.currentProcessGroupId,
+                updates: updates.map((update) => ({
+                    ...update,
+                    revision: this.withLocalClientId(update.revision)
+                })),
+                delta
+            })
+        );
+    }
+
     private shouldProcessKeyboardEvent(event: Event): boolean {
         if (this.dialog.openDialogs.length > 0) {
             return false;
@@ -963,7 +1080,7 @@ export class ConnectorCanvasComponent implements OnInit, OnDestroy {
         }
     }
 
-    onSearchGoToComponent(event: { id: string; type: ComponentType; groupId: string }): void {
+    onSearchGoToComponent(event: ConnectorCanvasComponentLocation): void {
         if (event.type === ComponentType.ControllerService) {
             this.store.dispatch(
                 ConnectorCanvasActions.navigateToControllerService({
@@ -979,18 +1096,25 @@ export class ConnectorCanvasComponent implements OnInit, OnDestroy {
             return;
         }
 
-        if (event.groupId === this.currentProcessGroupId) {
-            this.onSelectComponents([{ id: event.id, type: event.type }]);
-            this.canvasComponent().centerOnComponent(event.id, event.type);
+        this.goToComponent(event);
+    }
+
+    /**
+     * Selects and centers a component in the current process group, or navigates to it in another.
+     */
+    private goToComponent(location: ConnectorCanvasComponentLocation): void {
+        if (location.groupId === this.currentProcessGroupId) {
+            this.onSelectComponents([{ id: location.id, type: location.type }]);
+            this.canvasComponent().centerOnComponent(location.id, location.type);
         } else {
             this.store.dispatch(ConnectorCanvasActions.setSkipTransform({ skipTransform: false }));
             this.router.navigate([
                 '/connectors',
                 this.currentConnectorId,
                 'canvas',
-                event.groupId,
-                event.type,
-                event.id
+                location.groupId,
+                location.type,
+                location.id
             ]);
         }
     }

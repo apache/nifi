@@ -79,6 +79,7 @@ import {
     EditComponentDialogRequest,
     EditConnectionDialogRequest,
     EnableComponentRequest,
+    OpenChangeComponentVersionDialogRequest,
     StartComponentRequest,
     StopComponentRequest,
     UpdateConnectionRequest
@@ -114,6 +115,7 @@ import {
     selectLoadingStatus,
     selectMaxConnectionZIndex,
     selectMaxLabelZIndex,
+    selectMaxZIndex,
     selectOptimisticCacheSnapshot,
     selectOutputPort,
     selectParentProcessGroupId,
@@ -121,6 +123,7 @@ import {
     selectProcessGroup,
     selectProcessGroupId,
     selectProcessGroupIdFromRoute,
+    selectProcessGroupRevision,
     selectProcessor,
     selectRefreshRpgDetails,
     selectRemoteProcessGroup,
@@ -135,6 +138,7 @@ import {
     type CanvasComponentUpdateRequest,
     type ConnectorCanvasComponentEntity,
     type ConnectorCanvasCreatedComponent,
+    type ConnectorCanvasPasteResponse,
     type RefreshRemoteProcessGroupRequest
 } from './index';
 import {
@@ -155,6 +159,13 @@ import {
     getComponentTypeForDestination,
     getComponentTypeForSource
 } from '../../../../ui/common/utils/component-state.utils';
+import { CopyPasteService } from '../../../../service/flow/copy-paste.service';
+import { ExtensionTypesService } from '../../../../service/extension-types.service';
+import { ConnectorCanvasViewportService } from '../../service/connector-canvas-viewport.service';
+import { PasteRequest, PasteRequestContext } from '../../../../state/flow-shared';
+import { GroupComponents } from '../../../../ui/common/component-dialogs/group-components/group-components.component';
+import { ChangeColorDialog } from '../../../../ui/common/canvas/dialogs/change-color-dialog/change-color-dialog.component';
+import { ChangeComponentVersionDialog } from '../../../../ui/common/change-component-version-dialog/change-component-version-dialog';
 
 /**
  * Shallow-copies `entity` with `permissions.canWrite` forced to false.
@@ -194,6 +205,10 @@ export class ConnectorCanvasEffects {
     private controllerServiceService = inject(ControllerServiceService);
     private propertyTableHelperService = inject(PropertyTableHelperService);
     private troubleshootingDialogs = inject(TroubleshootingDialogsService);
+    private copyPasteService = inject(CopyPasteService);
+    private extensionTypesService = inject(ExtensionTypesService);
+    private canvasViewport = inject(ConnectorCanvasViewportService);
+    private readonly currentConnectorId = this.store.selectSignal(selectConnectorId);
     private readonly currentProcessGroupId = this.store.selectSignal(selectProcessGroupId);
 
     /** Create dialogs that render a create failure inline, keyed by the context they render. */
@@ -292,6 +307,7 @@ export class ConnectorCanvasEffects {
                             const permissions = flowResponse.permissions ?? null;
                             const parentProcessGroupId = processGroupFlow?.parentGroupId ?? null;
                             const currentProcessGroupDrainSummary = processGroupFlow?.drainSummary ?? null;
+                            const resolvedExecutionEngine = processGroupFlow?.resolvedExecutionEngine ?? null;
                             // Extract breadcrumb for navigation trail
                             const breadcrumb = processGroupFlow?.breadcrumb ?? null;
 
@@ -303,6 +319,7 @@ export class ConnectorCanvasEffects {
                                 breadcrumb,
                                 permissions,
                                 currentProcessGroupDrainSummary,
+                                resolvedExecutionEngine,
                                 labels,
                                 funnels,
                                 inputPorts,
@@ -2632,7 +2649,8 @@ export class ConnectorCanvasEffects {
                 ConnectorCanvasActions.startProcessGroupSuccess,
                 ConnectorCanvasActions.stopProcessGroupSuccess,
                 ConnectorCanvasActions.enableProcessGroupSuccess,
-                ConnectorCanvasActions.disableProcessGroupSuccess
+                ConnectorCanvasActions.disableProcessGroupSuccess,
+                ConnectorCanvasActions.stopSourcesSuccess
             ),
             concatLatestFrom(() => [this.store.select(selectConnectorId), this.store.select(selectProcessGroupId)]),
             filter(([, connectorId]) => connectorId.length > 0),
@@ -3269,6 +3287,429 @@ export class ConnectorCanvasEffects {
             default:
                 return null;
         }
+    }
+
+    /**
+     * Pastes copied content into the current process group. The paste is offset from the original
+     * when the mounted canvas originated the copy in this process group and the original is still
+     * in view; otherwise it is centered in the viewport. `exhaustMap` keeps a repeated paste from
+     * discarding the response of one the server has already committed.
+     */
+    pasteFromClipboard$ = createEffect(() =>
+        this.actions$.pipe(
+            ofType(ConnectorCanvasActions.pasteFromClipboard),
+            concatLatestFrom(() => [
+                this.store.select(selectConnectorId),
+                this.store.select(selectProcessGroupId),
+                this.store.select(selectProcessGroupRevision)
+            ]),
+            filter(([, connectorId, processGroupId]) => connectorId !== '' && processGroupId !== null),
+            exhaustMap(([{ request }, connectorId, processGroupId, processGroupRevision]) => {
+                const viewport = this.canvasViewport.get();
+                if (!viewport) {
+                    return EMPTY;
+                }
+                const currentProcessGroupId = processGroupId as string;
+                const pasteCount = viewport.getOwnCopySessionPasteCount(request.id, currentProcessGroupId);
+                const offsetFromOriginal =
+                    pasteCount !== null && this.copyPasteService.isCopiedContentInView(request, viewport);
+                const pasteRequest: PasteRequest = offsetFromOriginal
+                    ? this.copyPasteService.toOffsetPasteRequest(request, pasteCount)
+                    : this.copyPasteService.toCenteredPasteRequest(request, viewport);
+                const pasteRequestContext: PasteRequestContext = {
+                    processGroupId: currentProcessGroupId,
+                    pasteRequest: {
+                        copyResponse: pasteRequest.copyResponse,
+                        revision: {
+                            clientId: this.client.getClientId(),
+                            version: processGroupRevision?.version ?? 0
+                        }
+                    },
+                    pasteStrategy: pasteRequest.strategy
+                };
+
+                return this.connectorEditService.paste(pasteRequestContext).pipe(
+                    tap(() => {
+                        if (offsetFromOriginal) {
+                            viewport.recordOffsetPaste(request.id);
+                        }
+                    }),
+                    map((response) =>
+                        ConnectorCanvasActions.pasteFromClipboardSuccess({
+                            response: response as ConnectorCanvasPasteResponse
+                        })
+                    ),
+                    catchError((error: HttpErrorResponse) =>
+                        from([
+                            ...this.mutationFailure(error, (message) =>
+                                ConnectorCanvasActions.pasteFromClipboardFailure({ error: message })
+                            ),
+                            ConnectorCanvasActions.loadConnectorFlow({
+                                connectorId,
+                                processGroupId: currentProcessGroupId
+                            })
+                        ])
+                    )
+                );
+            })
+        )
+    );
+
+    /**
+     * Selects the pasted components so they can be moved or inspected immediately.
+     */
+    pasteFromClipboardSuccess$ = createEffect(() =>
+        this.actions$.pipe(
+            ofType(ConnectorCanvasActions.pasteFromClipboardSuccess),
+            map(({ response }) => {
+                const { flow } = response;
+                const toSelected =
+                    (componentType: ComponentType) =>
+                    (entity: { id: string }): SelectedComponent => ({ id: entity.id, componentType });
+                const components: SelectedComponent[] = [
+                    ...(flow.labels ?? []).map(toSelected(ComponentType.Label)),
+                    ...(flow.funnels ?? []).map(toSelected(ComponentType.Funnel)),
+                    ...(flow.remoteProcessGroups ?? []).map(toSelected(ComponentType.RemoteProcessGroup)),
+                    ...(flow.inputPorts ?? []).map(toSelected(ComponentType.InputPort)),
+                    ...(flow.outputPorts ?? []).map(toSelected(ComponentType.OutputPort)),
+                    ...(flow.processGroups ?? []).map(toSelected(ComponentType.ProcessGroup)),
+                    ...(flow.processors ?? []).map(toSelected(ComponentType.Processor)),
+                    ...(flow.connections ?? []).map(toSelected(ComponentType.Connection))
+                ];
+                return components.length > 0
+                    ? ConnectorCanvasActions.selectComponents({ request: { components } })
+                    : ConnectorCanvasActions.deselectAllComponents();
+            })
+        )
+    );
+
+    openGroupComponentsDialog$ = createEffect(
+        () =>
+            this.actions$.pipe(
+                ofType(ConnectorCanvasActions.openGroupComponentsDialog),
+                tap(({ request }) => {
+                    const dialogRef = this.dialog.open(GroupComponents, {
+                        ...MEDIUM_DIALOG,
+                        data: request
+                    });
+                    this.closeOnTroubleshootingExit(dialogRef);
+                    const instance = dialogRef.componentInstance;
+                    instance.saving$ = this.store.select(selectSaving);
+                    // Connector flows bind the connector's own parameter context.
+                    instance.supportsParameters = false;
+
+                    const afterClosed$ = dialogRef.afterClosed().pipe(take(1));
+                    instance.groupComponents.pipe(takeUntil(afterClosed$)).subscribe((groupRequest) => {
+                        this.store.dispatch(ConnectorCanvasActions.groupCanvasComponents({ request: groupRequest }));
+                    });
+                })
+            ),
+        { dispatch: false }
+    );
+
+    /**
+     * Creates the new process group and then moves the grouped components into it.
+     */
+    groupCanvasComponents$ = createEffect(() =>
+        this.actions$.pipe(
+            ofType(ConnectorCanvasActions.groupCanvasComponents),
+            concatLatestFrom(() => [this.store.select(selectConnectorId), this.store.select(selectProcessGroupId)]),
+            filter(([, connectorId, processGroupId]) => connectorId !== '' && processGroupId !== null),
+            exhaustMap(([{ request }, connectorId, processGroupId]) => {
+                const currentProcessGroupId = processGroupId as string;
+                const components = request.components.map((component) => ({
+                    id: component.id,
+                    type: component.type,
+                    revision: this.client.getRevision(component.entity)
+                }));
+                return this.connectorEditService.createProcessGroup(currentProcessGroupId, request).pipe(
+                    switchMap((processGroup) =>
+                        this.connectorEditService
+                            .moveComponents(components, currentProcessGroupId, processGroup.id)
+                            .pipe(map(() => ConnectorCanvasActions.groupCanvasComponentsSuccess({ processGroup })))
+                    ),
+                    catchError((error: HttpErrorResponse) =>
+                        from([
+                            ...this.mutationFailure(error, (message) =>
+                                ConnectorCanvasActions.groupCanvasComponentsFailure({ error: message })
+                            ),
+                            ConnectorCanvasActions.loadConnectorFlow({
+                                connectorId,
+                                processGroupId: currentProcessGroupId
+                            })
+                        ])
+                    )
+                );
+            })
+        )
+    );
+
+    groupCanvasComponentsSuccess$ = createEffect(() =>
+        this.actions$.pipe(
+            ofType(ConnectorCanvasActions.groupCanvasComponentsSuccess),
+            tap(() => this.dialog.closeAll()),
+            concatLatestFrom(() => [this.store.select(selectConnectorId), this.store.select(selectProcessGroupId)]),
+            filter(([, connectorId, processGroupId]) => connectorId !== '' && processGroupId !== null),
+            map(([, connectorId, processGroupId]) =>
+                ConnectorCanvasActions.loadConnectorFlow({ connectorId, processGroupId: processGroupId as string })
+            )
+        )
+    );
+
+    /**
+     * Raises a label or connection above its peers when it is not already the only one on top.
+     */
+    moveToFront$ = createEffect(() =>
+        this.actions$.pipe(
+            ofType(ConnectorCanvasActions.moveToFront),
+            concatLatestFrom(({ request }) => this.store.select(selectMaxZIndex(request.componentType))),
+            // Components sharing the max zIndex are still ordered by the DOM, so an equal value is raised too.
+            filter(([{ request }, maxZIndex]) => request.zIndex <= maxZIndex),
+            mergeMap(([{ request }, maxZIndex]) =>
+                this.connectorEditService
+                    .updateComponent<ConnectorCanvasComponentEntity>({
+                        id: request.id,
+                        type: request.componentType,
+                        payload: {
+                            revision: request.revision,
+                            disconnectedNodeAcknowledged: this.clusterConnectionService.isDisconnectionAcknowledged(),
+                            component: { id: request.id, zIndex: maxZIndex + 1 }
+                        }
+                    })
+                    .pipe(
+                        map((component) =>
+                            ConnectorCanvasActions.updateCanvasComponentSuccess({
+                                componentId: request.id,
+                                componentType: request.componentType,
+                                component
+                            })
+                        ),
+                        catchError((error: HttpErrorResponse) =>
+                            of(
+                                ConnectorCanvasActions.updateCanvasComponentFailure({
+                                    errorContext: {
+                                        errors: [this.errorHelper.getErrorString(error)],
+                                        context: ErrorContextKey.CONNECTOR_CANVAS
+                                    }
+                                })
+                            )
+                        )
+                    )
+            )
+        )
+    );
+
+    moveToParentGroup$ = createEffect(() =>
+        this.actions$.pipe(
+            ofType(ConnectorCanvasActions.moveToParentGroup),
+            concatLatestFrom(() => [
+                this.store.select(selectProcessGroupId),
+                this.store.select(selectParentProcessGroupId)
+            ]),
+            filter(
+                ([, processGroupId, parentProcessGroupId]) => processGroupId !== null && parentProcessGroupId !== null
+            ),
+            map(([{ components }, processGroupId, parentProcessGroupId]) =>
+                ConnectorCanvasActions.moveCanvasComponents({
+                    processGroupId: processGroupId as string,
+                    targetGroupId: parentProcessGroupId as string,
+                    components
+                })
+            )
+        )
+    );
+
+    openChangeColorDialog$ = createEffect(
+        () =>
+            this.actions$.pipe(
+                ofType(ConnectorCanvasActions.openChangeColorDialog),
+                tap(({ request }) => {
+                    const dialogRef = this.dialog.open(ChangeColorDialog, {
+                        ...SMALL_DIALOG,
+                        data: request
+                    });
+                    this.closeOnTroubleshootingExit(dialogRef);
+
+                    dialogRef.componentInstance.changeColor.pipe(take(1)).subscribe((changes) => {
+                        changes.forEach((change) => {
+                            const style = { ...(change.style ?? {}) };
+                            if (change.type === ComponentType.Processor) {
+                                if (change.color) {
+                                    style['background-color'] = change.color;
+                                } else {
+                                    // A processor without a background-color in its style uses the default.
+                                    delete style['background-color'];
+                                }
+                                this.store.dispatch(
+                                    ConnectorCanvasActions.updateProcessor({
+                                        request: {
+                                            id: change.id,
+                                            type: ComponentType.Processor,
+                                            payload: {
+                                                revision: change.revision,
+                                                component: { id: change.id, style }
+                                            }
+                                        }
+                                    })
+                                );
+                            } else if (change.type === ComponentType.Label) {
+                                // A label keeps its background-color until it is explicitly set to null.
+                                style['background-color'] = change.color ?? null;
+                                this.store.dispatch(
+                                    ConnectorCanvasActions.updateLabel({
+                                        request: {
+                                            id: change.id,
+                                            type: ComponentType.Label,
+                                            payload: {
+                                                revision: change.revision,
+                                                component: { id: change.id, style }
+                                            }
+                                        }
+                                    })
+                                );
+                            }
+                        });
+                        dialogRef.close();
+                    });
+                })
+            ),
+        { dispatch: false }
+    );
+
+    openChangeProcessorVersionDialog$ = createEffect(
+        () =>
+            this.actions$.pipe(
+                ofType(ConnectorCanvasActions.openChangeProcessorVersionDialog),
+                switchMap(({ request }) =>
+                    this.extensionTypesService.getProcessorVersionsForType(request.type, request.bundle).pipe(
+                        map(
+                            (response): OpenChangeComponentVersionDialogRequest => ({
+                                fetchRequest: request,
+                                componentVersions: response.processorTypes
+                            })
+                        ),
+                        catchError((error: HttpErrorResponse) => {
+                            this.store.dispatch(this.bannerError(error));
+                            return EMPTY;
+                        })
+                    )
+                ),
+                tap((dialogRequest) => {
+                    const dialogRef = this.dialog.open(ChangeComponentVersionDialog, {
+                        ...LARGE_DIALOG,
+                        data: dialogRequest,
+                        autoFocus: false
+                    });
+                    this.closeOnTroubleshootingExit(dialogRef);
+
+                    dialogRef.componentInstance.changeVersion.pipe(take(1)).subscribe((newVersion) => {
+                        this.store.dispatch(
+                            ConnectorCanvasActions.updateProcessor({
+                                request: {
+                                    id: dialogRequest.fetchRequest.id,
+                                    type: ComponentType.Processor,
+                                    payload: {
+                                        revision: dialogRequest.fetchRequest.revision,
+                                        component: {
+                                            id: dialogRequest.fetchRequest.id,
+                                            bundle: newVersion.bundle
+                                        }
+                                    }
+                                }
+                            })
+                        );
+                        dialogRef.close();
+                    });
+                })
+            ),
+        { dispatch: false }
+    );
+
+    stopSources$ = createEffect(() =>
+        this.actions$.pipe(
+            ofType(ConnectorCanvasActions.stopSources),
+            mergeMap(({ processGroupId }) =>
+                this.connectorEditService.stopSources(processGroupId).pipe(
+                    map(() => ConnectorCanvasActions.stopSourcesSuccess({ processGroupId })),
+                    catchError((error: HttpErrorResponse) =>
+                        from([
+                            ...this.mutationFailure(error, (message) =>
+                                ConnectorCanvasActions.stopSourcesFailure({ processGroupId, error: message })
+                            ),
+                            ...this.reloadCurrentFlow()
+                        ])
+                    )
+                )
+            )
+        )
+    );
+
+    enableAllControllerServices$ = createEffect(() =>
+        this.actions$.pipe(
+            ofType(ConnectorCanvasActions.enableAllControllerServices),
+            mergeMap(({ processGroupId }) =>
+                this.connectorEditService.enableAllControllerServices(processGroupId).pipe(
+                    map(() => ConnectorCanvasActions.enableAllControllerServicesSuccess({ processGroupId })),
+                    catchError((error: HttpErrorResponse) =>
+                        from([
+                            ...this.mutationFailure(error, (message) =>
+                                ConnectorCanvasActions.enableAllControllerServicesFailure({
+                                    processGroupId,
+                                    error: message
+                                })
+                            ),
+                            ...this.reloadCurrentFlow()
+                        ])
+                    )
+                )
+            )
+        )
+    );
+
+    disableAllControllerServices$ = createEffect(() =>
+        this.actions$.pipe(
+            ofType(ConnectorCanvasActions.disableAllControllerServices),
+            mergeMap(({ processGroupId }) =>
+                this.connectorEditService.disableAllControllerServices(processGroupId).pipe(
+                    map(() => ConnectorCanvasActions.disableAllControllerServicesSuccess({ processGroupId })),
+                    catchError((error: HttpErrorResponse) =>
+                        from([
+                            ...this.mutationFailure(error, (message) =>
+                                ConnectorCanvasActions.disableAllControllerServicesFailure({
+                                    processGroupId,
+                                    error: message
+                                })
+                            ),
+                            ...this.reloadCurrentFlow()
+                        ])
+                    )
+                )
+            )
+        )
+    );
+
+    /**
+     * Controller service state changes are reflected in component validity, so the flow reloads.
+     */
+    reloadAfterAllControllerServicesChange$ = createEffect(() =>
+        this.actions$.pipe(
+            ofType(
+                ConnectorCanvasActions.enableAllControllerServicesSuccess,
+                ConnectorCanvasActions.disableAllControllerServicesSuccess
+            ),
+            mergeMap(() => from(this.reloadCurrentFlow()))
+        )
+    );
+
+    /**
+     * A reload of the currently displayed flow, or nothing before a flow is displayed.
+     */
+    private reloadCurrentFlow(): Action[] {
+        const connectorId = this.currentConnectorId();
+        const processGroupId = this.currentProcessGroupId();
+        return connectorId && processGroupId
+            ? [ConnectorCanvasActions.loadConnectorFlow({ connectorId, processGroupId })]
+            : [];
     }
 
     private bannerError(error: HttpErrorResponse): Action {

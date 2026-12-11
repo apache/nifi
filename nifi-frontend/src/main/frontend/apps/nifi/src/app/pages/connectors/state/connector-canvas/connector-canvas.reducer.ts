@@ -212,7 +212,8 @@ export const connectorCanvasReducer = createReducer(
                   parameterContext: null,
                   processGroupRevision: null,
                   refreshRpgDetails: null,
-                  currentProcessGroupDrainSummary: null
+                  currentProcessGroupDrainSummary: null,
+                  resolvedExecutionEngine: null
               }
             : {})
     })),
@@ -233,6 +234,7 @@ export const connectorCanvasReducer = createReducer(
                 breadcrumb,
                 permissions,
                 currentProcessGroupDrainSummary,
+                resolvedExecutionEngine,
                 labels,
                 funnels,
                 inputPorts,
@@ -282,6 +284,7 @@ export const connectorCanvasReducer = createReducer(
                 breadcrumb,
                 permissions,
                 currentProcessGroupDrainSummary,
+                resolvedExecutionEngine,
                 labels: processComponentCollection(
                     labels,
                     state.labels,
@@ -400,6 +403,8 @@ export const connectorCanvasReducer = createReducer(
         ConnectorCanvasActions.updateRemoteProcessGroup,
         ConnectorCanvasActions.updateProcessGroup,
         ConnectorCanvasActions.updateLabel,
+        ConnectorCanvasActions.pasteFromClipboard,
+        ConnectorCanvasActions.groupCanvasComponents,
         (state) => ({ ...state, saving: true })
     ),
 
@@ -443,11 +448,46 @@ export const connectorCanvasReducer = createReducer(
         ConnectorCanvasActions.uploadProcessGroupSuccess,
         ConnectorCanvasActions.uploadProcessGroupFailure,
         ConnectorCanvasActions.deleteSelectedComponentsFailure,
+        ConnectorCanvasActions.pasteFromClipboardFailure,
+        ConnectorCanvasActions.groupCanvasComponentsSuccess,
+        ConnectorCanvasActions.groupCanvasComponentsFailure,
         (state) => ({
             ...state,
             saving: false
         })
     ),
+
+    on(ConnectorCanvasActions.pasteFromClipboardSuccess, (state, { response }) => {
+        const { flow } = response;
+        const pasted = {
+            processors: flow.processors ?? [],
+            inputPorts: flow.inputPorts ?? [],
+            outputPorts: flow.outputPorts ?? [],
+            processGroups: flow.processGroups ?? [],
+            remoteProcessGroups: flow.remoteProcessGroups ?? [],
+            funnels: flow.funnels ?? [],
+            labels: flow.labels ?? [],
+            connections: flow.connections ?? []
+        };
+        const pastedIds = Object.values(pasted)
+            .flat()
+            .map((entity) => entity.id);
+        const reconcileAll = <E extends { id: string; revision: Revision }>(collection: E[], incoming: E[]): E[] =>
+            incoming.reduce((reconciled, entity) => reconcileIfCurrentOrNewer(reconciled, entity), collection);
+        return {
+            ...state,
+            saving: false,
+            processors: reconcileAll(state.processors, pasted.processors),
+            inputPorts: reconcileAll(state.inputPorts, pasted.inputPorts),
+            outputPorts: reconcileAll(state.outputPorts, pasted.outputPorts),
+            processGroups: reconcileAll(state.processGroups, pasted.processGroups),
+            remoteProcessGroups: reconcileAll(state.remoteProcessGroups, pasted.remoteProcessGroups),
+            funnels: reconcileAll(state.funnels, pasted.funnels),
+            labels: reconcileAll(state.labels, pasted.labels),
+            connections: reconcileAll(state.connections, pasted.connections),
+            addedCache: [...new Set([...state.addedCache, ...pastedIds])]
+        };
+    }),
 
     on(ConnectorCanvasActions.deleteSelectedComponentsSuccess, (state, { ids }) => {
         const requestedIds = new Set(ids.map((deleted) => deleted.id));

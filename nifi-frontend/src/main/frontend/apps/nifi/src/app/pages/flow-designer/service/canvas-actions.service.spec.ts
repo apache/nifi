@@ -24,7 +24,7 @@ import * as d3 from 'd3';
 import { CanvasActionsService } from './canvas-actions.service';
 import { CanvasUtils } from './canvas-utils.service';
 import { CanvasView } from './canvas-view.service';
-import { CopyPasteService } from './copy-paste.service';
+import { CopyPasteService } from '../../../service/flow/copy-paste.service';
 import { Client } from '../../../service/client.service';
 import { CanvasState } from '../state';
 import { flowFeatureKey } from '../state/flow';

@@ -27,6 +27,9 @@ import {
     CreateProcessGroupRequest,
     CreateProcessorRequest,
     CreateRemoteProcessGroupRequest,
+    ControllerServiceStateRequest,
+    PasteRequestContext,
+    ProcessGroupRunStatusRequest,
     UploadProcessGroupRequest
 } from '../../../state/flow-shared';
 import {
@@ -43,6 +46,7 @@ import {
     safeApiPath
 } from '@nifi/shared';
 import { ClusterConnectionService } from '../../../service/cluster-connection.service';
+import { CopyPasteService } from '../../../service/flow/copy-paste.service';
 import {
     ConnectorCanvasComponentEntity,
     ConnectorCanvasCreatedComponent,
@@ -65,6 +69,7 @@ export class ConnectorEditService {
     private readonly httpClient = inject(HttpClient);
     private readonly nifiCommon = inject(NiFiCommon);
     private readonly clusterConnectionService = inject(ClusterConnectionService);
+    private readonly copyPasteService = inject(CopyPasteService);
 
     updateComponent<T>(request: ConnectorComponentUpdateRequest): Observable<T> {
         return defer(() => {
@@ -276,6 +281,35 @@ export class ConnectorEditService {
         });
     }
 
+    paste(request: PasteRequestContext): Observable<unknown> {
+        return this.copyPasteService.paste(request);
+    }
+
+    /**
+     * Stop the source components (processors without incoming connections and input ports) in a process group.
+     */
+    stopSources(processGroupId: string): Observable<unknown> {
+        return defer(() => {
+            const request: ProcessGroupRunStatusRequest = {
+                id: processGroupId,
+                state: 'STOPPED',
+                disconnectedNodeAcknowledged: this.clusterConnectionService.isDisconnectionAcknowledged()
+            };
+            return this.httpClient.put(
+                `${ConnectorEditService.API}/flow/process-groups/${safeApiPath(processGroupId)}/sources`,
+                request
+            );
+        });
+    }
+
+    enableAllControllerServices(processGroupId: string): Observable<unknown> {
+        return this.setAllControllerServicesState(processGroupId, 'ENABLED');
+    }
+
+    disableAllControllerServices(processGroupId: string): Observable<unknown> {
+        return this.setAllControllerServicesState(processGroupId, 'DISABLED');
+    }
+
     /**
      * Delete several components atomically by creating and then deleting a snippet.
      */
@@ -311,6 +345,20 @@ export class ConnectorEditService {
                 })
             )
         );
+    }
+
+    private setAllControllerServicesState(processGroupId: string, state: 'ENABLED' | 'DISABLED'): Observable<unknown> {
+        return defer(() => {
+            const request: ControllerServiceStateRequest = {
+                id: processGroupId,
+                state,
+                disconnectedNodeAcknowledged: this.clusterConnectionService.isDisconnectionAcknowledged()
+            };
+            return this.httpClient.put(
+                `${ConnectorEditService.API}/flow/process-groups/${safeApiPath(processGroupId)}/controller-services`,
+                request
+            );
+        });
     }
 
     private createSnippet(

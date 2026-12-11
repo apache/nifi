@@ -19,6 +19,7 @@ import { createFeatureSelector, createSelector } from '@ngrx/store';
 import { ComponentType, ConnectionEntity, Position, selectRouteParams } from '@nifi/shared';
 import { SelectionTarget } from '../../../../ui/common/canvas/utils/selection.utils';
 import { ConnectorCanvasState, connectorCanvasFeatureKey } from './index';
+import { SelectedComponent } from './connector-canvas.actions';
 import { CanvasRunnables } from '../../../../ui/common/canvas/utils/deletion.utils';
 
 export const selectConnectorCanvasState = createFeatureSelector<ConnectorCanvasState>(connectorCanvasFeatureKey);
@@ -70,12 +71,41 @@ export const selectConnections = createSelector(selectConnectorCanvasState, (sta
     }))
 );
 
+/**
+ * References to every component in the current process group, in the shape used to select them.
+ */
+export const selectAllComponentReferences = createSelector(selectConnectorCanvasState, (state): SelectedComponent[] => {
+    const references = (entities: { id: string }[], componentType: ComponentType): SelectedComponent[] =>
+        entities.map((entity) => ({ id: entity.id, componentType }));
+    return [
+        ...references(state.processors, ComponentType.Processor),
+        ...references(state.inputPorts, ComponentType.InputPort),
+        ...references(state.outputPorts, ComponentType.OutputPort),
+        ...references(state.processGroups, ComponentType.ProcessGroup),
+        ...references(state.remoteProcessGroups, ComponentType.RemoteProcessGroup),
+        ...references(state.funnels, ComponentType.Funnel),
+        ...references(state.labels, ComponentType.Label),
+        ...references(state.connections, ComponentType.Connection)
+    ];
+});
+
 export const selectMaxConnectionZIndex = createSelector(selectConnectorCanvasState, (state) =>
     state.connections.reduce((max, connection) => Math.max(max, connection.zIndex ?? 0), 0)
 );
 
 export const selectMaxLabelZIndex = createSelector(selectConnectorCanvasState, (state) =>
     state.labels.reduce((max, label) => Math.max(max, label.zIndex ?? 0), 0)
+);
+
+/**
+ * The highest `zIndex` among components of the given type.
+ */
+export const selectMaxZIndex = (componentType: ComponentType.Connection | ComponentType.Label) =>
+    componentType === ComponentType.Connection ? selectMaxConnectionZIndex : selectMaxLabelZIndex;
+
+export const selectResolvedExecutionEngine = createSelector(
+    selectConnectorCanvasState,
+    (state) => state.resolvedExecutionEngine
 );
 
 export const selectConnectorId = createSelector(selectConnectorCanvasState, (state) => state.connectorId);
