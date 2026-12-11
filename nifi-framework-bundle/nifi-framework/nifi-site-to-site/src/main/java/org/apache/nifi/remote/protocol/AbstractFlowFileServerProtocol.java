@@ -187,7 +187,7 @@ public abstract class AbstractFlowFileServerProtocol implements ServerProtocol {
     }
 
     @Override
-    public final void handshake(final Peer peer) throws IOException, HandshakeException {
+    public final void handshake(final Peer peer) throws IOException {
         if (handshakeCompleted) {
             throw new IllegalStateException("Handshake has already been completed");
         }
@@ -203,10 +203,10 @@ public abstract class AbstractFlowFileServerProtocol implements ServerProtocol {
         handshakeCompleted = true;
     }
 
-    protected abstract HandshakeProperties doHandshake(final Peer peer) throws IOException, HandshakeException;
+    protected abstract HandshakeProperties doHandshake(final Peer peer) throws IOException;
 
     @Override
-    public int transferFlowFiles(final Peer peer, final ProcessContext context, final ProcessSession session, final FlowFileCodec codec) throws IOException, ProtocolException {
+    public int transferFlowFiles(final Peer peer, final ProcessContext context, final ProcessSession session, final FlowFileCodec codec) throws IOException {
         if (!handshakeCompleted) {
             throw new IllegalStateException("Handshake has not been completed");
         }
@@ -403,7 +403,7 @@ public abstract class AbstractFlowFileServerProtocol implements ServerProtocol {
     }
 
     @Override
-    public int receiveFlowFiles(final Peer peer, final ProcessContext context, final ProcessSession session, final FlowFileCodec codec) throws IOException, ProtocolException {
+    public int receiveFlowFiles(final Peer peer, final ProcessContext context, final ProcessSession session, final FlowFileCodec codec) throws IOException {
         if (!handshakeCompleted) {
             throw new IllegalStateException("Handshake has not been completed");
         }
