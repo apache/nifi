@@ -127,7 +127,7 @@ public enum ResponseCode {
         }
     }
 
-    static ResponseCode readCode(final InputStream in) throws IOException, ProtocolException {
+    static ResponseCode readCode(final InputStream in) throws IOException {
         final int byte1 = in.read();
         if (byte1 < 0) {
             throw new EOFException();

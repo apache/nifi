@@ -16,7 +16,6 @@
  */
 package org.apache.nifi.c2.serializer;
 
-import com.fasterxml.jackson.core.JacksonException;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.DeserializationContext;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -36,7 +35,7 @@ public class OperandTypeDeserializer extends StdDeserializer<OperandType> {
     }
 
     @Override
-    public OperandType deserialize(JsonParser jsonParser, DeserializationContext deserializationContext) throws IOException, JacksonException {
+    public OperandType deserialize(JsonParser jsonParser, DeserializationContext deserializationContext) throws IOException {
         JsonNode node = jsonParser.getCodec().readTree(jsonParser);
 
         return OperandType.fromString(node.textValue()).orElse(null);

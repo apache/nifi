@@ -80,7 +80,7 @@ public interface FlowFileSwapManager {
      *
      * @throws IOException if unable to recover the FlowFiles from the given location
      */
-    SwapContents peek(String swapLocation, FlowFileQueue flowFileQueue) throws IncompleteSwapFileException, IOException;
+    SwapContents peek(String swapLocation, FlowFileQueue flowFileQueue) throws IOException;
 
     /**
      * Recovers the FlowFiles from the swap file that lives at the given location and belongs
@@ -95,7 +95,7 @@ public interface FlowFileSwapManager {
      * @throws IOException if unable to recover the FlowFiles from the given location or update the
      *             FlowFileRepository
      */
-    SwapContents swapIn(String swapLocation, FlowFileQueue flowFileQueue) throws IncompleteSwapFileException, IOException;
+    SwapContents swapIn(String swapLocation, FlowFileQueue flowFileQueue) throws IOException;
 
     /**
      * Determines swap files that exist for the given FlowFileQueue
