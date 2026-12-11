@@ -164,6 +164,7 @@ describe('connectorCanvasReducer', () => {
                     breadcrumb: null,
                     permissions: null,
                     currentProcessGroupDrainSummary: null,
+                    resolvedExecutionEngine: null,
                     labels: [],
                     funnels: [],
                     inputPorts: [],
@@ -195,6 +196,7 @@ describe('connectorCanvasReducer', () => {
                     breadcrumb: null,
                     permissions: null,
                     currentProcessGroupDrainSummary: null,
+                    resolvedExecutionEngine: null,
                     labels,
                     funnels: [],
                     inputPorts: [],
@@ -232,6 +234,7 @@ describe('connectorCanvasReducer', () => {
                     breadcrumb: null,
                     permissions: null,
                     currentProcessGroupDrainSummary: null,
+                    resolvedExecutionEngine: null,
                     labels: [],
                     funnels: [],
                     inputPorts: [],
@@ -264,6 +267,7 @@ describe('connectorCanvasReducer', () => {
                 breadcrumb: null,
                 permissions: null,
                 currentProcessGroupDrainSummary: null,
+                resolvedExecutionEngine: null,
                 labels: [],
                 funnels: [],
                 inputPorts: [],
@@ -306,6 +310,7 @@ describe('connectorCanvasReducer', () => {
                 breadcrumb: null,
                 permissions: null,
                 currentProcessGroupDrainSummary: null,
+                resolvedExecutionEngine: null,
                 labels: [],
                 funnels: [],
                 inputPorts: [],
@@ -355,6 +360,7 @@ describe('connectorCanvasReducer', () => {
                     breadcrumb: null,
                     permissions: null,
                     currentProcessGroupDrainSummary: null,
+                    resolvedExecutionEngine: null,
                     labels: [],
                     funnels: [],
                     inputPorts: [],
@@ -386,6 +392,7 @@ describe('connectorCanvasReducer', () => {
                     breadcrumb: null,
                     permissions: null,
                     currentProcessGroupDrainSummary: null,
+                    resolvedExecutionEngine: null,
                     labels: [],
                     funnels: [],
                     inputPorts: [],
@@ -426,6 +433,7 @@ describe('connectorCanvasReducer', () => {
                     breadcrumb: null,
                     permissions: null,
                     currentProcessGroupDrainSummary: null,
+                    resolvedExecutionEngine: null,
                     labels: [],
                     funnels: [],
                     inputPorts: [],
@@ -472,6 +480,7 @@ describe('connectorCanvasReducer', () => {
                     breadcrumb: null,
                     permissions: null,
                     currentProcessGroupDrainSummary: null,
+                    resolvedExecutionEngine: null,
                     labels: [],
                     funnels: [],
                     inputPorts: [],
@@ -1045,6 +1054,7 @@ describe('connectorCanvasReducer', () => {
                 breadcrumb: null,
                 permissions: null,
                 currentProcessGroupDrainSummary: null,
+                resolvedExecutionEngine: null,
                 labels: [],
                 funnels: [],
                 inputPorts: [],
@@ -1111,6 +1121,7 @@ describe('connectorCanvasReducer', () => {
                     breadcrumb: null,
                     permissions: null,
                     currentProcessGroupDrainSummary: null,
+                    resolvedExecutionEngine: null,
                     labels: [],
                     funnels: [],
                     inputPorts: [],
@@ -1193,6 +1204,7 @@ describe('connectorCanvasReducer', () => {
                 breadcrumb: null,
                 permissions: null,
                 currentProcessGroupDrainSummary: null,
+                resolvedExecutionEngine: null,
                 labels: [],
                 funnels: [],
                 inputPorts: [],
@@ -1230,6 +1242,26 @@ describe('connectorCanvasReducer', () => {
             );
 
             expect(result.currentProcessGroupDrainSummary).toEqual(drainSummary);
+        });
+
+        it('stores the execution engine of the loaded process group', () => {
+            const result = connectorCanvasReducer(
+                initialConnectorCanvasState,
+                loadSnapshot({ resolvedExecutionEngine: 'STANDARD' })
+            );
+
+            expect(result.resolvedExecutionEngine).toBe('STANDARD');
+        });
+
+        it('clears the execution engine when another process group starts loading', () => {
+            const state = createPopulatedState({ resolvedExecutionEngine: 'STANDARD' });
+
+            const result = connectorCanvasReducer(
+                state,
+                ConnectorCanvasActions.loadConnectorFlow({ connectorId: 'connector-1', processGroupId: 'pg-other' })
+            );
+
+            expect(result.resolvedExecutionEngine).toBeNull();
         });
 
         it('clears saving when a delete fails', () => {
@@ -1617,6 +1649,61 @@ describe('connectorCanvasReducer', () => {
             );
 
             expect(state.saving).toBe(false);
+        });
+    });
+
+    describe('paste and group', () => {
+        it.each([
+            ConnectorCanvasActions.pasteFromClipboard({ request: { id: 'copy-1' } }),
+            ConnectorCanvasActions.groupCanvasComponents({
+                request: {
+                    revision: { version: 0 },
+                    type: ComponentType.ProcessGroup,
+                    position: { x: 0, y: 0 },
+                    name: 'Grouped',
+                    parameterContextId: null,
+                    components: []
+                }
+            })
+        ])('marks the canvas as saving for $type', (action) => {
+            expect(connectorCanvasReducer(initialConnectorCanvasState, action).saving).toBe(true);
+        });
+
+        it.each([
+            ConnectorCanvasActions.pasteFromClipboardFailure({ error: 'failed' }),
+            ConnectorCanvasActions.groupCanvasComponentsSuccess({ processGroup: makeProcessGroup('new-pg') }),
+            ConnectorCanvasActions.groupCanvasComponentsFailure({ error: 'failed' })
+        ])('clears the saving flag for $type', (action) => {
+            const state = { ...initialConnectorCanvasState, saving: true };
+
+            expect(connectorCanvasReducer(state, action).saving).toBe(false);
+        });
+
+        it('adds the pasted components and tracks them as locally added', () => {
+            const state = createPopulatedState({ saving: true, addedCache: ['existing'] });
+
+            const result = connectorCanvasReducer(
+                state,
+                ConnectorCanvasActions.pasteFromClipboardSuccess({
+                    response: {
+                        flow: {
+                            processors: [makeProcessor('pasted-processor')],
+                            connections: [makeConnection('pasted-connection')]
+                        },
+                        revision: { version: 2 }
+                    }
+                })
+            );
+
+            expect(result.saving).toBe(false);
+            expect(result.processors.map((processor) => processor.id)).toEqual([
+                'proc-1',
+                'proc-2',
+                'pasted-processor'
+            ]);
+            expect(result.connections.map((connection) => connection.id)).toEqual(['conn-1', 'pasted-connection']);
+            expect(result.labels).toBe(state.labels);
+            expect(result.addedCache).toEqual(['existing', 'pasted-processor', 'pasted-connection']);
         });
     });
 });

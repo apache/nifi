@@ -26,6 +26,7 @@ import {
     ProcessGroupEntity,
     ProcessorEntity,
     RemoteProcessGroupEntity,
+    ResolvedExecutionEngine,
     Revision
 } from '@nifi/shared';
 import { BreadcrumbEntity, ParameterContextEntity, RegistryClientEntity } from '../../../../state/shared';
@@ -113,6 +114,31 @@ export interface RefreshRemoteProcessGroupRequest {
     refreshTimestamp?: string;
 }
 
+/**
+ * Raises a label or connection above its peers. `zIndex` is the component's current value.
+ */
+export interface ConnectorCanvasMoveToFrontRequest {
+    componentType: ComponentType.Connection | ComponentType.Label;
+    id: string;
+    revision: Revision;
+    zIndex: number;
+}
+
+/** Response body of a paste into the current process group. */
+export interface ConnectorCanvasPasteResponse {
+    flow: {
+        processGroups?: ProcessGroupEntity[];
+        remoteProcessGroups?: RemoteProcessGroupEntity[];
+        processors?: ProcessorEntity[];
+        inputPorts?: PortEntity[];
+        outputPorts?: PortEntity[];
+        connections?: ConnectionEntity[];
+        labels?: LabelEntity[];
+        funnels?: FunnelEntity[];
+    };
+    revision: Revision;
+}
+
 export interface RefreshRemoteProcessGroupPollingDetailsRequest {
     request: RefreshRemoteProcessGroupRequest;
     polling: boolean;
@@ -134,6 +160,8 @@ export interface ConnectorCanvasState {
      * Null when the group is not draining.
      */
     currentProcessGroupDrainSummary: ProcessGroupDrainSummary | null;
+    /** Execution engine of the currently loaded process group. Null until the first flow load completes. */
+    resolvedExecutionEngine: ResolvedExecutionEngine | null;
     labels: LabelEntity[];
     funnels: FunnelEntity[];
     inputPorts: PortEntity[];
@@ -165,6 +193,7 @@ export const initialConnectorCanvasState: ConnectorCanvasState = {
     breadcrumb: null,
     permissions: null,
     currentProcessGroupDrainSummary: null,
+    resolvedExecutionEngine: null,
     labels: [],
     funnels: [],
     inputPorts: [],

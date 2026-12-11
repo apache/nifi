@@ -28,6 +28,7 @@ import {
     ProcessorEntity,
     RemoteProcessGroupEntity,
     Position,
+    ResolvedExecutionEngine,
     Revision,
     RevisionRequest
 } from '@nifi/shared';
@@ -38,6 +39,7 @@ import {
     DisableComponentRequest,
     EditConnectionDialogRequest,
     EnableComponentRequest,
+    FetchComponentVersionsRequest,
     ParameterContextEntity,
     StartComponentRequest,
     StopComponentRequest,
@@ -50,15 +52,20 @@ import type {
     ConnectorCanvasCreatedComponent,
     ConnectorCanvasCreateRequest,
     ConnectorCanvasDeleteRequest,
+    ConnectorCanvasMoveToFrontRequest,
+    ConnectorCanvasPasteResponse,
     RefreshRemoteProcessGroupRequest
 } from './index';
 import {
+    ChangeColorRequest,
     ClearBulletinsForGroupRequest,
     ClearBulletinsForGroupResponse,
     ConnectionEndpointReconnectDestination,
     DisableProcessGroupRequest,
     EnableProcessGroupRequest,
     GoToRemoteProcessGroupRequest,
+    GroupComponentsDialogRequest,
+    GroupComponentsRequest,
     RunOnceRequest,
     StartProcessGroupRequest,
     StopProcessGroupRequest,
@@ -73,6 +80,7 @@ import {
     CreateProcessorDialogRequest,
     UploadProcessGroupRequest
 } from '../../../../state/flow-shared';
+import { CopyResponseEntity } from '../../../../state/copy';
 
 /**
  * Selected component for route-based selection
@@ -112,6 +120,7 @@ export const loadConnectorFlowSuccess = createAction(
         breadcrumb: BreadcrumbEntity | null;
         permissions: Permissions | null;
         currentProcessGroupDrainSummary: ProcessGroupDrainSummary | null;
+        resolvedExecutionEngine: ResolvedExecutionEngine | null;
         labels: LabelEntity[];
         funnels: FunnelEntity[];
         inputPorts: PortEntity[];
@@ -855,4 +864,115 @@ export const clearBulletinsForProcessGroup = createAction(
 export const clearBulletinsForProcessGroupSuccess = createAction(
     '[Connector Canvas] Clear Bulletins For Process Group Success',
     props<{ response: ClearBulletinsForGroupResponse }>()
+);
+
+/**
+ * Paste copied content into the current process group. The paste is offset from the original when
+ * the mounted canvas originated the copy in this process group and the original is still in view;
+ * otherwise it is centered in the viewport.
+ */
+export const pasteFromClipboard = createAction(
+    '[Connector Canvas] Paste From Clipboard',
+    props<{ request: CopyResponseEntity }>()
+);
+
+export const pasteFromClipboardSuccess = createAction(
+    '[Connector Canvas] Paste From Clipboard Success',
+    props<{ response: ConnectorCanvasPasteResponse }>()
+);
+
+export const pasteFromClipboardFailure = createAction(
+    '[Connector Canvas] Paste From Clipboard Failure',
+    props<{ error: string }>()
+);
+
+export const openGroupComponentsDialog = createAction(
+    '[Connector Canvas] Open Group Components Dialog',
+    props<{ request: GroupComponentsDialogRequest }>()
+);
+
+/**
+ * Create a process group in the current process group and move the requested components into it.
+ */
+export const groupCanvasComponents = createAction(
+    '[Connector Canvas] Group Canvas Components',
+    props<{ request: GroupComponentsRequest }>()
+);
+
+export const groupCanvasComponentsSuccess = createAction(
+    '[Connector Canvas] Group Canvas Components Success',
+    props<{ processGroup: ProcessGroupEntity }>()
+);
+
+export const groupCanvasComponentsFailure = createAction(
+    '[Connector Canvas] Group Canvas Components Failure',
+    props<{ error: string }>()
+);
+
+export const moveToFront = createAction(
+    '[Connector Canvas] Move To Front',
+    props<{ request: ConnectorCanvasMoveToFrontRequest }>()
+);
+
+/**
+ * Move components out of the current process group into its parent.
+ */
+export const moveToParentGroup = createAction(
+    '[Connector Canvas] Move To Parent Group',
+    props<{ components: MoveCanvasComponentRef[] }>()
+);
+
+export const openChangeColorDialog = createAction(
+    '[Connector Canvas] Open Change Color Dialog',
+    props<{ request: ChangeColorRequest[] }>()
+);
+
+export const openChangeProcessorVersionDialog = createAction(
+    '[Connector Canvas] Open Change Processor Version Dialog',
+    props<{ request: FetchComponentVersionsRequest }>()
+);
+
+/**
+ * Stop the source components of a process group.
+ */
+export const stopSources = createAction('[Connector Canvas] Stop Sources', props<{ processGroupId: string }>());
+
+export const stopSourcesSuccess = createAction(
+    '[Connector Canvas] Stop Sources Success',
+    props<{ processGroupId: string }>()
+);
+
+export const stopSourcesFailure = createAction(
+    '[Connector Canvas] Stop Sources Failure',
+    props<{ processGroupId: string; error: string }>()
+);
+
+export const enableAllControllerServices = createAction(
+    '[Connector Canvas] Enable All Controller Services',
+    props<{ processGroupId: string }>()
+);
+
+export const enableAllControllerServicesSuccess = createAction(
+    '[Connector Canvas] Enable All Controller Services Success',
+    props<{ processGroupId: string }>()
+);
+
+export const enableAllControllerServicesFailure = createAction(
+    '[Connector Canvas] Enable All Controller Services Failure',
+    props<{ processGroupId: string; error: string }>()
+);
+
+export const disableAllControllerServices = createAction(
+    '[Connector Canvas] Disable All Controller Services',
+    props<{ processGroupId: string }>()
+);
+
+export const disableAllControllerServicesSuccess = createAction(
+    '[Connector Canvas] Disable All Controller Services Success',
+    props<{ processGroupId: string }>()
+);
+
+export const disableAllControllerServicesFailure = createAction(
+    '[Connector Canvas] Disable All Controller Services Failure',
+    props<{ processGroupId: string; error: string }>()
 );

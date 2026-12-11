@@ -18,7 +18,6 @@
 import { createAction, props } from '@ngrx/store';
 import {
     CenterComponentRequest,
-    ChangeColorRequest,
     ChangeVersionDialogRequest,
     ComponentEntity,
     ConfirmStopVersionControlRequest,
@@ -70,6 +69,7 @@ import {
     ViewComponentConnectionsRequest
 } from './index';
 import {
+    ChangeColorRequest,
     ClearBulletinsForGroupRequest,
     ClearBulletinsForGroupResponse,
     CreateComponentRequest,

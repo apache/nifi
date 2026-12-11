@@ -19,16 +19,12 @@
 
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Dimensions, PasteRequest, PasteRequestContext, PasteRequestEntity } from '../../../state/flow-shared';
-import { Observable } from 'rxjs';
-import { ClusterConnectionService } from '../../../service/cluster-connection.service';
-import { Position } from '@nifi/shared';
-import { CanvasView } from './canvas-view.service';
-import { CopyRequestContext, CopyResponseEntity, PasteRequestStrategy } from '../../../state/copy';
-import { Store } from '@ngrx/store';
-import { NiFiState } from '../../../state';
-import { selectCurrentProcessGroupId } from '../state/flow/flow.selectors';
-import * as d3 from 'd3';
+import { Dimensions, PasteRequest, PasteRequestContext, PasteRequestEntity } from '../../state/flow-shared';
+import { defer, Observable } from 'rxjs';
+import { ClusterConnectionService } from '../cluster-connection.service';
+import { Position, safeApiPath } from '@nifi/shared';
+import { CopyRequestContext, CopyResponseEntity, PasteRequestStrategy } from '../../state/copy';
+import { CanvasViewport } from '../../ui/common/canvas/canvas-viewport';
 
 @Injectable({
     providedIn: 'root'
@@ -36,33 +32,34 @@ import * as d3 from 'd3';
 export class CopyPasteService {
     private httpClient = inject(HttpClient);
     private clusterConnectionService = inject(ClusterConnectionService);
-    private canvasView = inject(CanvasView);
-    private store = inject<Store<NiFiState>>(Store);
 
     private static readonly API: string = '../nifi-api';
-    currentProcessGroupId = this.store.selectSignal(selectCurrentProcessGroupId);
 
     copy(copyRequest: CopyRequestContext): Observable<CopyResponseEntity> {
-        return this.httpClient.post(
-            `${CopyPasteService.API}/process-groups/${copyRequest.processGroupId}/copy`,
-            copyRequest.copyRequestEntity
-        ) as Observable<CopyResponseEntity>;
-    }
-
-    paste(pasteRequest: PasteRequestContext): Observable<any> {
-        const payload: PasteRequestEntity = {
-            ...pasteRequest.pasteRequest,
-            disconnectedNodeAcknowledged: this.clusterConnectionService.isDisconnectionAcknowledged()
-        };
-        return this.httpClient.put(
-            `${CopyPasteService.API}/process-groups/${pasteRequest.processGroupId}/paste`,
-            payload
+        return defer(() =>
+            this.httpClient.post<CopyResponseEntity>(
+                `${CopyPasteService.API}/process-groups/${safeApiPath(copyRequest.processGroupId)}/copy`,
+                copyRequest.copyRequestEntity
+            )
         );
     }
 
-    public isCopiedContentInView(copyResponse: CopyResponseEntity): boolean {
+    paste(pasteRequest: PasteRequestContext): Observable<any> {
+        return defer(() => {
+            const payload: PasteRequestEntity = {
+                ...pasteRequest.pasteRequest,
+                disconnectedNodeAcknowledged: this.clusterConnectionService.isDisconnectionAcknowledged()
+            };
+            return this.httpClient.put(
+                `${CopyPasteService.API}/process-groups/${safeApiPath(pasteRequest.processGroupId)}/paste`,
+                payload
+            );
+        });
+    }
+
+    public isCopiedContentInView(copyResponse: CopyResponseEntity, viewport: CanvasViewport): boolean {
         const bbox = this.calculateBoundingBoxForCopiedContent(copyResponse);
-        return this.canvasView.isBoundingBoxInViewport(bbox, false);
+        return viewport.isBoundingBoxInViewport(bbox, false);
     }
 
     /**
@@ -70,7 +67,6 @@ export class CopyPasteService {
      * part of those components are still visible on canvas
      * @param copyResponse
      * @param pasteIncrement how many times the content has been pasted already. used to determine the overall offset.
-     * @private
      */
     public toOffsetPasteRequest(copyResponse: CopyResponseEntity, pasteIncrement = 0): PasteRequest {
         const offset = 25;
@@ -101,19 +97,19 @@ export class CopyPasteService {
      * Use when it isn't known if the copied content is still visible on the screen (possibly a different pg or browser tab),
      * or it is known to be off-screen.
      * @param copyResponse
-     * @private
+     * @param viewport the canvas the content is pasted into
      */
-    public toCenteredPasteRequest(copyResponse: CopyResponseEntity): PasteRequest {
+    public toCenteredPasteRequest(copyResponse: CopyResponseEntity, viewport: CanvasViewport): PasteRequest {
         const paste: PasteRequest = {
             copyResponse: this.cloneCopyResponseEntity(copyResponse),
             strategy: PasteRequestStrategy.CENTER_ON_CANVAS
         };
 
         // get center of canvas
-        const canvasBBox = this.canvasView.getCanvasBoundingClientRect();
+        const canvasBBox = viewport.getCanvasBoundingClientRect();
         if (canvasBBox) {
             // Get the normalized center of the canvas to later compare with the center of the items being pasted
-            const canvasCenterNormalized = this.canvasView.getCanvasPosition({
+            const canvasCenterNormalized = viewport.getCanvasPosition({
                 x: canvasBBox.width / 2 + canvasBBox.left,
                 y: canvasBBox.height / 2 + canvasBBox.top
             });
@@ -134,7 +130,7 @@ export class CopyPasteService {
                 };
 
                 // try to detect if the proposed paste content has already been pasted and might overlap
-                const offset = this.calculateOffsetForCenterPaste(paste.copyResponse, centerOffset);
+                const offset = this.calculateOffsetForCenterPaste(paste.copyResponse, centerOffset, viewport);
 
                 // offset all items (and bends) by the diff of the centers
                 Object.values(paste.copyResponse)
@@ -161,7 +157,7 @@ export class CopyPasteService {
                     y: copiedBBox.y + centerOffset.y
                 };
 
-                const willItFit = this.canvasView.isBoundingBoxInViewport(paste.bbox, true);
+                const willItFit = viewport.isBoundingBoxInViewport(paste.bbox, true);
                 if (!willItFit) {
                     paste.fitToScreen = true;
                     const scale = Math.min(canvasBBox.width / copiedBBox.width, canvasBBox.height / copiedBBox.height);
@@ -172,9 +168,13 @@ export class CopyPasteService {
         return paste;
     }
 
-    private calculateOffsetForCenterPaste(proposedPaste: CopyResponseEntity, centerOffset: Position): number {
-        // get the positions of things already on the screen
-        const existingPositions = this.getAllComponentPositions();
+    private calculateOffsetForCenterPaste(
+        proposedPaste: CopyResponseEntity,
+        centerOffset: Position,
+        viewport: CanvasViewport
+    ): number {
+        // get the positions of things already on the canvas being pasted into
+        const existingPositions = viewport.getRenderedComponentPositions();
         const offsetIncrement = 25;
         const buffer = 4;
         let offset = 0;
@@ -214,17 +214,6 @@ export class CopyPasteService {
             }
         }
         return offset;
-    }
-
-    private getAllComponentPositions() {
-        const positions: Position[] = [];
-        const selectionBoundingBox = this.canvasView.getCanvasBoundingClientRect();
-        if (selectionBoundingBox) {
-            d3.selectAll('g.component').each((d: any) => {
-                positions.push(d.position);
-            });
-        }
-        return positions;
     }
 
     private cloneCopyResponseEntity(copyResponse: CopyResponseEntity): CopyResponseEntity {

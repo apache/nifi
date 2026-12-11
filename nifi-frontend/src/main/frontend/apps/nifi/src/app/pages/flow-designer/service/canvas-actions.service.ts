@@ -39,8 +39,12 @@ import {
     stopComponents,
     stopCurrentProcessGroup
 } from '../state/flow/flow.actions';
-import { ChangeColorRequest } from '../state/flow';
-import { DeleteComponentRequest, MoveComponentRequest, SelectedComponent } from '../../../state/flow-shared';
+import {
+    ChangeColorRequest,
+    DeleteComponentRequest,
+    MoveComponentRequest,
+    SelectedComponent
+} from '../../../state/flow-shared';
 import {
     DisableComponentRequest,
     EnableComponentRequest,
@@ -55,7 +59,7 @@ import { CanvasView } from './canvas-view.service';
 import { ComponentType, NiFiCommon } from '@nifi/shared';
 import { Client } from '../../../service/client.service';
 import { CopyRequestContext, CopyRequestEntity, CopyResponseEntity } from '../../../state/copy';
-import { CopyPasteService } from './copy-paste.service';
+import { CopyPasteService } from '../../../service/flow/copy-paste.service';
 import { firstValueFrom } from 'rxjs';
 import { selectCurrentProcessGroupId } from '../state/flow/flow.selectors';
 import { snackBarError } from '../../../state/error/error.actions';

@@ -41,6 +41,12 @@ import { selectCurrentUser } from '../../../../state/current-user/current-user.s
 import { ConnectorGraphControls } from './graph-controls/connector-graph-controls.component';
 import { ContextErrorBanner } from '../../../../ui/common/context-error-banner/context-error-banner.component';
 import { ErrorContextKey } from '../../../../state/error';
+import { addBannerError } from '../../../../state/error/error.actions';
+import {
+    ConnectorCanvasViewport,
+    ConnectorCanvasViewportService
+} from '../../service/connector-canvas-viewport.service';
+import { ConnectorCanvasCommands } from './connector-canvas-commands.service';
 import { Storage } from '@nifi/shared';
 import { setConfiguration } from '../../../../state/canvas-ui/canvas-ui.actions';
 import * as ConnectorCanvasSelectors from '../../state/connector-canvas/connector-canvas.selectors';
@@ -70,6 +76,7 @@ import {
     createConnectionSuccess,
     deleteSelectedComponents,
     deleteSelectedComponentsSuccess,
+    pasteFromClipboard,
     editConnectionDialogClosed,
     openReconnectConnectionDialog,
     updateConnectionDestination,
@@ -314,6 +321,7 @@ interface SetupOptions {
     connectorState?: string;
     canvasPermissions?: { canRead: boolean; canWrite: boolean } | null;
     selection?: unknown[];
+    allComponentReferences?: { id: string; componentType: ComponentType }[];
 }
 
 const DEFAULT_CONNECTOR_ID = 'connector-1';
@@ -361,6 +369,10 @@ function buildMockSelectors(options: SetupOptions = {}) {
         { selector: ConnectorCanvasSelectors.selectBreadcrumbs, value: null },
         { selector: ConnectorCanvasSelectors.selectProcessGroupRevision, value: null },
         { selector: ConnectorCanvasSelectors.selectConnectorCanvasSelectedComponents, value: options.selection ?? [] },
+        {
+            selector: ConnectorCanvasSelectors.selectAllComponentReferences,
+            value: options.allComponentReferences ?? []
+        },
         {
             selector: ConnectorCanvasSelectors.selectConnectorCanvasPermissions,
             value: options.canvasPermissions ?? null
@@ -489,7 +501,10 @@ function setup(options: SetupOptions = {}, storageOverride?: ReturnType<typeof c
     return createConnectorCanvasFixture(storage);
 }
 
-function dispatchWindowKeydown(key: string, modifiers: { ctrlKey?: boolean; metaKey?: boolean } = {}) {
+function dispatchWindowKeydown(
+    key: string,
+    modifiers: { ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean } = {}
+) {
     const event = new KeyboardEvent('keydown', { key, bubbles: true, ...modifiers });
     Object.defineProperty(event, 'target', { value: document.body, configurable: true });
     window.dispatchEvent(event);
@@ -1171,8 +1186,11 @@ describe('ConnectorCanvasComponent', () => {
                     'Controller Services',
                     'Start',
                     'Stop',
+                    'Stop Sources',
                     'Enable',
                     'Disable',
+                    'Enable All Controller Services',
+                    'Disable All Controller Services',
                     'View Status History',
                     'Clear Bulletins',
                     'Download Flow Definition',
@@ -1200,23 +1218,35 @@ describe('ConnectorCanvasComponent', () => {
                     'Enter Group',
                     'Start',
                     'Stop',
+                    'Stop Sources',
                     'Run Once',
                     'Terminate',
                     'Enable',
                     'Disable',
                     'Enable Transmission',
                     'Disable Transmission',
+                    'Enable All Controller Services',
+                    'Disable All Controller Services',
                     'View Data Provenance',
                     'View Status History',
                     'View State',
                     'List Queue',
+                    'View Documentation',
                     'Refresh Remote',
                     'Remote Ports',
+                    'Change Version',
+                    'Go To Source',
+                    'Go To Destination',
                     'Align',
+                    'Bring To Front',
                     'Center In View',
+                    'Change Color',
                     'Clear Bulletins',
                     'Go To',
+                    'Move To Parent Group',
+                    'Group',
                     'Download Flow Definition',
+                    'Copy',
                     'Empty Queue',
                     'Empty All Queues',
                     'Delete'
@@ -1399,7 +1429,7 @@ describe('ConnectorCanvasComponent', () => {
             }));
 
             it('should show Empty All Queues when a process group context is loaded', fakeAsync(() => {
-                const { fixture, component } = setup();
+                const { fixture, component } = setup({ connectorState: 'TROUBLESHOOTING' });
                 fixture.detectChanges();
                 tick();
 
@@ -1825,7 +1855,7 @@ describe('ConnectorCanvasComponent', () => {
             }));
 
             it('should show Empty Queue for a single Connection selection', fakeAsync(() => {
-                const { fixture, component } = setup();
+                const { fixture, component } = setup({ connectorState: 'TROUBLESHOOTING' });
                 fixture.detectChanges();
                 tick();
 
@@ -1835,6 +1865,37 @@ describe('ConnectorCanvasComponent', () => {
 
                 expect(emptyQueue).toBeDefined();
                 expect(emptyQueue!.condition!(null)).toBe(true);
+            }));
+
+            it.each([
+                { label: 'Empty Queue', componentType: ComponentType.Connection },
+                { label: 'Empty All Queues', componentType: ComponentType.ProcessGroup }
+            ])('should hide $label outside troubleshooting', ({ label, componentType }) =>
+                fakeAsync(() => {
+                    const { fixture, component } = setup({ connectorState: 'STOPPED' });
+                    fixture.detectChanges();
+                    tick();
+
+                    component.onContextMenuOpened(buildComponentContext(componentType, 'component-1', 1));
+                    const menu = component.contextMenu.getMenu('root')!;
+                    const item = menu.menuItems.find((i) => i.text === label);
+
+                    expect(item).toBeDefined();
+                    expect(item!.condition!(null)).toBe(false);
+                })()
+            );
+
+            it('should hide Empty All Queues on the canvas outside troubleshooting', fakeAsync(() => {
+                const { fixture, component } = setup({ connectorState: 'STOPPED' });
+                fixture.detectChanges();
+                tick();
+
+                component.onContextMenuOpened(buildCanvasContext());
+                const menu = component.contextMenu.getMenu('root')!;
+                const emptyAll = menu.menuItems.find((i) => i.text === 'Empty All Queues');
+
+                expect(emptyAll).toBeDefined();
+                expect(emptyAll!.condition!(null)).toBe(false);
             }));
 
             it('should hide Empty Queue for non-Connection types', fakeAsync(() => {
@@ -1851,7 +1912,7 @@ describe('ConnectorCanvasComponent', () => {
             }));
 
             it('should show Empty All Queues for a single ProcessGroup selection', fakeAsync(() => {
-                const { fixture, component } = setup();
+                const { fixture, component } = setup({ connectorState: 'TROUBLESHOOTING' });
                 fixture.detectChanges();
                 tick();
 
@@ -2063,7 +2124,7 @@ describe('ConnectorCanvasComponent', () => {
 
         describe('viewProcessorStateAction', () => {
             it('should dispatch getComponentStateAndOpenDialog with connectorId', fakeAsync(() => {
-                const { fixture, component, dispatchSpy } = setup();
+                const { fixture, component, dispatchSpy } = setup({ connectorState: 'TROUBLESHOOTING' });
                 fixture.detectChanges();
                 tick();
                 dispatchSpy.mockClear();
@@ -2083,6 +2144,33 @@ describe('ConnectorCanvasComponent', () => {
                             componentId: 'proc-1',
                             componentType: ComponentType.Processor,
                             canClear: true,
+                            connectorId: DEFAULT_CONNECTOR_ID
+                        }
+                    })
+                );
+            }));
+
+            it('should set canClear to false outside troubleshooting', fakeAsync(() => {
+                const { fixture, component, dispatchSpy } = setup({ connectorState: 'STOPPED' });
+                fixture.detectChanges();
+                tick();
+                dispatchSpy.mockClear();
+
+                const processorEntity = {
+                    id: 'proc-1',
+                    component: { name: 'My Processor', persistsState: true },
+                    status: { aggregateSnapshot: { runStatus: 'Stopped', activeThreadCount: 0 } }
+                };
+
+                component.viewProcessorStateAction(processorEntity);
+
+                expect(dispatchSpy).toHaveBeenCalledWith(
+                    getComponentStateAndOpenDialog({
+                        request: {
+                            componentName: 'My Processor',
+                            componentId: 'proc-1',
+                            componentType: ComponentType.Processor,
+                            canClear: false,
                             connectorId: DEFAULT_CONNECTOR_ID
                         }
                     })
@@ -2144,7 +2232,7 @@ describe('ConnectorCanvasComponent', () => {
             }));
 
             it('should set canClear to true when status data is missing', fakeAsync(() => {
-                const { fixture, component, dispatchSpy } = setup();
+                const { fixture, component, dispatchSpy } = setup({ connectorState: 'TROUBLESHOOTING' });
                 fixture.detectChanges();
                 tick();
                 dispatchSpy.mockClear();
@@ -2172,7 +2260,7 @@ describe('ConnectorCanvasComponent', () => {
             }));
 
             it('should set canClear to true when processor is disabled', fakeAsync(() => {
-                const { fixture, component, dispatchSpy } = setup();
+                const { fixture, component, dispatchSpy } = setup({ connectorState: 'TROUBLESHOOTING' });
                 fixture.detectChanges();
                 tick();
                 dispatchSpy.mockClear();
@@ -2199,7 +2287,7 @@ describe('ConnectorCanvasComponent', () => {
             }));
 
             it('should set canClear to true when processor is invalid', fakeAsync(() => {
-                const { fixture, component, dispatchSpy } = setup();
+                const { fixture, component, dispatchSpy } = setup({ connectorState: 'TROUBLESHOOTING' });
                 fixture.detectChanges();
                 tick();
                 dispatchSpy.mockClear();
@@ -2520,7 +2608,8 @@ describe('ConnectorCanvasComponent', () => {
                     processors: [],
                     connections: [],
                     reconciliationSnapshot: { addedCache: [], removedCache: [] },
-                    connectedStateChanged: false
+                    connectedStateChanged: false,
+                    resolvedExecutionEngine: null
                 })
             );
 
@@ -3402,5 +3491,258 @@ describe('ConnectorCanvasComponent', () => {
                 expect.objectContaining({ type: deleteSelectedComponents.type })
             );
         }));
+
+        describe('copy, paste, and select all shortcuts', () => {
+            const copyableProcessor = {
+                ...writableProcessor,
+                entity: { ...writableProcessor.entity, position: { x: 100, y: 200 } }
+            };
+
+            beforeEach(() => {
+                vi.stubGlobal('isSecureContext', true);
+                vi.stubGlobal('ClipboardItem', class {});
+            });
+
+            afterEach(() => {
+                vi.unstubAllGlobals();
+            });
+
+            function commandsOf(fixture: ComponentFixture<ConnectorCanvasComponent>) {
+                return fixture.debugElement.injector.get(ConnectorCanvasCommands);
+            }
+
+            function mountCanvas() {
+                TestBed.inject(ConnectorCanvasViewportService).attach({} as ConnectorCanvasViewport);
+            }
+
+            function dispatchWindowPaste(text: string) {
+                const event = new Event('paste', { bubbles: true, cancelable: true });
+                Object.defineProperty(event, 'target', { value: document.body, configurable: true });
+                Object.defineProperty(event, 'clipboardData', {
+                    value: { getData: (type: string) => (type === 'text/plain' ? text : '') }
+                });
+                window.dispatchEvent(event);
+            }
+
+            it.each([{ ctrlKey: true }, { metaKey: true }])('copies the selection on C with %o', (modifier) =>
+                fakeAsync(() => {
+                    const { fixture } = setup({ ...editable, selection: [copyableProcessor] });
+                    fixture.detectChanges();
+                    tick();
+                    const copy = vi.spyOn(commandsOf(fixture), 'copy').mockImplementation(() => undefined);
+
+                    dispatchWindowKeydown('c', modifier);
+
+                    expect(copy).toHaveBeenCalledWith([copyableProcessor]);
+                })()
+            );
+
+            it('keeps the native copy while text is selected', fakeAsync(() => {
+                const { fixture } = setup({ ...editable, selection: [copyableProcessor] });
+                fixture.detectChanges();
+                tick();
+                const copy = vi.spyOn(commandsOf(fixture), 'copy').mockImplementation(() => undefined);
+                const getSelection = vi
+                    .spyOn(window, 'getSelection')
+                    .mockReturnValue({ toString: () => 'selected text' } as Selection);
+
+                dispatchWindowKeydown('c', { ctrlKey: true });
+
+                expect(copy).not.toHaveBeenCalled();
+                getSelection.mockRestore();
+            }));
+
+            it('copies while troubleshooting when the process group is not writable', fakeAsync(() => {
+                const { fixture } = setup({
+                    ...editable,
+                    canvasPermissions: { canRead: true, canWrite: false },
+                    selection: [copyableProcessor]
+                });
+                fixture.detectChanges();
+                tick();
+                const copy = vi.spyOn(commandsOf(fixture), 'copy').mockImplementation(() => undefined);
+
+                dispatchWindowKeydown('c', { ctrlKey: true });
+
+                expect(copy).toHaveBeenCalledWith([copyableProcessor]);
+            }));
+
+            it('ignores the copy shortcut outside troubleshooting', fakeAsync(() => {
+                const { fixture } = setup({ connectorState: 'STOPPED', selection: [copyableProcessor] });
+                fixture.detectChanges();
+                tick();
+                const copy = vi.spyOn(commandsOf(fixture), 'copy').mockImplementation(() => undefined);
+
+                dispatchWindowKeydown('c', { ctrlKey: true });
+
+                expect(copy).not.toHaveBeenCalled();
+            }));
+
+            it('pastes copied canvas content', fakeAsync(() => {
+                const { fixture, dispatchSpy } = setup(editable);
+                fixture.detectChanges();
+                tick();
+                mountCanvas();
+                const copyResponse = { id: 'copy-1', processors: [{ id: 'proc-1' }] };
+
+                dispatchWindowPaste(JSON.stringify(copyResponse));
+
+                expect(dispatchSpy).toHaveBeenCalledWith(pasteFromClipboard({ request: copyResponse }));
+            }));
+
+            it('ignores pasting before the canvas is mounted', fakeAsync(() => {
+                const { fixture, dispatchSpy } = setup(editable);
+                fixture.detectChanges();
+                tick();
+
+                dispatchWindowPaste(JSON.stringify({ id: 'copy-1', processors: [{ id: 'proc-1' }] }));
+
+                expect(dispatchSpy).not.toHaveBeenCalledWith(
+                    expect.objectContaining({ type: pasteFromClipboard.type })
+                );
+            }));
+
+            it('shows a banner error for clipboard content that cannot be pasted', fakeAsync(() => {
+                const { fixture, dispatchSpy } = setup(editable);
+                fixture.detectChanges();
+                tick();
+                mountCanvas();
+
+                dispatchWindowPaste('not canvas content');
+
+                expect(dispatchSpy).toHaveBeenCalledWith(
+                    addBannerError({
+                        errorContext: {
+                            errors: ['Cannot paste: incompatible format'],
+                            context: ErrorContextKey.CONNECTOR_CANVAS
+                        }
+                    })
+                );
+            }));
+
+            it('ignores pasting when the canvas is not editable', fakeAsync(() => {
+                const { fixture, dispatchSpy } = setup({ connectorState: 'STOPPED' });
+                fixture.detectChanges();
+                tick();
+
+                dispatchWindowPaste(JSON.stringify({ id: 'copy-1', processors: [{ id: 'proc-1' }] }));
+
+                expect(dispatchSpy).not.toHaveBeenCalledWith(
+                    expect.objectContaining({ type: pasteFromClipboard.type })
+                );
+            }));
+
+            const allComponentReferences = [
+                { id: 'proc-1', componentType: ComponentType.Processor },
+                { id: 'label-1', componentType: ComponentType.Label }
+            ];
+
+            it.each<[string, SetupOptions]>([
+                ['while troubleshooting', editable],
+                ['outside troubleshooting', { connectorState: 'STOPPED' }],
+                [
+                    'when the process group is not writable',
+                    { ...editable, canvasPermissions: { canRead: true, canWrite: false } }
+                ]
+            ])('selects every component on A %s', (_description, options) =>
+                fakeAsync(() => {
+                    const { fixture, dispatchSpy } = setup({ ...options, allComponentReferences });
+                    fixture.detectChanges();
+                    tick();
+
+                    dispatchWindowKeydown('a', { ctrlKey: true });
+
+                    expect(dispatchSpy).toHaveBeenCalledWith(
+                        selectComponents({ request: { components: allComponentReferences } })
+                    );
+                })()
+            );
+
+            it('ignores the select all shortcut while a dialog is open', fakeAsync(() => {
+                const { fixture, dispatchSpy } = setup({ ...editable, allComponentReferences });
+                fixture.detectChanges();
+                tick();
+                const dialog = TestBed.inject(MatDialog);
+                dialog.open(MockBlockingDialogComponent);
+
+                dispatchWindowKeydown('a', { ctrlKey: true });
+
+                expect(dispatchSpy).not.toHaveBeenCalledWith(expect.objectContaining({ type: selectComponents.type }));
+                dialog.closeAll();
+            }));
+
+            it('attaches the canvas as the copy and paste viewport until destroyed', () => {
+                const { fixture, component } = setup(editable);
+                fixture.detectChanges();
+                const canvas = getCanvasMock(fixture);
+                attachCanvasMock(component, canvas);
+                const viewportService = TestBed.inject(ConnectorCanvasViewportService);
+
+                component.onCanvasInitialized();
+                expect(viewportService.get()).toBe(canvas);
+
+                fixture.destroy();
+                expect(viewportService.get()).toBeNull();
+            });
+        });
+
+        describe('arrow nudge', () => {
+            const positionedProcessor = {
+                ...writableProcessor,
+                entity: { ...writableProcessor.entity, position: { x: 100, y: 200 } }
+            };
+
+            it.each([
+                ['ArrowRight', {}, { x: 108, y: 200 }, { x: 8, y: 0 }],
+                ['ArrowUp', { shiftKey: true }, { x: 100, y: 199 }, { x: 0, y: -1 }]
+            ])('moves the selection on %s %o', (key, modifiers, position, delta) =>
+                fakeAsync(() => {
+                    const { fixture, dispatchSpy } = setup({ ...editable, selection: [positionedProcessor] });
+                    fixture.detectChanges();
+                    tick();
+
+                    dispatchWindowKeydown(key, modifiers);
+
+                    expect(dispatchSpy).toHaveBeenCalledWith(
+                        updateComponentPositionsBulk({
+                            processGroupId: DEFAULT_PROCESS_GROUP_ID,
+                            updates: [
+                                {
+                                    componentId: 'proc-1',
+                                    componentType: ComponentType.Processor,
+                                    revision: expect.objectContaining({ version: 2 }),
+                                    position
+                                }
+                            ],
+                            delta
+                        })
+                    );
+                })()
+            );
+
+            it.each([
+                [
+                    'a selected component is not writable',
+                    editable,
+                    {
+                        ...positionedProcessor,
+                        entity: { ...positionedProcessor.entity, permissions: { canRead: true, canWrite: false } }
+                    }
+                ],
+                ['the canvas is not editable', { connectorState: 'STOPPED' }, positionedProcessor]
+            ])('ignores arrow keys when %s', (_description, options, selected) =>
+                fakeAsync(() => {
+                    const { fixture, dispatchSpy } = setup({ ...options, selection: [selected] });
+                    fixture.detectChanges();
+                    tick();
+
+                    dispatchWindowKeydown('ArrowLeft');
+
+                    expect(dispatchSpy).not.toHaveBeenCalledWith(
+                        expect.objectContaining({ type: updateComponentPositionsBulk.type })
+                    );
+                })()
+            );
+        });
     });
 });

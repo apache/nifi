@@ -108,6 +108,7 @@ import {
 import { ConnectionReconnectContext } from './layers/render-context.types';
 import { DragUtils } from './utils/drag.utils';
 import { ViewportRect } from './utils/visibility.utils';
+import { BoundingBox, CanvasViewport } from './canvas-viewport';
 
 /**
  * Interface for viewport transform storage
@@ -179,7 +180,7 @@ interface ComponentDragStateCarrier {
     templateUrl: './canvas.component.html',
     styleUrls: ['./canvas.component.scss']
 })
-export class CanvasComponent implements OnInit, AfterViewInit, OnDestroy {
+export class CanvasComponent implements OnInit, AfterViewInit, OnDestroy, CanvasViewport {
     private static readonly VIEW_PREFIX: string = 'nifi-view-';
     private static readonly STORAGE_MILLIS_PER_DAY = 86400000;
 
@@ -1201,6 +1202,92 @@ export class CanvasComponent implements OnInit, AfterViewInit, OnDestroy {
             return null;
         }
         return canvasElement.getBoundingClientRect();
+    }
+
+    /**
+     * Whether a canvas-space bounding box is visible at the current pan and zoom. Uses the same math
+     * as the Flow Designer's `CanvasView.isBoundingBoxInViewport` so paste positioning behaves the
+     * same on both canvases.
+     */
+    public isBoundingBoxInViewport(bbox: BoundingBox, strict: boolean): boolean {
+        const canvasElement = this.elementRef?.nativeElement;
+        if (!canvasElement) {
+            return false;
+        }
+
+        const transform = this.getTransform();
+        const scale = transform.scale;
+        const screenWidth = canvasElement.offsetWidth / scale;
+        const screenHeight = canvasElement.offsetHeight / scale;
+        const screenLeft = -transform.translate.x / scale;
+        const screenTop = -transform.translate.y / scale;
+        const screenRight = screenLeft + screenWidth;
+        const screenBottom = screenTop + screenHeight;
+
+        const left = Math.ceil(bbox.x);
+        const right = Math.floor(bbox.x + bbox.width);
+        const top = Math.ceil(bbox.y);
+        const bottom = Math.floor(bbox.y + bbox.height);
+
+        if (strict) {
+            return !(left < screenLeft || right > screenRight || top < screenTop || bottom > screenBottom);
+        }
+        return (
+            ((left > screenLeft && left < screenRight) || (right < screenRight && right > screenLeft)) &&
+            ((top > screenTop && top < screenBottom) || (bottom < screenBottom && bottom > screenTop))
+        );
+    }
+
+    /**
+     * The canvas-space positions of the components rendered on this canvas. The lookup is scoped to
+     * this component's host element so other mounted canvases are not included.
+     */
+    public getRenderedComponentPositions(): Position[] {
+        const canvasElement = this.elementRef?.nativeElement;
+        if (!canvasElement) {
+            return [];
+        }
+
+        const positions: Position[] = [];
+        d3.select(canvasElement)
+            .selectAll<SVGGElement, { entity?: { position?: Position } }>('g.component')
+            .each((d) => {
+                const position = d?.entity?.position;
+                if (position) {
+                    positions.push({ x: position.x, y: position.y });
+                }
+            });
+        return positions;
+    }
+
+    /**
+     * Copy sessions originated by this canvas instance, keyed by `CopyResponseEntity.id`. Cleared when
+     * the component is destroyed.
+     */
+    private ownCopySessions = new Map<string, { processGroupId: string; pasteCount: number }>();
+
+    /**
+     * Records a copy made from this canvas so a later paste into the same Process Group is offset
+     * from the original components instead of centered. The host page performs the copy request and
+     * clipboard write; this canvas only tracks provenance.
+     */
+    public registerOwnCopySession(copyResponseId: string, processGroupId: string): void {
+        this.ownCopySessions.set(copyResponseId, { processGroupId, pasteCount: 0 });
+    }
+
+    public getOwnCopySessionPasteCount(copyResponseId: string, processGroupId: string): number | null {
+        const session = this.ownCopySessions.get(copyResponseId);
+        if (!session || session.processGroupId !== processGroupId) {
+            return null;
+        }
+        return session.pasteCount;
+    }
+
+    public recordOffsetPaste(copyResponseId: string): void {
+        const session = this.ownCopySessions.get(copyResponseId);
+        if (session) {
+            session.pasteCount += 1;
+        }
     }
 
     /**
