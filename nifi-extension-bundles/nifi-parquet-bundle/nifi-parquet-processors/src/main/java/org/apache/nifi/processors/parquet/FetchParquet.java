@@ -60,7 +60,7 @@ import java.util.Optional;
 @ReadsAttributes({
         @ReadsAttribute(
                 attribute = ParquetAttribute.RECORD_OFFSET,
-                description = "Gets the index of first record in the input."
+                description = "Gets the index of the first record in the input."
         ),
         @ReadsAttribute(
                 attribute = ParquetAttribute.RECORD_COUNT,

@@ -97,7 +97,7 @@ import static org.apache.nifi.jms.processors.ioconcept.reader.record.ProvenanceE
         + " short, integer, long, float, double, and string (which is the default).")
 })
 @DynamicProperty(name = "The name of a Connection Factory configuration property.", value = "The value of a given Connection Factory configuration property.",
-        description = "Additional configuration property for the Connection Factory. It can be used when the Connection Factory is being configured via the 'JNDI *' or the 'JMS *'" +
+        description = "Additional configuration property for the Connection Factory. It can be used when the Connection Factory is being configured via the 'JNDI *' or the 'JMS *' " +
                 "properties of the processor. For more information, see the Additional Details page.",
         expressionLanguageScope = ExpressionLanguageScope.ENVIRONMENT)
 @SeeAlso(value = { ConsumeJMS.class, JMSConnectionFactoryProvider.class })

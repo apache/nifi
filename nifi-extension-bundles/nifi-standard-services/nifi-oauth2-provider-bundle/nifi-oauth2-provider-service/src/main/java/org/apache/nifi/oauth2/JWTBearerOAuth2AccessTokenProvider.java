@@ -239,7 +239,7 @@ public class JWTBearerOAuth2AccessTokenProvider extends AbstractControllerServic
 
     static final PropertyDescriptor SSL_CONTEXT_PROVIDER = new PropertyDescriptor.Builder()
             .name("SSL Context Service")
-            .description("An instance of SSLContextProvider configured with a certificate that will be used to set the x5t header. Must be using RSA algorithm.")
+            .description("An instance of SSLContextProvider configured with a certificate that will be used to set the x5t header. The certificate must use the RSA algorithm.")
             .required(true)
             .dependsOn(HEADER_X5T, "true")
             .identifiesControllerService(SSLContextProvider.class)

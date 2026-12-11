@@ -41,8 +41,8 @@ import java.util.List;
 import java.util.Map;
 
 @Tags({"file", "resource"})
-@CapabilityDescription("Provides a file resource for other components. The file needs to be available locally by Nifi (e.g. local disk or mounted storage). " +
-        "NiFi needs to have read permission to the file.")
+@CapabilityDescription("Provides a file resource for other components. The file needs to be available locally to NiFi (e.g. on a local disk or in mounted storage). " +
+        "NiFi needs to have permission to read the file.")
 
 public class StandardFileResourceService extends AbstractControllerService implements FileResourceService {
 
