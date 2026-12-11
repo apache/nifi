@@ -2572,13 +2572,22 @@ public class StandardProcessSessionIT {
         session.commit();
         stateManager.assertStateEquals(Map.of("def", "789", "other", "1", "ghi", "1"), Scope.LOCAL);
 
+        // A whole-state update is not stored if another writer stored state after the session retrieved it, whether once or more than once
+        session.setState(Map.of("session", "1"), Scope.LOCAL);
+        stateManager.setState(Map.of("other", "2"), Scope.LOCAL);
+        session.commit();
+        stateManager.assertStateEquals(Map.of("other", "2"), Scope.LOCAL);
+
+        session.setState(Map.of("session", "2"), Scope.LOCAL);
+        stateManager.setState(Map.of("other", "3"), Scope.LOCAL);
+        stateManager.setState(Map.of("other", "4"), Scope.LOCAL);
+        session.commit();
+        stateManager.assertStateEquals(Map.of("other", "4"), Scope.LOCAL);
+
         // A whole-state update made after a patch sends the whole state
-        clearInvocations(stateManager);
         session.patchState(Map.of("ghi", "1"), Scope.LOCAL);
         session.setState(Map.of("xyz", "1"), Scope.LOCAL);
         session.commit();
-        verify(stateManager).setState(Map.of("xyz", "1"), Scope.LOCAL);
-        verify(stateManager, never()).patchState(any(), any());
         stateManager.assertStateEquals(Map.of("xyz", "1"), Scope.LOCAL);
     }
 
@@ -2689,21 +2698,26 @@ public class StandardProcessSessionIT {
         stateManager.assertStateNotSet();
 
         session.checkpoint();
-        session.setState(Collections.singletonMap("abc", "2"), Scope.LOCAL);
+        assertTrue(session.replaceState(session.getState(Scope.LOCAL), Collections.singletonMap("abc", "2"), Scope.LOCAL));
 
         session.commit();
         stateManager.assertStateEquals("abc", "2", Scope.LOCAL);
 
+        // A whole-state update is not stored if another writer stored state between the session's updates before and after a checkpoint
+        session.setState(Map.of("abc", "3"), Scope.LOCAL);
+        session.checkpoint();
+        stateManager.setState(Map.of("other", "1"), Scope.LOCAL);
+        session.setState(Map.of("abc", "4"), Scope.LOCAL);
+        session.commit();
+        stateManager.assertStateEquals(Map.of("other", "1"), Scope.LOCAL);
+
         // A patch made after a checkpointed whole-state update sends the whole state
         stateManager.reset();
-        clearInvocations(stateManager);
+        stateManager.setState(Map.of("old", "1"), Scope.LOCAL);
         session.setState(Map.of("abc", "1"), Scope.LOCAL);
         session.checkpoint();
         session.patchState(Map.of("def", "2"), Scope.LOCAL);
         session.commit();
-
-        verify(stateManager).setState(Map.of("abc", "1", "def", "2"), Scope.LOCAL);
-        verify(stateManager, never()).patchState(any(), any());
         stateManager.assertStateEquals(Map.of("abc", "1", "def", "2"), Scope.LOCAL);
     }
 
