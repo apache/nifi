@@ -316,6 +316,16 @@ public interface ProcessGroup extends ComponentAuthorizable, Positionable, Versi
     void startOutputPort(Port port);
 
     /**
+     * Runs the given Input or Output Port once and then stops it by calling the provided callback.
+     *
+     * @param port the port to run once
+     * @param stopCallback the callback responsible for stopping the port
+     * @return a Future that is completed once the Port has been scheduled to run
+     * @throws IllegalStateException if the port is not a member of this group, is disabled, or is already running
+     */
+    Future<Void> runPortOnce(Port port, Callable<Future<Void>> stopCallback);
+
+    /**
      * Starts the given Funnel
      *
      * @param funnel to start

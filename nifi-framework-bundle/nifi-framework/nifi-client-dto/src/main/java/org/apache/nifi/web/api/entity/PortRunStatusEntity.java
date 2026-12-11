@@ -25,7 +25,7 @@ import jakarta.xml.bind.annotation.XmlType;
 @XmlType(name = "portRunStatus")
 public class PortRunStatusEntity extends ComponentRunStatusEntity {
 
-    private static final String[] SUPPORTED_STATE = {"RUNNING", "STOPPED", "DISABLED"};
+    private static final String[] SUPPORTED_STATE = {"RUNNING", "STOPPED", "DISABLED", "RUN_ONCE"};
 
     @Override
     protected String[] getSupportedState() {
@@ -37,7 +37,7 @@ public class PortRunStatusEntity extends ComponentRunStatusEntity {
      * @return The run status
      */
     @Schema(description = "The run status of the Port.",
-            allowableValues = {"RUNNING", "STOPPED", "DISABLED"})
+            allowableValues = {"RUNNING", "STOPPED", "DISABLED", "RUN_ONCE"})
     @Override
     public String getState() {
         return super.getState();

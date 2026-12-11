@@ -70,6 +70,13 @@ public abstract class AbstractPortDAO extends ComponentDAO implements PortDAO {
                         verifyDrainAllowsStart(port);
                         port.verifyCanStart();
                         break;
+                    case RUN_ONCE:
+                        if (port instanceof PublicPort) {
+                            throw new IllegalStateException("Port " + port.getIdentifier() + " cannot be run once because it allows remote access");
+                        }
+                        port.getProcessGroup().verifyCanScheduleComponentsIndividually();
+                        port.verifyCanStart();
+                        break;
                     case STOPPED:
                         switch (port.getScheduledState()) {
                             case RUNNING:

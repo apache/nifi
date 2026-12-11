@@ -31,6 +31,13 @@ public interface Port extends Connectable {
      */
     void onSchedulingStart();
 
+    /**
+     * <p>
+     * This method is called just before a Port is scheduled to run a single time, giving the
+     * Port a chance to initialize any resources needed.</p>
+     */
+    void onSchedulingRunOnce();
+
     void disable();
 
     void setPortFunction(PortFunction portFunction);

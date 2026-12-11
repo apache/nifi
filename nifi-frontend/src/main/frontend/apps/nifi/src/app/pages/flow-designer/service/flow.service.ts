@@ -284,13 +284,14 @@ export class FlowService implements PropertyDescriptorRetriever {
     }
 
     runOnce(request: RunOnceRequest): Observable<any> {
+        const path = this.nifiCommon.getComponentTypeApiPath(request.type);
         const startRequest: ComponentRunStatusRequest = {
             revision: request.revision,
             disconnectedNodeAcknowledged: this.clusterConnectionService.isDisconnectionAcknowledged(),
             state: 'RUN_ONCE'
         };
-        // runOnce is only for processors
-        return this.httpClient.put(`${FlowService.API}/processors/${request.id}/run-status`, startRequest);
+        // runOnce is supported for processors and local (non-remote) input and output ports
+        return this.httpClient.put(`${FlowService.API}/${path}/${request.id}/run-status`, startRequest);
     }
 
     enableComponent(request: EnableComponentRequest): Observable<any> {

@@ -1171,6 +1171,7 @@ describe('connectorCanvasReducer', () => {
                 createPopulatedState({ processors: [current] }),
                 ConnectorCanvasActions.runOnceComponentSuccess({
                     componentId: current.id,
+                    componentType: ComponentType.Processor,
                     component: response
                 })
             );
@@ -1178,6 +1179,22 @@ describe('connectorCanvasReducer', () => {
             expect(result.processors[0].component).toBe(current.component);
             expect(result.processors[0].status).toBe(response.status);
             expect(result.processors[0].revision).toBe(response.revision);
+        });
+
+        it('updates the output port after run-once succeeds', () => {
+            const current = makePort('output-1', { portType: 'OUTPUT_PORT', revision: { version: 1 } });
+            const response = makePort('output-1', { portType: 'OUTPUT_PORT', revision: { version: 2 } });
+
+            const result = connectorCanvasReducer(
+                createPopulatedState({ outputPorts: [current] }),
+                ConnectorCanvasActions.runOnceComponentSuccess({
+                    componentId: current.id,
+                    componentType: ComponentType.OutputPort,
+                    component: response
+                })
+            );
+
+            expect(result.outputPorts[0].revision).toBe(response.revision);
         });
     });
 

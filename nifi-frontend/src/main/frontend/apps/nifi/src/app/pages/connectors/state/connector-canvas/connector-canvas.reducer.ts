@@ -654,22 +654,42 @@ export const connectorCanvasReducer = createReducer(
         processGroups: replaceIfCurrentOrNewer(state.processGroups, processGroupId, processGroup)
     })),
 
-    on(
-        ConnectorCanvasActions.runOnceComponentSuccess,
-        ConnectorCanvasActions.terminateComponentThreadsSuccess,
-        (state, { componentId, component }) => ({
-            ...state,
-            processors: state.processors.map((existing) =>
+    on(ConnectorCanvasActions.runOnceComponentSuccess, (state, { componentId, componentType, component }) => {
+        const patch = <E extends { id: string; revision: Revision; status?: unknown }>(collection: E[]): E[] =>
+            collection.map((existing) =>
                 existing.id === componentId && hasCurrentOrNewerRevision(existing.revision, component.revision)
-                    ? {
+                    ? ({
                           ...existing,
                           status: component.status ?? existing.status,
                           revision: component.revision
-                      }
+                      } as E)
                     : existing
-            )
-        })
-    ),
+            );
+
+        switch (componentType) {
+            case ComponentType.Processor:
+                return { ...state, processors: patch(state.processors) };
+            case ComponentType.InputPort:
+                return { ...state, inputPorts: patch(state.inputPorts) };
+            case ComponentType.OutputPort:
+                return { ...state, outputPorts: patch(state.outputPorts) };
+            default:
+                return state;
+        }
+    }),
+
+    on(ConnectorCanvasActions.terminateComponentThreadsSuccess, (state, { componentId, component }) => ({
+        ...state,
+        processors: state.processors.map((existing) =>
+            existing.id === componentId && hasCurrentOrNewerRevision(existing.revision, component.revision)
+                ? {
+                      ...existing,
+                      status: component.status ?? existing.status,
+                      revision: component.revision
+                  }
+                : existing
+        )
+    })),
 
     // The server returns the bulletins remaining after the clear, which replace those held for the component.
     on(ConnectorCanvasActions.clearBulletinsForComponentSuccess, (state, { response }) => {

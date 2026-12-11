@@ -2675,8 +2675,12 @@ export class ConnectorCanvasEffects {
             ofType(ConnectorCanvasActions.runOnceComponent),
             mergeMap(({ request }) =>
                 this.flowService.runOnce(request).pipe(
-                    map((component: ProcessorEntity) =>
-                        ConnectorCanvasActions.runOnceComponentSuccess({ componentId: request.id, component })
+                    map((component: ProcessorEntity | PortEntity) =>
+                        ConnectorCanvasActions.runOnceComponentSuccess({
+                            componentId: request.id,
+                            componentType: request.type,
+                            component
+                        })
                     ),
                     catchError((error: HttpErrorResponse) =>
                         from(

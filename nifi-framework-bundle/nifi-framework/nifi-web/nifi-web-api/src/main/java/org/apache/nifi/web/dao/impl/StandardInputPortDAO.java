@@ -31,6 +31,7 @@ import org.apache.nifi.web.dao.PortDAO;
 import org.springframework.stereotype.Repository;
 
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 
 @Repository
 public class StandardInputPortDAO extends AbstractPortDAO implements PortDAO {
@@ -151,9 +152,15 @@ public class StandardInputPortDAO extends AbstractPortDAO implements PortDAO {
             case RUNNING:
                 processGroup.startInputPort(port);
                 break;
+            case RUN_ONCE:
+                processGroup.runPortOnce(port, () -> {
+                    processGroup.stopInputPort(port);
+                    return CompletableFuture.completedFuture(null);
+                });
+                break;
             case STOPPED:
                 switch (port.getScheduledState()) {
-                    case RUNNING:
+                    case RUNNING, RUN_ONCE:
                         processGroup.stopInputPort(port);
                         break;
                     case DISABLED:

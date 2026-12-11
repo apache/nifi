@@ -383,6 +383,7 @@ export interface FlowState {
 }
 
 export interface RunOnceResponse {
+    type: ComponentType;
     component: ComponentEntity;
 }
 
