@@ -68,8 +68,8 @@ public class ByteRecordBundler {
         final byte[] data = value.getData();
         // Backward-compatibility: DEMARCATOR treats empty bundle content as a tombstone.
         final boolean tombstone = data.length == 0;
-        return new ByteRecord(topicPartition.getTopic(), topicPartition.getPartition(),
-                value.getFirstOffset(), key.getTimestamp(), key.getHeaders(), key.getMessageKey(), data, value.getCount(), tombstone);
+        return new ByteRecord(topicPartition.getTopic(), topicPartition.getPartition(), value.getFirstOffset(), value.getLastOffset(),
+                key.getTimestamp(), key.getHeaders(), key.getMessageKey(), data, value.getCount(), tombstone);
     }
 
     private void update(final Map<BundleKey, BundleValue> bundles, final ByteRecord byteRecord) {

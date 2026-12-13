@@ -19,15 +19,21 @@ package org.apache.nifi.kafka.processors;
 import org.apache.nifi.components.Backlog;
 import org.apache.nifi.components.ConfigVerificationResult;
 import org.apache.nifi.components.ConfigVerificationResult.Outcome;
+import org.apache.nifi.json.JsonRecordSetWriter;
+import org.apache.nifi.json.JsonTreeReader;
 import org.apache.nifi.kafka.processors.consumer.KafkaMetricName;
 import org.apache.nifi.kafka.processors.consumer.ProcessingStrategy;
 import org.apache.nifi.kafka.service.api.KafkaConnectionService;
+import org.apache.nifi.kafka.service.api.common.OffsetSummary;
 import org.apache.nifi.kafka.service.api.common.PartitionState;
 import org.apache.nifi.kafka.service.api.common.TopicPartitionSummary;
 import org.apache.nifi.kafka.service.api.consumer.KafkaConsumerService;
+import org.apache.nifi.kafka.service.api.consumer.PollingSummary;
 import org.apache.nifi.kafka.service.api.record.ByteRecord;
 import org.apache.nifi.kafka.shared.attribute.KafkaFlowFileAttribute;
 import org.apache.nifi.reporting.InitializationException;
+import org.apache.nifi.schema.access.SchemaAccessUtils;
+import org.apache.nifi.schema.inference.SchemaInferenceUtil;
 import org.apache.nifi.serialization.RecordReader;
 import org.apache.nifi.serialization.RecordReaderFactory;
 import org.apache.nifi.util.TestRunner;
@@ -35,6 +41,9 @@ import org.apache.nifi.util.TestRunners;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -45,6 +54,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -108,6 +118,8 @@ class ConsumeKafkaTest {
     private static final String SERVICE_ID = KafkaConnectionService.class.getSimpleName();
 
     private static final String READER_ID = "record-reader";
+
+    private static final String WRITER_ID = "record-writer";
 
     private static final String CONSUMER_GROUP_ID = ConsumeKafkaTest.class.getSimpleName();
 
@@ -442,6 +454,63 @@ class ConsumeKafkaTest {
         assertEquals(originalKafkaBytes, runner.getCounterValue(KafkaMetricName.BYTES_CONSUMED.getMetricName(), firstAttributes));
         assertNotEquals(bundledFlowFileBytes, originalKafkaBytes);
         runner.assertTransferCount(ConsumeKafka.SUCCESS, 1);
+    }
+
+    @ParameterizedTest
+    @EnumSource(ProcessingStrategy.class)
+    public void testOnTriggerCommitsHighestOffsetOfEachPartition(final ProcessingStrategy processingStrategy) throws InitializationException {
+        setConnectionService();
+        configureProcessor();
+        runner.setProperty(ConsumeKafka.PROCESSING_STRATEGY, processingStrategy);
+        runner.setProperty(ConsumeKafka.MESSAGE_DEMARCATOR, RECORD_DEMARCATOR);
+        if (processingStrategy == ProcessingStrategy.RECORD) {
+            configureJsonRecordServices();
+        }
+
+        when(kafkaConnectionService.getBrokerUri()).thenReturn(BROKER_URI);
+        when(kafkaConnectionService.getConsumerService(any())).thenReturn(kafkaConsumerService);
+
+        final List<ByteRecord> records = new ArrayList<>();
+        for (long offset = 0; offset <= 5; offset++) {
+            records.add(createJsonRecord(FIRST_PARTITION, offset));
+        }
+
+        for (long offset = 20; offset <= 22; offset++) {
+            records.add(createJsonRecord(SECOND_PARTITION, offset));
+        }
+
+        when(kafkaConsumerService.poll(any(Duration.class))).thenReturn(records).thenReturn(List.of());
+
+        runner.run();
+
+        final ArgumentCaptor<PollingSummary> pollingSummaryCaptor = ArgumentCaptor.forClass(PollingSummary.class);
+        verify(kafkaConsumerService).commit(pollingSummaryCaptor.capture());
+        final Map<Integer, Long> highestOffsets = new HashMap<>();
+        for (final Map.Entry<TopicPartitionSummary, OffsetSummary> entry : pollingSummaryCaptor.getValue().getOffsets().entrySet()) {
+            highestOffsets.put(entry.getKey().getPartition(), entry.getValue().getOffset());
+        }
+
+        assertEquals(Map.of(FIRST_PARTITION, 5L, SECOND_PARTITION, 22L), highestOffsets);
+    }
+
+    private static ByteRecord createJsonRecord(final int partition, final long offset) {
+        final byte[] value = ("{\"offset\":" + offset + "}").getBytes(StandardCharsets.UTF_8);
+        return new ByteRecord(TEST_TOPIC_NAME, partition, offset, 0L, new ArrayList<>(), null, value, 1, false);
+    }
+
+    private void configureJsonRecordServices() throws InitializationException {
+        final JsonTreeReader reader = new JsonTreeReader();
+        runner.addControllerService(READER_ID, reader);
+        runner.setProperty(reader, SchemaAccessUtils.SCHEMA_ACCESS_STRATEGY, SchemaInferenceUtil.INFER_SCHEMA);
+        runner.enableControllerService(reader);
+
+        final JsonRecordSetWriter writer = new JsonRecordSetWriter();
+        runner.addControllerService(WRITER_ID, writer);
+        runner.setProperty(writer, SchemaAccessUtils.SCHEMA_ACCESS_STRATEGY, SchemaAccessUtils.INHERIT_RECORD_SCHEMA);
+        runner.enableControllerService(writer);
+
+        runner.setProperty(ConsumeKafka.RECORD_READER, READER_ID);
+        runner.setProperty(ConsumeKafka.RECORD_WRITER, WRITER_ID);
     }
 
     private RecordReaderFactory configureRecordReader() throws InitializationException {
