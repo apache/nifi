@@ -3016,7 +3016,7 @@ public final class DtoFactory {
         for (final FlowDifference difference : comparisonDifferences) {
             // capture bundle differences and dedupe those differences
             if (FlowDifferenceFilters.isBundleChange(difference)) {
-                final ComponentDifferenceDTO componentDiff = createBundleDifference(difference);
+                final ComponentDifferenceDTO componentDiff = createComponentDifference(difference);
                 final Set<DifferenceDTO> differences = bundleDifferencesByComponent.computeIfAbsent(componentDiff, key -> new HashSet<>());
                 differences.add(createBundleDifferenceDto(difference));
             }
@@ -3098,18 +3098,6 @@ public final class DtoFactory {
         for (final VersionedProcessGroup child : group.getProcessGroups()) {
             flattenProcessGroups(child, flattened);
         }
-    }
-
-    private ComponentDifferenceDTO createBundleDifference(final FlowDifference difference) {
-        VersionedComponent component = difference.getComponentB();
-
-        final ComponentDifferenceDTO dto = new ComponentDifferenceDTO();
-        dto.setComponentType(component.getComponentType().toString());
-        // bundle difference could apply to many components, but use the Process Group identifier as
-        // the Component Identifier here so that many similar component differences can be easily deduped
-        dto.setComponentId(component.getGroupIdentifier());
-
-        return dto;
     }
 
     private ComponentDifferenceDTO createComponentDifference(final FlowDifference difference) {
