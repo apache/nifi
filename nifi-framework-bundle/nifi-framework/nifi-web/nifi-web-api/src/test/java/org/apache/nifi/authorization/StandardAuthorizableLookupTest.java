@@ -23,10 +23,12 @@ import org.apache.nifi.authorization.resource.DataAuthorizable;
 import org.apache.nifi.authorization.resource.DataTransferAuthorizable;
 import org.apache.nifi.authorization.resource.OperationAuthorizable;
 import org.apache.nifi.authorization.resource.ProvenanceDataAuthorizable;
+import org.apache.nifi.components.PropertyDescriptor;
 import org.apache.nifi.components.connector.ConnectorNode;
 import org.apache.nifi.components.connector.ConnectorSyncMode;
 import org.apache.nifi.connectable.Connectable;
 import org.apache.nifi.connectable.Connection;
+import org.apache.nifi.controller.ControllerService;
 import org.apache.nifi.controller.FlowAnalysisRuleNode;
 import org.apache.nifi.controller.ParameterProviderNode;
 import org.apache.nifi.controller.ProcessorNode;
@@ -70,6 +72,7 @@ public class StandardAuthorizableLookupTest {
     private static final String ASSET_ID = "asset-1";
     private static final String SECRET_PROVIDER_ID = "parameter-provider-1";
     private static final String SECRET_PROVIDER_NAME = "Vault Provider";
+    private static final String DYNAMIC_PROPERTY_NAME = "dynamic.property";
 
     @Test
     void testGetAuthorizableFromResource() {
@@ -343,6 +346,25 @@ public class StandardAuthorizableLookupTest {
         when(parameterProviderDAO.getParameterProviders()).thenReturn(Set.of(firstProvider, secondProvider));
 
         assertThrows(IllegalArgumentException.class, () -> lookup.getConnectorSecretProvider(null, SECRET_PROVIDER_NAME, null));
+    }
+
+    @Test
+    void testGetControllerServicePropertyDescriptorsResolvedByControllerServiceNode() {
+        final StandardAuthorizableLookup lookup = getLookup();
+        final ControllerServiceDAO controllerServiceDAO = mock(ControllerServiceDAO.class);
+        final ControllerServiceNode controllerServiceNode = mock(ControllerServiceNode.class);
+        when(controllerServiceDAO.getControllerService(eq(COMPONENT_ID))).thenReturn(controllerServiceNode);
+        when(controllerServiceNode.getControllerServiceImplementation()).thenReturn(mock(ControllerService.class));
+        lookup.setControllerServiceDAO(controllerServiceDAO);
+
+        final PropertyDescriptor nodeDescriptor = new PropertyDescriptor.Builder().name(DYNAMIC_PROPERTY_NAME).dynamic(true).build();
+        when(controllerServiceNode.getPropertyDescriptor(eq(DYNAMIC_PROPERTY_NAME))).thenReturn(nodeDescriptor);
+        when(controllerServiceNode.getPropertyDescriptors()).thenReturn(List.of(nodeDescriptor));
+
+        final ComponentAuthorizable authorizable = lookup.getControllerService(COMPONENT_ID);
+
+        assertSame(nodeDescriptor, authorizable.getPropertyDescriptor(DYNAMIC_PROPERTY_NAME));
+        assertEquals(List.of(nodeDescriptor), authorizable.getPropertyDescriptors());
     }
 
     private StandardAuthorizableLookup getLookup() {
