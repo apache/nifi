@@ -133,7 +133,8 @@
         },
         "ws": "^8.23.1",
         "terser": "^5.51.4",
-        "websocket-driver": "0.8.2",
+        "websocket-driver": "0.8.3",
+        "css-what": "^8.1.0",
         "tar": "8.0.2",
         "@angular-devkit/build-angular": {
             "http-proxy-middleware": "^3.0.11"
