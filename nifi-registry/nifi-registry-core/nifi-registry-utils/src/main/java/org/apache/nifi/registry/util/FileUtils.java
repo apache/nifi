@@ -192,7 +192,7 @@ public class FileUtils {
         return copyFile(source, destination, lockInputFile, lockOutputFile, false, logger);
     }
 
-    public static long copyFile(final File source, final OutputStream stream, final boolean closeOutputStream, final boolean lockInputFile) throws FileNotFoundException, IOException {
+    public static long copyFile(final File source, final OutputStream stream, final boolean closeOutputStream, final boolean lockInputFile) throws IOException {
         FileInputStream fis = null;
         FileLock inLock = null;
         long fileSize = 0L;
@@ -225,7 +225,7 @@ public class FileUtils {
         return fileSize;
     }
 
-    public static long copyFile(final InputStream stream, final File destination, final boolean closeInputStream, final boolean lockOutputFile) throws FileNotFoundException, IOException {
+    public static long copyFile(final InputStream stream, final File destination, final boolean closeInputStream, final boolean lockOutputFile) throws IOException {
         final Path destPath = destination.toPath();
         final long size = Files.copy(stream, destPath);
         if (closeInputStream) {

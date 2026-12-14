@@ -16,8 +16,6 @@
  */
 package org.apache.nifi.remote.protocol;
 
-import org.apache.nifi.remote.exception.ProtocolException;
-
 import java.io.DataInputStream;
 import java.io.IOException;
 
@@ -39,7 +37,7 @@ public class Response {
         return message;
     }
 
-    public static Response read(final DataInputStream in) throws IOException, ProtocolException {
+    public static Response read(final DataInputStream in) throws IOException {
         final ResponseCode code = ResponseCode.readCode(in);
         final String message = code.containsMessage() ? in.readUTF() : null;
         return new Response(code, message);

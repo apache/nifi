@@ -17,7 +17,6 @@
 package org.apache.nifi.registry.client.impl;
 
 import com.fasterxml.jackson.core.JsonParser;
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationContext;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.deser.std.StdDeserializer;
@@ -39,7 +38,7 @@ public class BucketItemDeserializer extends StdDeserializer<BucketItem[]> {
     }
 
     @Override
-    public BucketItem[] deserialize(JsonParser jsonParser, DeserializationContext deserializationContext) throws IOException, JsonProcessingException {
+    public BucketItem[] deserialize(JsonParser jsonParser, DeserializationContext deserializationContext) throws IOException {
         final JsonNode arrayNode = jsonParser.getCodec().readTree(jsonParser);
 
         final List<BucketItem> bucketItems = new ArrayList<>();

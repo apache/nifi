@@ -19,7 +19,6 @@ package org.apache.nifi.ldap;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.Socket;
-import java.net.UnknownHostException;
 import javax.net.SocketFactory;
 import javax.net.ssl.SSLSocketFactory;
 
@@ -90,12 +89,12 @@ public class LdapsSocketFactory extends SSLSocketFactory {
     }
 
     @Override
-    public Socket createSocket(String string, int i, InetAddress ia, int i1) throws IOException, UnknownHostException {
+    public Socket createSocket(String string, int i, InetAddress ia, int i1) throws IOException {
         return delegate.createSocket(string, i, ia, i1);
     }
 
     @Override
-    public Socket createSocket(String string, int i) throws IOException, UnknownHostException {
+    public Socket createSocket(String string, int i) throws IOException {
         return delegate.createSocket(string, i);
     }
 

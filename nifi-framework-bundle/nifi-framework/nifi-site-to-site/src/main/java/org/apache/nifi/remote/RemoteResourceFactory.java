@@ -29,7 +29,7 @@ import java.lang.reflect.Constructor;
 public class RemoteResourceFactory extends RemoteResourceInitiator {
 
     @SuppressWarnings("unchecked")
-    public static <T extends FlowFileCodec> T receiveCodecNegotiation(final DataInputStream dis, final DataOutputStream dos) throws IOException, HandshakeException {
+    public static <T extends FlowFileCodec> T receiveCodecNegotiation(final DataInputStream dis, final DataOutputStream dos) throws IOException {
         final String codecName = dis.readUTF();
         final int version = dis.readInt();
 
@@ -66,7 +66,7 @@ public class RemoteResourceFactory extends RemoteResourceInitiator {
     }
 
     @SuppressWarnings("unchecked")
-    public static <T extends ClientProtocol> T receiveClientProtocolNegotiation(final DataInputStream dis, final DataOutputStream dos) throws IOException, HandshakeException {
+    public static <T extends ClientProtocol> T receiveClientProtocolNegotiation(final DataInputStream dis, final DataOutputStream dos) throws IOException {
         final String protocolName = dis.readUTF();
         final int version = dis.readInt();
 
@@ -94,7 +94,7 @@ public class RemoteResourceFactory extends RemoteResourceInitiator {
     }
 
     @SuppressWarnings("unchecked")
-    public static <T extends ServerProtocol> T receiveServerProtocolNegotiation(final DataInputStream dis, final DataOutputStream dos) throws IOException, HandshakeException {
+    public static <T extends ServerProtocol> T receiveServerProtocolNegotiation(final DataInputStream dis, final DataOutputStream dos) throws IOException {
         final String protocolName = dis.readUTF();
         final int version = dis.readInt();
 
@@ -123,7 +123,7 @@ public class RemoteResourceFactory extends RemoteResourceInitiator {
 
     public static <T extends VersionedRemoteResource> T
             receiveResourceNegotiation(final Class<T> cls, final DataInputStream dis, final DataOutputStream dos, final Class<?>[] constructorArgClasses, final Object[] constructorArgs)
-            throws IOException, HandshakeException {
+            throws IOException {
         final String resourceClassName = dis.readUTF();
         final T resource;
         try {

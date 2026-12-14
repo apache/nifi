@@ -64,7 +64,7 @@ public class StandardFlowFileCodec implements FlowFileCodec {
     }
 
     @Override
-    public DataPacket decode(final InputStream stream) throws IOException, ProtocolException {
+    public DataPacket decode(final InputStream stream) throws IOException {
         final DataInputStream in = new DataInputStream(stream);
 
         final int numAttributes;

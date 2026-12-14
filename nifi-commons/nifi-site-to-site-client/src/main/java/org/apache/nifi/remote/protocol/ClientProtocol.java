@@ -22,23 +22,19 @@ import org.apache.nifi.remote.Transaction;
 import org.apache.nifi.remote.TransferDirection;
 import org.apache.nifi.remote.VersionedRemoteResource;
 import org.apache.nifi.remote.codec.FlowFileCodec;
-import org.apache.nifi.remote.exception.HandshakeException;
-import org.apache.nifi.remote.exception.PortNotRunningException;
-import org.apache.nifi.remote.exception.ProtocolException;
-import org.apache.nifi.remote.exception.UnknownPortException;
 
 import java.io.IOException;
 import java.util.Set;
 
 public interface ClientProtocol extends VersionedRemoteResource {
 
-    void handshake(Peer peer) throws IOException, HandshakeException, UnknownPortException, PortNotRunningException;
+    void handshake(Peer peer) throws IOException;
 
-    Set<PeerStatus> getPeerStatuses(Peer currentPeer) throws IOException, ProtocolException;
+    Set<PeerStatus> getPeerStatuses(Peer currentPeer) throws IOException;
 
-    FlowFileCodec negotiateCodec(Peer peer) throws IOException, ProtocolException;
+    FlowFileCodec negotiateCodec(Peer peer) throws IOException;
 
-    void shutdown(Peer peer) throws IOException, ProtocolException;
+    void shutdown(Peer peer) throws IOException;
 
     Transaction startTransaction(Peer peer, FlowFileCodec codec, TransferDirection direction) throws IOException;
 

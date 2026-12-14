@@ -29,5 +29,5 @@ public interface LoadBalanceAuthorizer {
      * @return the identity that is authorized, or null if the given collection of identities is null
      * @throws NotAuthorizedException if none of the given identities is authorized to load balance data
      */
-    String authorize(SSLSocket sslSocket) throws NotAuthorizedException, IOException;
+    String authorize(SSLSocket sslSocket) throws IOException;
 }
