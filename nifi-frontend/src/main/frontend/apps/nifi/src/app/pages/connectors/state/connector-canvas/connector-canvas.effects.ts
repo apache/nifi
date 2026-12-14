@@ -3599,24 +3599,26 @@ export class ConnectorCanvasEffects {
                     });
                     this.closeOnTroubleshootingExit(dialogRef);
 
-                    dialogRef.componentInstance.changeVersion.pipe(take(1)).subscribe((newVersion) => {
-                        this.store.dispatch(
-                            ConnectorCanvasActions.updateProcessor({
-                                request: {
-                                    id: dialogRequest.fetchRequest.id,
-                                    type: ComponentType.Processor,
-                                    payload: {
-                                        revision: dialogRequest.fetchRequest.revision,
-                                        component: {
-                                            id: dialogRequest.fetchRequest.id,
-                                            bundle: newVersion.bundle
+                    dialogRef.componentInstance.changeVersion
+                        .pipe(takeUntil(dialogRef.afterClosed()), take(1))
+                        .subscribe((newVersion) => {
+                            this.store.dispatch(
+                                ConnectorCanvasActions.updateProcessor({
+                                    request: {
+                                        id: dialogRequest.fetchRequest.id,
+                                        type: ComponentType.Processor,
+                                        payload: {
+                                            revision: dialogRequest.fetchRequest.revision,
+                                            component: {
+                                                id: dialogRequest.fetchRequest.id,
+                                                bundle: newVersion.bundle
+                                            }
                                         }
                                     }
-                                }
-                            })
-                        );
-                        dialogRef.close();
-                    });
+                                })
+                            );
+                            dialogRef.close();
+                        });
                 })
             ),
         { dispatch: false }

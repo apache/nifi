@@ -5224,6 +5224,31 @@ describe('ConnectorCanvasEffects', () => {
             );
         });
 
+        it('does not update the processor and releases the version subscription when the dialog closes without a change', async () => {
+            const { effects, actions$, store, mockDialogRef, mockExtensionTypesService, afterClosed$ } = await setup();
+            const dispatchSpy = vi.spyOn(store, 'dispatch');
+            const changeVersion = new EventEmitter<unknown>();
+            mockDialogRef.componentInstance = { changeVersion } as unknown as typeof mockDialogRef.componentInstance;
+            const bundle = { group: 'org.apache.nifi', artifact: 'nifi-standard-nar', version: '1.0' };
+            mockExtensionTypesService.getProcessorVersionsForType.mockReturnValue(
+                of({ processorTypes: [{ type: 'org.example.Processor', bundle: { ...bundle, version: '2.0' } }] })
+            );
+            const request = {
+                id: 'processor-1',
+                uri: '/processors/processor-1',
+                revision: { version: 1, clientId: 'client-1' },
+                type: 'org.example.Processor',
+                bundle
+            };
+            actions$(of(ConnectorCanvasActions.openChangeProcessorVersionDialog({ request })));
+
+            await firstValueFrom(effects.openChangeProcessorVersionDialog$);
+            afterClosed$.next(undefined);
+
+            expect(changeVersion.observed).toBe(false);
+            expect(dispatchSpy).not.toHaveBeenCalled();
+        });
+
         it('reports a failure to load processor versions on the canvas banner', async () => {
             const { effects, actions$, store, mockDialog, mockExtensionTypesService } = await setup();
             const dispatchSpy = vi.spyOn(store, 'dispatch');
