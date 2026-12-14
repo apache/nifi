@@ -198,10 +198,13 @@ final class ConnectorFlowEvolution {
             }
 
             whileInProgress.run();
+
+            // The evolve-drain task ends on its own once it sees the failure, so its future is cancelled first. The coordinator wakes on the
+            // cancellation and must see the failure to stop the Connector, which it does because it checks the evolution while holding this lock.
+            cancel(latestAttempt.evolveFuture);
+            publishFailure("Flow evolution was cancelled", null);
         }
 
-        // Recorded before cancelling, because the coordinator wakes on the cancellation and must see the failure to stop the Connector
-        publishFailure("Flow evolution was cancelled", null);
         closeCurrentAttempt();
         return true;
     }
@@ -431,24 +434,23 @@ final class ConnectorFlowEvolution {
     }
 
     /**
-     * Marks the current attempt failed and cancels its hook and evolve-drain task. The futures are copied under the
-     * evolution lock so a newer attempt started after this close is not cancelled.
+     * Cancels the evolve-drain task of the current attempt, marks the attempt failed, and cancels its hook. The task is cancelled
+     * before the attempt is marked failed, because the task ends on its own once it sees the failure. The futures are read under
+     * the evolution lock so a newer attempt started after this close is not cancelled.
      */
     private void closeCurrentAttempt() {
         final CompletableFuture<Void> prepareFuture;
-        final Future<Void> evolveDrainTask;
         synchronized (lock) {
             final FlowEvolutionAttempt attempt = latestAttempt;
             if (attempt == null || attempt.context.isFailed()) {
                 return;
             }
 
+            cancel(attempt.evolveFuture);
             attempt.context.fail();
             prepareFuture = attempt.prepareFuture;
-            evolveDrainTask = attempt.evolveFuture;
         }
 
-        cancel(evolveDrainTask);
         cancel(prepareFuture);
     }
 

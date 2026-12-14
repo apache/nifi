@@ -150,6 +150,8 @@ public class TestStandardConnectorNode {
     private StateManagerProvider stateManagerProvider;
     private StartBlockingConnector startBlockingConnector;
     private CounterRepository counterRepository;
+    // The component log given to each Connector Node created after this is set, or null to give each a new MockComponentLog
+    private ComponentLog connectorLog;
 
     @BeforeEach
     public void setUp() {
@@ -2309,10 +2311,34 @@ public class TestStandardConnectorNode {
     public void testStopCancelsFlowEvolutionInProgress() throws Exception {
         final FlowEvolutionHookConnector connector = new FlowEvolutionHookConnector();
         connector.leaveFutureIncomplete = true;
+        connector.hookReturnAllowed = new CountDownLatch(1);
+
+        // The thread that stops the Connector pauses when it logs the failure, lets the hook return, and waits for the evolve-drain
+        // task to end. The task sees the failure and ends on its own, so the evolution must already be cancelled by then.
+        final AtomicReference<Future<Void>> evolutionReference = new AtomicReference<>();
+        connectorLog = new MockComponentLog("TestConnector", connector) {
+            @Override
+            public void error(final String msg, final Object... os) {
+                if (msg.startsWith("Flow evolution failed")) {
+                    connector.hookReturnAllowed.countDown();
+                    try {
+                        evolutionReference.get().get(5, TimeUnit.SECONDS);
+                    } catch (final InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    } catch (final ExecutionException | CancellationException | TimeoutException ignored) {
+                        // The outcome of the evolution is verified once the stop returns
+                    }
+                }
+
+                super.error(msg, os);
+            }
+        };
+
         final StandardConnectorNode connectorNode = createConnectorNode(connector);
         connectorNode.adoptAuthoritativeSnapshot(flowGroup("pre-upgrade"), null, Map.of(), outgoingSnapshotBundle());
         connectorNode.prepareFlowEvolution(scheduler);
         final Future<Void> evolution = connectorNode.evolveFlow(flowEvolutionExecutor);
+        evolutionReference.set(evolution);
         assertTrue(connector.evolutionFuturePublished.await(5, TimeUnit.SECONDS));
 
         final Future<Void> stopFuture = connectorNode.stop(scheduler);
@@ -3116,7 +3142,7 @@ public class TestStandardConnectorNode {
     }
 
     private ConnectorDetails createConnectorDetails(final Connector connector) {
-        final ComponentLog componentLog = new MockComponentLog("TestConnector", connector);
+        final ComponentLog componentLog = connectorLog == null ? new MockComponentLog("TestConnector", connector) : connectorLog;
         final BundleCoordinate bundleCoordinate = new BundleCoordinate("org.apache.nifi", "test-standard-connector-node", "1.0.0");
         return new ConnectorDetails(connector, bundleCoordinate, componentLog);
     }
