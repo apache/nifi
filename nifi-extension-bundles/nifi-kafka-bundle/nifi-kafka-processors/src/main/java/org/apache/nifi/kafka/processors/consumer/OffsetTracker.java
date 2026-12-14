@@ -36,9 +36,10 @@ public class OffsetTracker {
 
     public void update(final ByteRecord consumerRecord) {
         final TopicPartitionSummary topicPartitionSummary = new TopicPartitionSummary(consumerRecord.getTopic(), consumerRecord.getPartition());
-        final long offset = consumerRecord.getOffset();
-        final OffsetSummary offsetSummary = offsets.computeIfAbsent(topicPartitionSummary, (summary) -> new OffsetSummary(offset));
-        offsetSummary.setOffset(offset);
+        final long lastOffset = consumerRecord.getLastOffset();
+        final OffsetSummary offsetSummary = offsets.computeIfAbsent(topicPartitionSummary, (summary) -> new OffsetSummary(lastOffset));
+        // Bundles for the same partition can arrive in any order, so keep the highest offset
+        offsetSummary.setOffset(Math.max(offsetSummary.getOffset(), lastOffset));
 
         final long bundledCount = consumerRecord.getBundledCount();
         recordCounts.merge(consumerRecord.getTopic(), bundledCount, Long::sum);

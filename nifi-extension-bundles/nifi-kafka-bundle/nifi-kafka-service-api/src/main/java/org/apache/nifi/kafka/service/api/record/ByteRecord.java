@@ -30,6 +30,7 @@ public class ByteRecord {
     private final String topic;
     private final int partition;
     private final long offset;
+    private final long lastOffset;
     private final long timestamp;
     private final List<RecordHeader> headers;
     private final byte[] key;
@@ -48,9 +49,21 @@ public class ByteRecord {
             final long bundledCount,
             final boolean tombstone
     ) {
+        this(topic, partition, offset, offset, timestamp, headers, key, value, bundledCount, tombstone);
+    }
+
+    /**
+     * Create a Byte Record that may hold several Kafka Records from the same partition
+     *
+     * @param offset the offset of the first Kafka Record held
+     * @param lastOffset the offset of the last Kafka Record held
+     */
+    public ByteRecord(final String topic, final int partition, final long offset, final long lastOffset, final long timestamp, final List<RecordHeader> headers,
+                      final byte[] key, final byte[] value, final long bundledCount, final boolean tombstone) {
         this.topic = Objects.requireNonNull(topic, "Topic required");
         this.partition = partition;
         this.offset = offset;
+        this.lastOffset = lastOffset;
         this.timestamp = timestamp;
         this.headers = Objects.requireNonNull(headers, "Headers required");
         this.key = key;
@@ -69,6 +82,15 @@ public class ByteRecord {
 
     public long getOffset() {
         return offset;
+    }
+
+    /**
+     * Get the offset of the last Kafka Record held, which is the same as the offset unless several Kafka Records are held
+     *
+     * @return the offset of the last Kafka Record held
+     */
+    public long getLastOffset() {
+        return lastOffset;
     }
 
     public long getTimestamp() {

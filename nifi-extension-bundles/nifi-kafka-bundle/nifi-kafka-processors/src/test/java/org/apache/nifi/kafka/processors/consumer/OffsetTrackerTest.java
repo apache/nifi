@@ -16,12 +16,16 @@
  */
 package org.apache.nifi.kafka.processors.consumer;
 
+import org.apache.nifi.kafka.service.api.common.OffsetSummary;
 import org.apache.nifi.kafka.service.api.common.TopicPartitionSummary;
+import org.apache.nifi.kafka.service.api.consumer.AutoOffsetReset;
+import org.apache.nifi.kafka.service.api.consumer.PollingContext;
 import org.apache.nifi.kafka.service.api.record.ByteRecord;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -30,6 +34,7 @@ class OffsetTrackerTest {
 
     private static final String FIRST_TOPIC = "orders";
     private static final String SECOND_TOPIC = "shipments";
+    private static final String GROUP_ID = "consumer-group";
     private static final int FIRST_PARTITION = 0;
     private static final int SECOND_PARTITION = 1;
     private static final byte[] RECORD_KEY = "key".getBytes(StandardCharsets.UTF_8);
@@ -94,6 +99,19 @@ class OffsetTrackerTest {
         assertEquals(2L, offsetTracker.getPartitionRecords().get(topicPartition));
         assertEquals(originalBytes, offsetTracker.getPartitionBytes().get(topicPartition));
         assertEquals(bundledValue.length, offsetTracker.getTotalRecordSize());
+    }
+
+    @Test
+    void testUpdateKeepsHighestOffsetOfEachPartition() {
+        final OffsetTracker offsetTracker = new OffsetTracker();
+        offsetTracker.update(new ByteRecord(FIRST_TOPIC, FIRST_PARTITION, 1, 5, 0L, List.of(), null, SECOND_VALUE, 3, false));
+        offsetTracker.update(new ByteRecord(FIRST_TOPIC, FIRST_PARTITION, 0, 4, 0L, List.of(), null, FIRST_VALUE, 3, false));
+        offsetTracker.update(new ByteRecord(FIRST_TOPIC, SECOND_PARTITION, 7, 0L, List.of(), null, FIRST_VALUE, 1, false));
+
+        final PollingContext pollingContext = new PollingContext(GROUP_ID, List.of(FIRST_TOPIC), AutoOffsetReset.EARLIEST);
+        final Map<TopicPartitionSummary, OffsetSummary> offsets = offsetTracker.getPollingSummary(pollingContext).getOffsets();
+        assertEquals(5L, offsets.get(new TopicPartitionSummary(FIRST_TOPIC, FIRST_PARTITION)).getOffset());
+        assertEquals(7L, offsets.get(new TopicPartitionSummary(FIRST_TOPIC, SECOND_PARTITION)).getOffset());
     }
 
     @Test
