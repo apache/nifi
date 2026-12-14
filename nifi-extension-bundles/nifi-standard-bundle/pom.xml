@@ -101,7 +101,7 @@
             <dependency>
                 <groupId>org.tukaani</groupId>
                 <artifactId>xz</artifactId>
-                <version>1.12</version>
+                <version>1.13</version>
             </dependency>
             <dependency>
                 <groupId>net.sf.saxon</groupId>
@@ -147,7 +147,7 @@
             <dependency>
                 <groupId>com.github.wnameless.json</groupId>
                 <artifactId>json-flattener</artifactId>
-                <version>0.18.6</version>
+                <version>0.19.2</version>
             </dependency>
             <dependency>
                 <groupId>io.krakens</groupId>
