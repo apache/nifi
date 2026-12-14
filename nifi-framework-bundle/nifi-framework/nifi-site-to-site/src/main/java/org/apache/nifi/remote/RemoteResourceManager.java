@@ -25,7 +25,6 @@ import org.slf4j.LoggerFactory;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.ServiceLoader;
@@ -51,9 +50,7 @@ public class RemoteResourceManager {
         // load all of the FlowFileCodecs that we know
         final ClassLoader classLoader = RemoteResourceManager.class.getClassLoader();
         final ServiceLoader<FlowFileCodec> flowFileCodecLoader = ServiceLoader.load(FlowFileCodec.class, classLoader);
-        final Iterator<FlowFileCodec> codecItr = flowFileCodecLoader.iterator();
-        while (codecItr.hasNext()) {
-            final FlowFileCodec codec = codecItr.next();
+        for (FlowFileCodec codec : flowFileCodecLoader) {
             final Class<? extends FlowFileCodec> clazz = codec.getClass();
             final String codecName = codec.getResourceName();
 
@@ -65,9 +62,7 @@ public class RemoteResourceManager {
         }
 
         final ServiceLoader<ServerProtocol> serverProtocolLoader = ServiceLoader.load(ServerProtocol.class, classLoader);
-        final Iterator<ServerProtocol> serverItr = serverProtocolLoader.iterator();
-        while (serverItr.hasNext()) {
-            final ServerProtocol protocol = serverItr.next();
+        for (ServerProtocol protocol : serverProtocolLoader) {
             final Class<? extends ServerProtocol> clazz = protocol.getClass();
             final String protocolName = protocol.getResourceName();
 
@@ -81,9 +76,7 @@ public class RemoteResourceManager {
         }
 
         final ServiceLoader<ClientProtocol> clientProtocolLoader = ServiceLoader.load(ClientProtocol.class, classLoader);
-        final Iterator<ClientProtocol> clientItr = clientProtocolLoader.iterator();
-        while (clientItr.hasNext()) {
-            final ClientProtocol protocol = clientItr.next();
+        for (ClientProtocol protocol : clientProtocolLoader) {
             final Class<? extends ClientProtocol> clazz = protocol.getClass();
             final String protocolName = protocol.getResourceName();
 
