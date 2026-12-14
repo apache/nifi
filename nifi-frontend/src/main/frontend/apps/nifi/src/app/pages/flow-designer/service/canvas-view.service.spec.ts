@@ -281,14 +281,5 @@ describe('CanvasView', () => {
             ]);
             cleanup();
         });
-
-        it('tracks offset pastes for a registered copy session', () => {
-            service.registerOwnCopySession('copy-1', 'pg-1');
-            service.recordOffsetPaste('copy-1');
-
-            expect(service.getOwnCopySessionPasteCount('copy-1', 'pg-1')).toBe(1);
-            expect(service.getOwnCopySessionPasteCount('copy-1', 'pg-2')).toBeNull();
-            expect(service.getOwnCopySessionPasteCount('unknown', 'pg-1')).toBeNull();
-        });
     });
 });

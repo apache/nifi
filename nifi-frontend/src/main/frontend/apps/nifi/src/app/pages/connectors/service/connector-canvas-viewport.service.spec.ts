@@ -15,9 +15,10 @@
  * limitations under the License.
  */
 
-import { ConnectorCanvasViewport, ConnectorCanvasViewportService } from './connector-canvas-viewport.service';
+import { CopySessionViewport } from '../../../ui/common/canvas/canvas-viewport';
+import { ConnectorCanvasViewportService } from './connector-canvas-viewport.service';
 
-function createViewport(): ConnectorCanvasViewport {
+function createViewport(): CopySessionViewport {
     return {
         getCanvasBoundingClientRect: vi.fn(),
         getCanvasPosition: vi.fn(),

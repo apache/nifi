@@ -138,7 +138,6 @@ import {
     type CanvasComponentUpdateRequest,
     type ConnectorCanvasComponentEntity,
     type ConnectorCanvasCreatedComponent,
-    type ConnectorCanvasPasteResponse,
     type RefreshRemoteProcessGroupRequest
 } from './index';
 import {
@@ -3334,11 +3333,7 @@ export class ConnectorCanvasEffects {
                             viewport.recordOffsetPaste(request.id);
                         }
                     }),
-                    map((response) =>
-                        ConnectorCanvasActions.pasteFromClipboardSuccess({
-                            response: response as ConnectorCanvasPasteResponse
-                        })
-                    ),
+                    map((response) => ConnectorCanvasActions.pasteFromClipboardSuccess({ response })),
                     catchError((error: HttpErrorResponse) =>
                         from([
                             ...this.mutationFailure(error, (message) =>
@@ -3530,47 +3525,49 @@ export class ConnectorCanvasEffects {
                     });
                     this.closeOnTroubleshootingExit(dialogRef);
 
-                    dialogRef.componentInstance.changeColor.pipe(take(1)).subscribe((changes) => {
-                        changes.forEach((change) => {
-                            const style = { ...(change.style ?? {}) };
-                            if (change.type === ComponentType.Processor) {
-                                if (change.color) {
-                                    style['background-color'] = change.color;
-                                } else {
-                                    // A processor without a background-color in its style uses the default.
-                                    delete style['background-color'];
+                    dialogRef.componentInstance.changeColor
+                        .pipe(takeUntil(dialogRef.afterClosed()), take(1))
+                        .subscribe((changes) => {
+                            changes.forEach((change) => {
+                                const style = { ...(change.style ?? {}) };
+                                if (change.type === ComponentType.Processor) {
+                                    if (change.color) {
+                                        style['background-color'] = change.color;
+                                    } else {
+                                        // A processor without a background-color in its style uses the default.
+                                        delete style['background-color'];
+                                    }
+                                    this.store.dispatch(
+                                        ConnectorCanvasActions.updateProcessor({
+                                            request: {
+                                                id: change.id,
+                                                type: ComponentType.Processor,
+                                                payload: {
+                                                    revision: change.revision,
+                                                    component: { id: change.id, style }
+                                                }
+                                            }
+                                        })
+                                    );
+                                } else if (change.type === ComponentType.Label) {
+                                    // A label keeps its background-color until it is explicitly set to null.
+                                    style['background-color'] = change.color ?? null;
+                                    this.store.dispatch(
+                                        ConnectorCanvasActions.updateLabel({
+                                            request: {
+                                                id: change.id,
+                                                type: ComponentType.Label,
+                                                payload: {
+                                                    revision: change.revision,
+                                                    component: { id: change.id, style }
+                                                }
+                                            }
+                                        })
+                                    );
                                 }
-                                this.store.dispatch(
-                                    ConnectorCanvasActions.updateProcessor({
-                                        request: {
-                                            id: change.id,
-                                            type: ComponentType.Processor,
-                                            payload: {
-                                                revision: change.revision,
-                                                component: { id: change.id, style }
-                                            }
-                                        }
-                                    })
-                                );
-                            } else if (change.type === ComponentType.Label) {
-                                // A label keeps its background-color until it is explicitly set to null.
-                                style['background-color'] = change.color ?? null;
-                                this.store.dispatch(
-                                    ConnectorCanvasActions.updateLabel({
-                                        request: {
-                                            id: change.id,
-                                            type: ComponentType.Label,
-                                            payload: {
-                                                revision: change.revision,
-                                                component: { id: change.id, style }
-                                            }
-                                        }
-                                    })
-                                );
-                            }
+                            });
+                            dialogRef.close();
                         });
-                        dialogRef.close();
-                    });
                 })
             ),
         { dispatch: false }

@@ -164,10 +164,8 @@ import { ControllerServiceService } from '../../../flow-designer/service/control
 import { PropertyTableHelperService } from '../../../../service/property-table-helper.service';
 import { CopyPasteService } from '../../../../service/flow/copy-paste.service';
 import { ExtensionTypesService } from '../../../../service/extension-types.service';
-import {
-    ConnectorCanvasViewport,
-    ConnectorCanvasViewportService
-} from '../../service/connector-canvas-viewport.service';
+import { CopySessionViewport } from '../../../../ui/common/canvas/canvas-viewport';
+import { ConnectorCanvasViewportService } from '../../service/connector-canvas-viewport.service';
 import { CopyResponseEntity, PasteRequestStrategy } from '../../../../state/copy';
 import { GroupComponents } from '../../../../ui/common/component-dialogs/group-components/group-components.component';
 import { ChangeColorDialog } from '../../../../ui/common/canvas/dialogs/change-color-dialog/change-color-dialog.component';
@@ -194,7 +192,7 @@ describe('ConnectorCanvasEffects', () => {
             connectorEntity?: ConnectorEntity | null;
             canvasRunnables?: CanvasRunnables;
             processGroupRevision?: { version: number } | null;
-            viewport?: ConnectorCanvasViewport | null;
+            viewport?: CopySessionViewport | null;
         } = {}
     ) {
         let actions$: Observable<Action>;
@@ -4799,7 +4797,7 @@ describe('ConnectorCanvasEffects', () => {
     });
 
     describe('copy, paste, and edit gestures', () => {
-        function createViewport(pasteCount: number | null): ConnectorCanvasViewport {
+        function createViewport(pasteCount: number | null): CopySessionViewport {
             return {
                 getCanvasBoundingClientRect: vi.fn(),
                 getCanvasPosition: vi.fn(),
@@ -5159,6 +5157,28 @@ describe('ConnectorCanvasEffects', () => {
                 })
             );
             expect(mockDialogRef.close).toHaveBeenCalled();
+        });
+
+        it('does not update anything and releases the color subscription when the dialog closes without a change', async () => {
+            const { effects, actions$, store, mockDialogRef, afterClosed$ } = await setup();
+            const dispatchSpy = vi.spyOn(store, 'dispatch');
+            const changeColor = new EventEmitter<unknown>();
+            mockDialogRef.componentInstance = { changeColor } as unknown as typeof mockDialogRef.componentInstance;
+            const processorChange = {
+                id: 'processor-1',
+                uri: '/processors/processor-1',
+                type: ComponentType.Processor,
+                color: '#ff0000',
+                revision: { version: 1, clientId: 'client-1' },
+                style: null
+            };
+            actions$(of(ConnectorCanvasActions.openChangeColorDialog({ request: [processorChange] })));
+
+            await firstValueFrom(effects.openChangeColorDialog$);
+            afterClosed$.next(undefined);
+
+            expect(changeColor.observed).toBe(false);
+            expect(dispatchSpy).not.toHaveBeenCalled();
         });
 
         it('opens the version dialog with the available processor versions and updates the bundle', async () => {

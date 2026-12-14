@@ -108,7 +108,7 @@ import {
 import { ConnectionReconnectContext } from './layers/render-context.types';
 import { DragUtils } from './utils/drag.utils';
 import { ViewportRect } from './utils/visibility.utils';
-import { BoundingBox, CanvasViewport } from './canvas-viewport';
+import { BoundingBox, CopySessionViewport } from './canvas-viewport';
 
 /**
  * Interface for viewport transform storage
@@ -180,7 +180,7 @@ interface ComponentDragStateCarrier {
     templateUrl: './canvas.component.html',
     styleUrls: ['./canvas.component.scss']
 })
-export class CanvasComponent implements OnInit, AfterViewInit, OnDestroy, CanvasViewport {
+export class CanvasComponent implements OnInit, AfterViewInit, OnDestroy, CopySessionViewport {
     private static readonly VIEW_PREFIX: string = 'nifi-view-';
     private static readonly STORAGE_MILLIS_PER_DAY = 86400000;
 

@@ -63,6 +63,18 @@ export interface CanvasViewport {
      * scope the lookup to their own surface so multiple mounted canvases do not leak into each other.
      */
     getRenderedComponentPositions(): Position[];
+}
+
+/**
+ * A canvas viewport that also tracks the copy sessions it originates, so a later paste into the
+ * same Process Group can be offset from the original rather than centered.
+ */
+export interface CopySessionViewport extends CanvasViewport {
+    /**
+     * Records a copy session this canvas originated in `processGroupId`, starting with a paste count
+     * of zero.
+     */
+    registerOwnCopySession(copyResponseId: string, processGroupId: string): void;
 
     /**
      * The paste count for a copy session this canvas originated in `processGroupId`, or `null` when

@@ -51,7 +51,8 @@ import {
     ConnectorCanvasComponentEntity,
     ConnectorCanvasCreatedComponent,
     ConnectorCanvasCreateRequest,
-    ConnectorCanvasDeleteRequest
+    ConnectorCanvasDeleteRequest,
+    ConnectorCanvasPasteResponse
 } from '../state/connector-canvas';
 
 export type ConnectorComponentUpdateRequest = Pick<UpdateComponentRequest, 'id' | 'type' | 'payload'>;
@@ -281,7 +282,7 @@ export class ConnectorEditService {
         });
     }
 
-    paste(request: PasteRequestContext): Observable<unknown> {
+    paste(request: PasteRequestContext): Observable<ConnectorCanvasPasteResponse> {
         return this.copyPasteService.paste(request);
     }
 

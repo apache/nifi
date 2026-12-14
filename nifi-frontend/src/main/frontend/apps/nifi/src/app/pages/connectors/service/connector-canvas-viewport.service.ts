@@ -16,15 +16,7 @@
  */
 
 import { Injectable } from '@angular/core';
-import { CanvasViewport } from '../../../ui/common/canvas/canvas-viewport';
-
-/**
- * A canvas viewport that also records the copy sessions it originates, so a later paste into the
- * same process group can be offset from the original rather than centered.
- */
-export interface ConnectorCanvasViewport extends CanvasViewport {
-    registerOwnCopySession(copyResponseId: string, processGroupId: string): void;
-}
+import { CopySessionViewport } from '../../../ui/common/canvas/canvas-viewport';
 
 /**
  * Holds the viewport of the mounted connector canvas. Viewport-dependent work (paste positioning,
@@ -32,9 +24,9 @@ export interface ConnectorCanvasViewport extends CanvasViewport {
  */
 @Injectable({ providedIn: 'root' })
 export class ConnectorCanvasViewportService {
-    private viewport: ConnectorCanvasViewport | null = null;
+    private viewport: CopySessionViewport | null = null;
 
-    attach(viewport: ConnectorCanvasViewport): void {
+    attach(viewport: CopySessionViewport): void {
         this.viewport = viewport;
     }
 
@@ -42,13 +34,13 @@ export class ConnectorCanvasViewportService {
      * Clears the held viewport when it is still `viewport`, so a canvas being destroyed does not
      * clear one that has already replaced it.
      */
-    detach(viewport: ConnectorCanvasViewport): void {
+    detach(viewport: CopySessionViewport): void {
         if (this.viewport === viewport) {
             this.viewport = null;
         }
     }
 
-    get(): ConnectorCanvasViewport | null {
+    get(): CopySessionViewport | null {
         return this.viewport;
     }
 }

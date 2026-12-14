@@ -325,32 +325,6 @@ export class CanvasView implements CanvasViewport {
         return positions;
     }
 
-    /**
-     * Copy sessions originated by this canvas, keyed by `CopyResponseEntity.id`. The Flow Designer's
-     * paste effect determines provenance from the shared copy state, so nothing registers a session
-     * here and every lookup returns `null`.
-     */
-    private ownCopySessions = new Map<string, { processGroupId: string; pasteCount: number }>();
-
-    public registerOwnCopySession(copyResponseId: string, processGroupId: string): void {
-        this.ownCopySessions.set(copyResponseId, { processGroupId, pasteCount: 0 });
-    }
-
-    public getOwnCopySessionPasteCount(copyResponseId: string, processGroupId: string): number | null {
-        const session = this.ownCopySessions.get(copyResponseId);
-        if (!session || session.processGroupId !== processGroupId) {
-            return null;
-        }
-        return session.pasteCount;
-    }
-
-    public recordOffsetPaste(copyResponseId: string): void {
-        const session = this.ownCopySessions.get(copyResponseId);
-        if (session) {
-            session.pasteCount += 1;
-        }
-    }
-
     public updateCanvasVisibility(): void {
         const canvasContainer: any = document.getElementById('canvas-container');
 

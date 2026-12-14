@@ -42,10 +42,8 @@ import { ConnectorGraphControls } from './graph-controls/connector-graph-control
 import { ContextErrorBanner } from '../../../../ui/common/context-error-banner/context-error-banner.component';
 import { ErrorContextKey } from '../../../../state/error';
 import { addBannerError } from '../../../../state/error/error.actions';
-import {
-    ConnectorCanvasViewport,
-    ConnectorCanvasViewportService
-} from '../../service/connector-canvas-viewport.service';
+import { CopySessionViewport } from '../../../../ui/common/canvas/canvas-viewport';
+import { ConnectorCanvasViewportService } from '../../service/connector-canvas-viewport.service';
 import { ConnectorCanvasCommands } from './connector-canvas-commands.service';
 import { Storage } from '@nifi/shared';
 import { setConfiguration } from '../../../../state/canvas-ui/canvas-ui.actions';
@@ -3512,7 +3510,7 @@ describe('ConnectorCanvasComponent', () => {
             }
 
             function mountCanvas() {
-                TestBed.inject(ConnectorCanvasViewportService).attach({} as ConnectorCanvasViewport);
+                TestBed.inject(ConnectorCanvasViewportService).attach({} as CopySessionViewport);
             }
 
             function dispatchWindowPaste(text: string) {

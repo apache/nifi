@@ -45,8 +45,6 @@ describe('CopyPasteService', () => {
             getCanvasPosition: vi.fn().mockImplementation((point) => point),
             isBoundingBoxInViewport: vi.fn().mockReturnValue(true),
             getRenderedComponentPositions: vi.fn().mockReturnValue([]),
-            getOwnCopySessionPasteCount: vi.fn().mockReturnValue(null),
-            recordOffsetPaste: vi.fn(),
             ...overrides
         };
     }

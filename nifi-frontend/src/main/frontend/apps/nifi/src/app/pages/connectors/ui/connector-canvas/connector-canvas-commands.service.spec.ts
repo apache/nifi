@@ -28,10 +28,8 @@ import { CanvasDatum, ContextMenuContext } from '../../../../ui/common/canvas/ca
 import { SelectionTarget } from '../../../../ui/common/canvas/utils/selection.utils';
 import * as ConnectorCanvasActions from '../../state/connector-canvas/connector-canvas.actions';
 import { selectProcessGroupId } from '../../state/connector-canvas/connector-canvas.selectors';
-import {
-    ConnectorCanvasViewport,
-    ConnectorCanvasViewportService
-} from '../../service/connector-canvas-viewport.service';
+import { CopySessionViewport } from '../../../../ui/common/canvas/canvas-viewport';
+import { ConnectorCanvasViewportService } from '../../service/connector-canvas-viewport.service';
 import { ConnectorCanvasCommands } from './connector-canvas-commands.service';
 
 function component(id: string, componentType: ComponentType, entity: Record<string, unknown> = {}): SelectionTarget {
@@ -344,7 +342,7 @@ describe('ConnectorCanvasCommands', () => {
         });
 
         function attachViewport(canvasViewport: ConnectorCanvasViewportService) {
-            const viewport = { registerOwnCopySession: vi.fn() } as unknown as ConnectorCanvasViewport;
+            const viewport = { registerOwnCopySession: vi.fn() } as unknown as CopySessionViewport;
             canvasViewport.attach(viewport);
             return viewport;
         }
