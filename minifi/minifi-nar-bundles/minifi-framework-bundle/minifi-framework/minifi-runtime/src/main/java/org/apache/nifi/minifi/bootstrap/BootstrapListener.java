@@ -240,25 +240,23 @@ public class BootstrapListener implements BootstrapCommunicator {
         }
 
         private void handleBootstrapRequest(Socket socket) {
-            try {
-                BootstrapRequest request = bootstrapRequestReader.readRequest(socket.getInputStream());
-                String requestType = request.getRequestType();
-
-                BiConsumer<String[], OutputStream> handler = messageHandlers.get(requestType);
-                if (handler == null) {
-                    logger.warn("There is no handler defined for the {}", requestType);
-                } else {
-                    handler.accept(request.getArgs(), socket.getOutputStream());
-                }
-
-            } catch (Throwable t) {
-                logger.error("Failed to process request from Bootstrap", t);
-            } finally {
+            try (socket) {
                 try {
-                    socket.close();
-                } catch (IOException ioe) {
-                    logger.warn("Failed to close socket to Bootstrap", ioe);
+                    BootstrapRequest request = bootstrapRequestReader.readRequest(socket.getInputStream());
+                    String requestType = request.getRequestType();
+
+                    BiConsumer<String[], OutputStream> handler = messageHandlers.get(requestType);
+                    if (handler == null) {
+                        logger.warn("There is no handler defined for the {}", requestType);
+                    } else {
+                        handler.accept(request.getArgs(), socket.getOutputStream());
+                    }
+
+                } catch (Throwable t) {
+                    logger.error("Failed to process request from Bootstrap", t);
                 }
+            } catch (IOException ioe) {
+                logger.warn("Failed to close socket to Bootstrap", ioe);
             }
         }
 
