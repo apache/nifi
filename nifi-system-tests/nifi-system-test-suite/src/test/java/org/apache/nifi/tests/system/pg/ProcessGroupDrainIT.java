@@ -109,10 +109,13 @@ public class ProcessGroupDrainIT extends NiFiSystemIT {
 
         final ProcessGroupDrainRequestDTO startedDrain = getClientUtil().startProcessGroupDrain(group.getId()).getDrainRequest();
         assertEquals(DRAINING, startedDrain.getState());
-        assertEquals(3, startedDrain.getOriginalCount());
         final String drainRequestId = startedDrain.getId();
 
+        // Until the source in the child group stops, the original count is the amount queued now. While WriteLifecycleEvents moves a FlowFile,
+        // that FlowFile is counted in both of its connections, so the count is checked only once the first connection is empty.
         waitForQueueCount(gatedConnection.getId(), 3);
+        waitForQueueCount(connection.getId(), 0);
+        assertEquals(3, getDrainRequest(group.getId(), drainRequestId).getOriginalCount());
         waitFor(() -> Files.readAllLines(eventFile.toPath()).contains("OnDrainInitiated"));
         getClientUtil().waitForStoppedProcessor(generate.getId());
         getClientUtil().waitForRunningProcessor(terminate.getId());
