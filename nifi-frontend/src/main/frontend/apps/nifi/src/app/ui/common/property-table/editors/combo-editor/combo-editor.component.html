@@ -23,10 +23,16 @@
                     <mat-label>Value</mat-label>
                     <mat-select
                         formControlName="value"
+                        [panelWidth]="null"
                         [placeholder]="getComboPlaceholder()"
                         [panelClass]="'combo-panel'"
                         (mousedown)="preventDrag($event)"
                         (selectionChange)="allowableValueChanged($event.value)">
+                        <mat-select-trigger>
+                            <div class="truncate" ellipsisTooltip>
+                                {{ getDisplayName(comboEditorForm.get('value')?.value) }}
+                            </div>
+                        </mat-select-trigger>
                         @for (allowableValue of allowableValues; track allowableValue.id) {
                             @if (allowableValue.description) {
                                 <mat-option
@@ -37,32 +43,34 @@
                                     [tooltipComponentType]="TextTip"
                                     [tooltipInputData]="allowableValue.description"
                                     [delayClose]="false">
-                                    <span
-                                        class="option-text"
+                                    <div
+                                        class="option-text truncate"
+                                        ellipsisTooltip
                                         [class.neutral-color]="
                                             allowableValue.value === null || allowableValue.value === undefined
                                         "
                                         [class.unset]="
                                             allowableValue.value === null || allowableValue.value === undefined
-                                        "
-                                        >{{ allowableValue.displayName }}</span
-                                    >
+                                        ">
+                                        {{ allowableValue.displayName }}
+                                    </div>
                                 </mat-option>
                             } @else {
                                 <mat-option
                                     [value]="allowableValue.id"
                                     [disabled]="readonly || allowableValue.disabled"
                                     (mousedown)="preventDrag($event)">
-                                    <span
-                                        class="option-text"
+                                    <div
+                                        class="option-text truncate"
+                                        ellipsisTooltip
                                         [class.neutral-color]="
                                             allowableValue.value === null || allowableValue.value === undefined
                                         "
                                         [class.unset]="
                                             allowableValue.value === null || allowableValue.value === undefined
-                                        "
-                                        >{{ allowableValue.displayName }}</span
-                                    >
+                                        ">
+                                        {{ allowableValue.displayName }}
+                                    </div>
                                 </mat-option>
                             }
                         }
@@ -75,8 +83,14 @@
                         <mat-label>Parameter</mat-label>
                         <mat-select
                             formControlName="parameterReference"
+                            [panelWidth]="null"
                             [panelClass]="'combo-panel'"
                             (mousedown)="preventDrag($event)">
+                            <mat-select-trigger>
+                                <div class="truncate" ellipsisTooltip>
+                                    {{ getDisplayName(comboEditorForm.get('parameterReference')?.value) }}
+                                </div>
+                            </mat-select-trigger>
                             @for (
                                 parameterAllowableValue of parameterAllowableValues;
                                 track parameterAllowableValue.id
@@ -90,8 +104,9 @@
                                         [tooltipComponentType]="TextTip"
                                         [tooltipInputData]="parameterAllowableValue.description"
                                         [delayClose]="false">
-                                        <span
-                                            class="option-text"
+                                        <div
+                                            class="option-text truncate"
+                                            ellipsisTooltip
                                             [class.unset]="
                                                 parameterAllowableValue.value === null ||
                                                 parameterAllowableValue.value === undefined
@@ -99,17 +114,18 @@
                                             [class.neutral-color]="
                                                 parameterAllowableValue.value === null ||
                                                 parameterAllowableValue.value === undefined
-                                            "
-                                            >{{ parameterAllowableValue.displayName }}</span
-                                        >
+                                            ">
+                                            {{ parameterAllowableValue.displayName }}
+                                        </div>
                                     </mat-option>
                                 } @else {
                                     <mat-option
                                         [value]="parameterAllowableValue.id"
                                         [disabled]="readonly"
                                         (mousedown)="preventDrag($event)">
-                                        <span
-                                            class="option-text"
+                                        <div
+                                            class="option-text truncate"
+                                            ellipsisTooltip
                                             [class.unset]="
                                                 parameterAllowableValue.value === null ||
                                                 parameterAllowableValue.value === undefined
@@ -117,9 +133,9 @@
                                             [class.neutral-color]="
                                                 parameterAllowableValue.value === null ||
                                                 parameterAllowableValue.value === undefined
-                                            "
-                                            >{{ parameterAllowableValue.displayName }}</span
-                                        >
+                                            ">
+                                            {{ parameterAllowableValue.displayName }}
+                                        </div>
                                     </mat-option>
                                 }
                             }

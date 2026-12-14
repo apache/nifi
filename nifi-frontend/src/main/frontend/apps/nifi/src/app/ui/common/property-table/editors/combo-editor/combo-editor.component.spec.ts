@@ -20,7 +20,9 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ComboEditor } from './combo-editor.component';
 import { PropertyItem } from '../../property-item';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
-import { Parameter } from '@nifi/shared';
+import { EllipsisTooltipDirective, Parameter } from '@nifi/shared';
+import { By } from '@angular/platform-browser';
+import { MatSelect } from '@angular/material/select';
 
 describe('ComboEditor', () => {
     let component: ComboEditor;
@@ -323,6 +325,52 @@ describe('ComboEditor', () => {
             vi.spyOn(component.ok, 'next');
             component.okClicked();
             expect(component.ok.next).toHaveBeenCalledWith(firstParameterValue);
+        }
+    });
+    it('verify option panels size to the longest option and truncated names show a tooltip', async () => {
+        if (item) {
+            item.value = '#{one}';
+
+            component.item = item;
+            component.parameterConfig = {
+                supportsParameters: true,
+                parameters
+            };
+
+            fixture.detectChanges();
+            await fixture.whenStable();
+            fixture.detectChanges();
+
+            const triggers = fixture.debugElement.queryAll(By.css('mat-select-trigger div'));
+            expect(triggers.map((trigger) => trigger.nativeElement.textContent.trim())).toEqual([
+                'Reference Parameter...',
+                'one'
+            ]);
+            triggers.forEach((trigger) => {
+                expect(trigger.nativeElement.classList).toContain('truncate');
+                expect(trigger.injector.get(EllipsisTooltipDirective)).toBeTruthy();
+            });
+
+            const selects: MatSelect[] = fixture.debugElement
+                .queryAll(By.directive(MatSelect))
+                .map((select) => select.componentInstance);
+            expect(selects.length).toBe(2);
+
+            for (const select of selects) {
+                expect(select.panelWidth).toBeNull();
+                select.open();
+            }
+            fixture.detectChanges();
+            await fixture.whenStable();
+
+            const optionTexts = Array.from(document.querySelectorAll('mat-option .option-text'));
+            expect(optionTexts.length).toBe(
+                component.allowableValues.length + component.parameterAllowableValues.length
+            );
+            optionTexts.forEach((optionText) => {
+                expect(optionText.classList).toContain('truncate');
+                expect(optionText.hasAttribute('ellipsistooltip')).toBe(true);
+            });
         }
     });
 });
