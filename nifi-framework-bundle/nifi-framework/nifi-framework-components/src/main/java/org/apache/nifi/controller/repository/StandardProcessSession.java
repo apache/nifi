@@ -3579,8 +3579,10 @@ public class StandardProcessSession implements ProcessSession, ProvenanceEventEn
     private void resetWriteClaims(final boolean suppressExceptions) {
         for (final ByteCountingOutputStream out : appendableStreams.values()) {
             try {
-                try (out) {
+                try {
                     out.flush();
+                } finally {
+                    out.close();
                 }
             } catch (final IOException e) {
                 if (!suppressExceptions) {
