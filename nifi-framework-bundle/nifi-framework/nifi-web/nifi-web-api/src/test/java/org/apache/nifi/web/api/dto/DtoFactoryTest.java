@@ -36,6 +36,7 @@ import org.apache.nifi.connectable.Position;
 import org.apache.nifi.controller.ControllerService;
 import org.apache.nifi.controller.ProcessorNode;
 import org.apache.nifi.controller.ScheduledState;
+import org.apache.nifi.controller.flow.FlowManager;
 import org.apache.nifi.controller.queue.FlowFileQueue;
 import org.apache.nifi.controller.queue.LoadBalanceCompression;
 import org.apache.nifi.controller.queue.LoadBalanceStrategy;
@@ -45,6 +46,7 @@ import org.apache.nifi.controller.service.ControllerServiceProvider;
 import org.apache.nifi.controller.service.ControllerServiceState;
 import org.apache.nifi.controller.status.ProcessGroupStatus;
 import org.apache.nifi.flow.ExecutionEngine;
+import org.apache.nifi.flow.VersionedProcessGroup;
 import org.apache.nifi.groups.DrainBlockingComponent;
 import org.apache.nifi.groups.FlowFileConcurrency;
 import org.apache.nifi.groups.FlowFileOutboundPolicy;
@@ -70,7 +72,9 @@ import org.apache.nifi.parameter.ParameterReferenceManager;
 import org.apache.nifi.processor.Relationship;
 import org.apache.nifi.registry.flow.FlowRegistryClientNode;
 import org.apache.nifi.registry.flow.diff.DifferenceType;
+import org.apache.nifi.registry.flow.diff.FlowComparison;
 import org.apache.nifi.registry.flow.diff.FlowDifference;
+import org.apache.nifi.registry.flow.mapping.InstantiatedVersionedProcessor;
 import org.apache.nifi.reporting.BulletinRepository;
 import org.apache.nifi.web.ResourceNotFoundException;
 import org.apache.nifi.web.Revision;
@@ -106,6 +110,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -754,6 +759,35 @@ public class DtoFactoryTest {
 
         final DifferenceDTO dto = dtoFactory.createBundleDifferenceDto(difference);
         assertTrue(dto.getEnvironmental());
+    }
+
+    @Test
+    void testBundleChangeReportedUnderComponentAndProcessGroupIds() {
+        final InstantiatedVersionedProcessor processor = new InstantiatedVersionedProcessor("instance-id", "instance-group-id");
+        processor.setIdentifier("versioned-id");
+        processor.setGroupIdentifier("versioned-group-id");
+        processor.setName("My Processor");
+
+        final FlowDifference difference = mock(FlowDifference.class);
+        when(difference.getDifferenceType()).thenReturn(DifferenceType.BUNDLE_CHANGED);
+        when(difference.getDescription()).thenReturn("Bundle changed from 1.0.0 to 2.0.0");
+        when(difference.getComponentA()).thenReturn(processor);
+        when(difference.getComponentB()).thenReturn(processor);
+
+        final FlowComparison comparison = mock(FlowComparison.class, RETURNS_DEEP_STUBS);
+        when(comparison.getFlowA().getContents()).thenReturn(new VersionedProcessGroup());
+        when(comparison.getDifferences()).thenReturn(Set.of(difference));
+
+        final DtoFactory dtoFactory = new DtoFactory();
+        dtoFactory.setExtensionManager(mock(ExtensionManager.class));
+
+        final Set<ComponentDifferenceDTO> componentDifferences =
+                dtoFactory.createComponentDifferenceDtosForLocalModifications(comparison, new VersionedProcessGroup(), mock(FlowManager.class));
+        assertEquals(1, componentDifferences.size());
+
+        final ComponentDifferenceDTO componentDifference = componentDifferences.iterator().next();
+        assertEquals("instance-id", componentDifference.getComponentId());
+        assertEquals("instance-group-id", componentDifference.getProcessGroupId());
     }
 
     @Test
