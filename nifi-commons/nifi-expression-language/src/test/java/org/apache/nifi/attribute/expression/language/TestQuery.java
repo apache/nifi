@@ -1958,6 +1958,18 @@ public class TestQuery {
     }
 
     @Test
+    public void testToRadixNegativeNumber() {
+        final Map<String, String> attributes = new HashMap<>();
+        attributes.put("number", "-255");
+
+        verifyEquals("${number:toRadix(16)}", attributes, "-ff");
+        verifyEquals("${number:toRadix(16, 3)}", attributes, "-ff");
+        verifyEquals("${number:toRadix(16, 4)}", attributes, "-0ff");
+        verifyEquals("${number:toRadix(2, 12)}", attributes, "-00011111111");
+        verifyEquals("${number:toRadix(16, 4):fromRadix(16)}", attributes, -255L);
+    }
+
+    @Test
     public void testFromRadix() {
         final Map<String, String> attributes = new HashMap<>();
         attributes.put("test1", "ABCDEF");
