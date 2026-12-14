@@ -311,6 +311,142 @@ describe('CanvasComponent', () => {
         });
     });
 
+    describe('CanvasViewport implementation', () => {
+        const svgNs = 'http://www.w3.org/2000/svg';
+
+        function mockHostSize(fixture: ComponentFixture<CanvasComponent>, width: number, height: number): void {
+            Object.defineProperty(fixture.nativeElement, 'offsetWidth', { configurable: true, value: width });
+            Object.defineProperty(fixture.nativeElement, 'offsetHeight', { configurable: true, value: height });
+        }
+
+        function appendComponent(parent: Element, datum: unknown): void {
+            const group = document.createElementNS(svgNs, 'g');
+            group.classList.add('component');
+            parent.appendChild(group);
+            d3.select(group).datum(datum);
+        }
+
+        describe('isBoundingBoxInViewport', () => {
+            it('accepts a box fully inside the viewport when strict', async () => {
+                const { fixture, component } = await setup({ initialTransform: { x: 0, y: 0, scale: 1 } });
+                mockHostSize(fixture, 1200, 800);
+
+                expect(component.isBoundingBoxInViewport({ x: 100, y: 100, width: 200, height: 200 }, true)).toBe(true);
+            });
+
+            it('rejects a box crossing the viewport edge when strict', async () => {
+                const { fixture, component } = await setup({ initialTransform: { x: 0, y: 0, scale: 1 } });
+                mockHostSize(fixture, 1200, 800);
+
+                expect(component.isBoundingBoxInViewport({ x: 1100, y: 100, width: 300, height: 200 }, true)).toBe(
+                    false
+                );
+            });
+
+            it('accepts a box partially inside the viewport when not strict', async () => {
+                const { fixture, component } = await setup({ initialTransform: { x: 0, y: 0, scale: 1 } });
+                mockHostSize(fixture, 1200, 800);
+
+                expect(component.isBoundingBoxInViewport({ x: 1100, y: 100, width: 300, height: 200 }, false)).toBe(
+                    true
+                );
+            });
+
+            it('rejects a box outside the viewport when not strict', async () => {
+                const { fixture, component } = await setup({ initialTransform: { x: 0, y: 0, scale: 1 } });
+                mockHostSize(fixture, 1200, 800);
+
+                expect(component.isBoundingBoxInViewport({ x: 5000, y: 5000, width: 100, height: 100 }, false)).toBe(
+                    false
+                );
+            });
+
+            it('accounts for pan and zoom', async () => {
+                // translate (200, 100) at scale 2 shows canvas space from (-100, -50) to (500, 350)
+                const { fixture, component } = await setup({ initialTransform: { x: 200, y: 100, scale: 2 } });
+                mockHostSize(fixture, 1200, 800);
+
+                expect(component.isBoundingBoxInViewport({ x: 50, y: 50, width: 100, height: 100 }, true)).toBe(true);
+                expect(component.isBoundingBoxInViewport({ x: 450, y: 50, width: 100, height: 100 }, true)).toBe(false);
+            });
+        });
+
+        describe('getRenderedComponentPositions', () => {
+            it('returns an empty list when nothing is rendered', async () => {
+                const { component } = await setup();
+                expect(component.getRenderedComponentPositions()).toEqual([]);
+            });
+
+            it('returns positions of components under this canvas only', async () => {
+                const { fixture, component } = await setup();
+                const host: HTMLElement = fixture.nativeElement;
+                const group = document.createElementNS(svgNs, 'g');
+                host.appendChild(group);
+                appendComponent(group, { entity: { position: { x: 10, y: 20 } }, ui: {} });
+                appendComponent(group, { entity: { position: { x: 30, y: 40 } }, ui: {} });
+                appendComponent(group, { ui: {} });
+
+                const outside = document.createElementNS(svgNs, 'svg');
+                document.body.appendChild(outside);
+                appendComponent(outside, { entity: { position: { x: 999, y: 999 } } });
+
+                try {
+                    expect(component.getRenderedComponentPositions()).toEqual([
+                        { x: 10, y: 20 },
+                        { x: 30, y: 40 }
+                    ]);
+                } finally {
+                    document.body.removeChild(outside);
+                }
+            });
+        });
+
+        describe('copy sessions', () => {
+            it('returns null for an unknown copy session', async () => {
+                const { component } = await setup();
+                expect(component.getOwnCopySessionPasteCount('unknown', 'pg-1')).toBeNull();
+            });
+
+            it('returns 0 for a registered session in the same process group', async () => {
+                const { component } = await setup();
+                component.registerOwnCopySession('copy-1', 'pg-1');
+                expect(component.getOwnCopySessionPasteCount('copy-1', 'pg-1')).toBe(0);
+            });
+
+            it('returns null when pasting into a different process group', async () => {
+                const { component } = await setup();
+                component.registerOwnCopySession('copy-1', 'pg-1');
+                expect(component.getOwnCopySessionPasteCount('copy-1', 'pg-2')).toBeNull();
+            });
+
+            it('counts offset pastes', async () => {
+                const { component } = await setup();
+                component.registerOwnCopySession('copy-1', 'pg-1');
+
+                component.recordOffsetPaste('copy-1');
+                component.recordOffsetPaste('copy-1');
+
+                expect(component.getOwnCopySessionPasteCount('copy-1', 'pg-1')).toBe(2);
+            });
+
+            it('ignores offset pastes for unknown sessions', async () => {
+                const { component } = await setup();
+                expect(() => component.recordOffsetPaste('unknown')).not.toThrow();
+                expect(component.getOwnCopySessionPasteCount('unknown', 'pg-1')).toBeNull();
+            });
+
+            it('keeps sessions separate per canvas instance', async () => {
+                const { component: first } = await setup();
+                const second = TestBed.createComponent(CanvasComponent).componentInstance;
+
+                first.registerOwnCopySession('copy-1', 'pg-1');
+
+                expect(first.getOwnCopySessionPasteCount('copy-1', 'pg-1')).toBe(0);
+                expect(second.getOwnCopySessionPasteCount('copy-1', 'pg-1')).toBeNull();
+            });
+        });
+    });
+
     describe('clearConnectionPreview', () => {
         it('removes the in-flight connector path', async () => {
             const { component } = await setup();

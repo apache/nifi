@@ -80,7 +80,7 @@ import { ParameterHelperService } from '../../service/parameter-helper.service';
 import { ExtensionTypesService } from '../../../../service/extension-types.service';
 import { RegistryService } from '../../service/registry.service';
 import { SnippetService } from '../../service/snippet.service';
-import { CopyPasteService } from '../../service/copy-paste.service';
+import { CopyPasteService } from '../../../../service/flow/copy-paste.service';
 import { CanvasView } from '../../service/canvas-view.service';
 import { CanvasUtils } from '../../service/canvas-utils.service';
 import { BirdseyeView } from '../../service/birdseye-view.service';

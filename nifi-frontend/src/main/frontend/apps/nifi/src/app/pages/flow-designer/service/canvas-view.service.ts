@@ -30,6 +30,7 @@ import { RemoteProcessGroupManager } from './manager/remote-process-group-manage
 import { ConnectionManager } from './manager/connection-manager.service';
 import { deselectAllComponents } from '../state/flow/flow.actions';
 import { CanvasUtils } from './canvas-utils.service';
+import { BoundingBox, CanvasViewport } from '../../../ui/common/canvas/canvas-viewport';
 import {
     clampScale,
     isFiniteInBound,
@@ -44,7 +45,7 @@ import {
 @Injectable({
     providedIn: 'root'
 })
-export class CanvasView {
+export class CanvasView implements CanvasViewport {
     private store = inject<Store<CanvasState>>(Store);
     private canvasUtils = inject(CanvasUtils);
     private processorManager = inject(ProcessorManager);
@@ -272,7 +273,7 @@ export class CanvasView {
      *                                 If false, only part of the bounding box must be in the viewport.
      * @returns {boolean}
      */
-    public isBoundingBoxInViewport(boundingBox: any, strict: boolean): boolean {
+    public isBoundingBoxInViewport(boundingBox: BoundingBox, strict: boolean): boolean {
         const canvasContainer: any = document.getElementById('canvas-container');
         if (!canvasContainer) {
             return false;
@@ -304,6 +305,24 @@ export class CanvasView {
                 ((top > screenTop && top < screenBottom) || (bottom < screenBottom && bottom > screenTop))
             );
         }
+    }
+
+    /**
+     * The canvas-space positions of the components rendered on this canvas, scoped to this view's own
+     * d3 selection.
+     */
+    public getRenderedComponentPositions(): Position[] {
+        if (!this.canvas) {
+            return [];
+        }
+
+        const positions: Position[] = [];
+        this.canvas.selectAll('g.component').each((d: any) => {
+            if (d?.position) {
+                positions.push({ x: d.position.x, y: d.position.y });
+            }
+        });
+        return positions;
     }
 
     public updateCanvasVisibility(): void {

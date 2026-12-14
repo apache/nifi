@@ -17,22 +17,26 @@
 
 import { TestBed } from '@angular/core/testing';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
-import { BulletinEntity, ComponentType, Permissions } from '@nifi/shared';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { BulletinEntity, ComponentType, Permissions, ResolvedExecutionEngine } from '@nifi/shared';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { selectCurrentUser } from '../../../../state/current-user/current-user.selectors';
-import { ContextMenuContext } from '../../../../ui/common/canvas/canvas.types';
+import { BreadcrumbEntity } from '../../../../state/shared';
+import { CanvasConnection, ContextMenuContext } from '../../../../ui/common/canvas/canvas.types';
 import { ContextMenuItemDefinition } from '../../../../ui/common/context-menu/context-menu.component';
 import { SelectionTarget } from '../../../../ui/common/canvas/utils/selection.utils';
 import { getStatusHistoryAndOpenDialog } from '../../../../state/status-history/status-history.actions';
 import * as ConnectorCanvasActions from '../../state/connector-canvas/connector-canvas.actions';
+import { navigateToComponentDocumentation } from '../../../../state/documentation/documentation.actions';
 import {
     selectAllPorts,
+    selectBreadcrumbs,
     selectCanvasRunnables,
     selectConnectorCanvasPermissions,
     selectProcessGroups,
     selectProcessors,
     selectRefreshingRemoteProcessGroupId,
     selectRemoteProcessGroups,
+    selectResolvedExecutionEngine,
     selectSaving
 } from '../../state/connector-canvas/connector-canvas.selectors';
 import { CanvasRunnables } from '../../../../ui/common/canvas/utils/deletion.utils';
@@ -51,6 +55,9 @@ interface SetupOptions {
     /** Bulletins carried by the components of the current process group. */
     currentGroupBulletins?: BulletinEntity[];
     canvasRunnables?: CanvasRunnables;
+    resolvedExecutionEngine?: ResolvedExecutionEngine | null;
+    breadcrumb?: BreadcrumbEntity | null;
+    canNavigateToParent?: boolean;
 }
 
 function target(id: string, componentType: ComponentType, canWrite = true): SelectionTarget {
@@ -70,7 +77,8 @@ function componentContext(clicked: SelectionTarget, selectedComponents: Selectio
         targetType: 'component',
         clickedComponent: clicked,
         selectedComponents,
-        processGroupId: 'pg-1'
+        processGroupId: 'pg-1',
+        allConnections: []
     } as unknown as ContextMenuContext;
 }
 
@@ -79,7 +87,8 @@ function canvasContext(): ContextMenuContext {
         targetType: 'canvas',
         clickedComponent: undefined,
         selectedComponents: [],
-        processGroupId: 'pg-1'
+        processGroupId: 'pg-1',
+        allConnections: []
     } as unknown as ContextMenuContext;
 }
 
@@ -91,7 +100,16 @@ async function setup(options: SetupOptions = {}) {
         startComponents: vi.fn(),
         stopComponents: vi.fn(),
         clearBulletinsForComponent: vi.fn(),
-        clearBulletinsForProcessGroup: vi.fn()
+        clearBulletinsForProcessGroup: vi.fn(),
+        stopSources: vi.fn(),
+        enableAllControllerServices: vi.fn(),
+        disableAllControllerServices: vi.fn(),
+        copy: vi.fn(),
+        group: vi.fn(),
+        moveToParent: vi.fn(),
+        moveToFront: vi.fn(),
+        changeColor: vi.fn(),
+        changeProcessorVersion: vi.fn()
     };
     await TestBed.configureTestingModule({
         providers: [
@@ -132,7 +150,9 @@ async function setup(options: SetupOptions = {}) {
                         value: options.canvasRunnables ?? { processors: [], inputPorts: [], outputPorts: [] }
                     },
                     { selector: selectProcessGroups, value: [] },
-                    { selector: selectRemoteProcessGroups, value: [] }
+                    { selector: selectRemoteProcessGroups, value: [] },
+                    { selector: selectResolvedExecutionEngine, value: options.resolvedExecutionEngine ?? null },
+                    { selector: selectBreadcrumbs, value: options.breadcrumb ?? null }
                 ]
             })
         ]
@@ -143,8 +163,9 @@ async function setup(options: SetupOptions = {}) {
     const host = {
         connectorId: () => 'connector-1',
         processGroupId: () => 'pg-1',
-        canNavigateToParent: () => false,
-        centerOnSelection: vi.fn()
+        canNavigateToParent: () => options.canNavigateToParent ?? false,
+        centerOnSelection: vi.fn(),
+        goToComponent: vi.fn()
     };
     contextMenu.setHost(host);
 
@@ -921,6 +942,421 @@ describe('ConnectorCanvasContextMenu', () => {
             contextMenu.centerInViewAction();
 
             expect(host.centerOnSelection).toHaveBeenCalled();
+        });
+    });
+
+    describe('Flow Designer parity actions', () => {
+        function withEntity(base: SelectionTarget, entity: Record<string, unknown>): SelectionTarget {
+            return { ...base, entity: { ...base.entity, ...entity } } as SelectionTarget;
+        }
+
+        function connectionBetween(id: string, sourceId: string, destinationId: string): CanvasConnection {
+            return {
+                entity: {
+                    id,
+                    sourceId,
+                    sourceGroupId: 'pg-1',
+                    sourceType: 'PROCESSOR',
+                    destinationId,
+                    destinationGroupId: 'pg-1',
+                    destinationType: 'PROCESSOR',
+                    permissions: { canRead: true, canWrite: true }
+                },
+                ui: { componentType: ComponentType.Connection }
+            } as unknown as CanvasConnection;
+        }
+
+        function withConnections(context: ContextMenuContext, allConnections: CanvasConnection[]): ContextMenuContext {
+            return { ...context, allConnections };
+        }
+
+        describe('Stop Sources', () => {
+            it('stops the sources of the current process group on the standard engine', async () => {
+                const { commands, itemNamed } = await setup({ resolvedExecutionEngine: 'STANDARD' });
+
+                itemNamed(canvasContext(), 'Stop Sources')?.action?.(null, new MouseEvent('click'));
+
+                expect(commands.stopSources).toHaveBeenCalledWith('pg-1');
+            });
+
+            it.each<[string, SetupOptions]>([
+                ['on the stateless engine', { resolvedExecutionEngine: 'STATELESS' }],
+                ['outside troubleshooting', { resolvedExecutionEngine: 'STANDARD', state: 'RUNNING' }]
+            ])('is not offered on the canvas background %s', async (_label, options: SetupOptions) => {
+                const { itemNamed } = await setup(options);
+
+                expect(itemNamed(canvasContext(), 'Stop Sources')).toBeUndefined();
+            });
+
+            it('stops the sources of a selected process group on the standard engine', async () => {
+                const { commands, itemNamed } = await setup();
+                const group = withEntity(target('pg-child', ComponentType.ProcessGroup), {
+                    resolvedExecutionEngine: 'STANDARD'
+                });
+
+                itemNamed(componentContext(group, [group]), 'Stop Sources')?.action?.(null, new MouseEvent('click'));
+
+                expect(commands.stopSources).toHaveBeenCalledWith('pg-child');
+            });
+
+            it('is not offered for a process group on the stateless engine', async () => {
+                const { itemNamed } = await setup();
+                const group = withEntity(target('pg-child', ComponentType.ProcessGroup), {
+                    resolvedExecutionEngine: 'STATELESS'
+                });
+
+                expect(itemNamed(componentContext(group, [group]), 'Stop Sources')).toBeUndefined();
+            });
+        });
+
+        describe.each([
+            ['Enable All Controller Services', 'enableAllControllerServices'],
+            ['Disable All Controller Services', 'disableAllControllerServices']
+        ] as const)('%s', (text, command) => {
+            it('applies to the current process group from the canvas background', async () => {
+                const { commands, itemNamed } = await setup();
+
+                itemNamed(canvasContext(), text)?.action?.(null, new MouseEvent('click'));
+
+                expect(commands[command]).toHaveBeenCalledWith('pg-1');
+            });
+
+            it('applies to a selected process group', async () => {
+                const { commands, itemNamed } = await setup();
+                const group = target('pg-child', ComponentType.ProcessGroup);
+
+                itemNamed(componentContext(group, [group]), text)?.action?.(null, new MouseEvent('click'));
+
+                expect(commands[command]).toHaveBeenCalledWith('pg-child');
+            });
+
+            it('is not offered for other components', async () => {
+                const { itemNamed } = await setup();
+                const processor = target('proc-1', ComponentType.Processor);
+
+                expect(itemNamed(componentContext(processor, [processor]), text)).toBeUndefined();
+            });
+
+            it('is not offered outside troubleshooting', async () => {
+                const { itemNamed } = await setup({ state: 'RUNNING' });
+                const group = target('pg-child', ComponentType.ProcessGroup);
+
+                expect(itemNamed(canvasContext(), text)).toBeUndefined();
+                expect(itemNamed(componentContext(group, [group]), text)).toBeUndefined();
+            });
+        });
+
+        describe('Copy', () => {
+            beforeEach(() => {
+                vi.stubGlobal('isSecureContext', true);
+                vi.stubGlobal('ClipboardItem', class {});
+            });
+
+            afterEach(() => {
+                vi.unstubAllGlobals();
+            });
+
+            it('copies a readable selection through the commands', async () => {
+                const { commands, itemNamed } = await setup();
+                const processor = target('proc-1', ComponentType.Processor);
+
+                const item = itemNamed(componentContext(processor, [processor]), 'Copy');
+                item?.action?.(null, new MouseEvent('click'));
+
+                expect(item?.shortcut).toEqual({ control: true, code: 'C' });
+                expect(commands.copy).toHaveBeenCalledWith([processor]);
+            });
+
+            it('is offered while troubleshooting when the process group is not writable', async () => {
+                const { itemNamed } = await setup({ canvasPermissions: { canRead: true, canWrite: false } });
+                const processor = target('proc-1', ComponentType.Processor, false);
+
+                expect(itemNamed(componentContext(processor, [processor]), 'Copy')).toBeDefined();
+            });
+
+            it('is not offered for a connection whose endpoints are not selected', async () => {
+                const { itemNamed } = await setup();
+                const connection = connectionBetween('conn-1', 'proc-1', 'proc-2');
+                const connectionTarget = connection as unknown as SelectionTarget;
+
+                expect(itemNamed(componentContext(connectionTarget, [connectionTarget]), 'Copy')).toBeUndefined();
+            });
+
+            it('is not offered outside troubleshooting', async () => {
+                const { itemNamed } = await setup({ state: 'RUNNING' });
+                const processor = target('proc-1', ComponentType.Processor);
+
+                expect(itemNamed(componentContext(processor, [processor]), 'Copy')).toBeUndefined();
+            });
+
+            it('is not offered when the clipboard is unavailable', async () => {
+                vi.stubGlobal('isSecureContext', false);
+                const { itemNamed } = await setup();
+                const processor = target('proc-1', ComponentType.Processor);
+
+                expect(itemNamed(componentContext(processor, [processor]), 'Copy')).toBeUndefined();
+            });
+        });
+
+        describe('Select All', () => {
+            it('is not offered on the canvas background', async () => {
+                const { itemNamed } = await setup();
+
+                expect(itemNamed(canvasContext(), 'Select All')).toBeUndefined();
+            });
+        });
+
+        describe('Group', () => {
+            it('groups a writable selection that carries its connections', async () => {
+                const { commands, itemNamed } = await setup();
+                const selection = [
+                    target('proc-1', ComponentType.Processor),
+                    target('proc-2', ComponentType.Processor)
+                ];
+                const connection = connectionBetween('conn-1', 'proc-1', 'proc-2');
+                const context = withConnections(componentContext(selection[0], [...selection, connection as never]), [
+                    connection
+                ]);
+
+                const item = itemNamed(context, 'Group');
+                item?.action?.(null, new MouseEvent('click'));
+
+                expect(item?.clazz).toBe('fa icon-group');
+                expect(commands.group).toHaveBeenCalledWith([...selection, connection]);
+            });
+
+            it('is not offered when a connection to a selected component is left behind', async () => {
+                const { itemNamed } = await setup();
+                const processor = target('proc-1', ComponentType.Processor);
+                const context = withConnections(componentContext(processor, [processor]), [
+                    connectionBetween('conn-1', 'proc-1', 'proc-2')
+                ]);
+
+                expect(itemNamed(context, 'Group')).toBeUndefined();
+            });
+
+            it('is not offered when a selected component is not writable', async () => {
+                const { itemNamed } = await setup();
+                const processor = target('proc-1', ComponentType.Processor, false);
+
+                expect(itemNamed(componentContext(processor, [processor]), 'Group')).toBeUndefined();
+            });
+        });
+
+        describe('Move To Parent Group', () => {
+            const writableParent = {
+                breadcrumb: {
+                    parentBreadcrumb: { permissions: { canRead: true, canWrite: true } }
+                } as BreadcrumbEntity,
+                canNavigateToParent: true
+            };
+
+            it('moves a disconnected writable selection to the parent group', async () => {
+                const { commands, itemNamed } = await setup(writableParent);
+                const processor = target('proc-1', ComponentType.Processor);
+
+                const item = itemNamed(componentContext(processor, [processor]), 'Move To Parent Group');
+                item?.action?.(null, new MouseEvent('click'));
+
+                expect(item?.clazz).toBe('fa fa-arrows');
+                expect(commands.moveToParent).toHaveBeenCalledWith([processor]);
+            });
+
+            it.each([
+                ['in the root process group', { ...writableParent, canNavigateToParent: false }],
+                [
+                    'when the parent group is not writable',
+                    {
+                        ...writableParent,
+                        breadcrumb: {
+                            parentBreadcrumb: { permissions: { canRead: true, canWrite: false } }
+                        } as BreadcrumbEntity
+                    }
+                ]
+            ])('is not offered %s', async (_label, options: SetupOptions) => {
+                const { itemNamed } = await setup(options);
+                const processor = target('proc-1', ComponentType.Processor);
+
+                expect(itemNamed(componentContext(processor, [processor]), 'Move To Parent Group')).toBeUndefined();
+            });
+        });
+
+        describe('Bring To Front', () => {
+            it.each([ComponentType.Label, ComponentType.Connection])(
+                'brings a writable %s to the front',
+                async (type) => {
+                    const { commands, itemNamed } = await setup();
+                    const component = withEntity(target('component-1', type), {
+                        component: {
+                            source: { id: 'proc-1', type: 'PROCESSOR', groupId: 'pg-1', running: false },
+                            destination: { id: 'proc-2', type: 'PROCESSOR', groupId: 'pg-1', running: false }
+                        }
+                    });
+
+                    itemNamed(componentContext(component, [component]), 'Bring To Front')?.action?.(
+                        null,
+                        new MouseEvent('click')
+                    );
+
+                    expect(commands.moveToFront).toHaveBeenCalledWith([component]);
+                }
+            );
+
+            it('is not offered for a processor', async () => {
+                const { itemNamed } = await setup();
+                const processor = target('proc-1', ComponentType.Processor);
+
+                expect(itemNamed(componentContext(processor, [processor]), 'Bring To Front')).toBeUndefined();
+            });
+        });
+
+        describe('Change Color', () => {
+            it.each([ComponentType.Processor, ComponentType.Label])('changes the color of a %s', async (type) => {
+                const { commands, itemNamed } = await setup();
+                const component = target('component-1', type);
+
+                itemNamed(componentContext(component, [component]), 'Change Color')?.action?.(
+                    null,
+                    new MouseEvent('click')
+                );
+
+                expect(commands.changeColor).toHaveBeenCalledWith([component]);
+            });
+
+            it('is not offered for a multiple selection', async () => {
+                const { itemNamed } = await setup();
+                const selection = [target('proc-1', ComponentType.Processor), target('label-1', ComponentType.Label)];
+
+                expect(itemNamed(componentContext(selection[0], selection), 'Change Color')).toBeUndefined();
+            });
+
+            it('is not offered for a funnel', async () => {
+                const { itemNamed } = await setup();
+                const funnel = target('funnel-1', ComponentType.Funnel);
+
+                expect(itemNamed(componentContext(funnel, [funnel]), 'Change Color')).toBeUndefined();
+            });
+        });
+
+        describe('Change Version', () => {
+            it('changes the version of a stopped processor with other versions available', async () => {
+                const { commands, itemNamed } = await setup();
+                const processor = withEntity(target('proc-1', ComponentType.Processor), {
+                    component: { multipleVersionsAvailable: true }
+                });
+
+                itemNamed(componentContext(processor, [processor]), 'Change Version')?.action?.(
+                    null,
+                    new MouseEvent('click')
+                );
+
+                expect(commands.changeProcessorVersion).toHaveBeenCalledWith([processor]);
+            });
+
+            it('is not offered when no other version is available', async () => {
+                const { itemNamed } = await setup();
+                const processor = target('proc-1', ComponentType.Processor);
+
+                expect(itemNamed(componentContext(processor, [processor]), 'Change Version')).toBeUndefined();
+            });
+        });
+
+        describe('View Documentation', () => {
+            it('navigates to the documentation of a readable processor', async () => {
+                const { dispatch, itemNamed } = await setup({ state: 'RUNNING' });
+                const processor = withEntity(target('proc-1', ComponentType.Processor), {
+                    component: {
+                        type: 'org.example.Processor',
+                        bundle: { group: 'org.example', artifact: 'example-nar', version: '1.0.0' }
+                    }
+                });
+
+                itemNamed(componentContext(processor, [processor]), 'View Documentation')?.action?.(
+                    null,
+                    new MouseEvent('click')
+                );
+
+                expect(dispatch).toHaveBeenCalledWith(
+                    navigateToComponentDocumentation({
+                        request: {
+                            parameters: {
+                                componentType: ComponentType.Processor,
+                                type: 'org.example.Processor',
+                                group: 'org.example',
+                                artifact: 'example-nar',
+                                version: '1.0.0'
+                            },
+                            backNavigation: {
+                                route: [
+                                    '/connectors',
+                                    'connector-1',
+                                    'canvas',
+                                    'pg-1',
+                                    ComponentType.Processor,
+                                    'proc-1'
+                                ],
+                                routeBoundary: ['/documentation'],
+                                context: 'Processor'
+                            }
+                        }
+                    })
+                );
+            });
+        });
+
+        describe('Go To Source and Go To Destination', () => {
+            function connectionTarget(entity: Record<string, unknown>): SelectionTarget {
+                return withEntity(target('conn-1', ComponentType.Connection), entity);
+            }
+
+            it('goes to a source processor in its group', async () => {
+                const { host, itemNamed } = await setup({ state: 'RUNNING' });
+                const connection = connectionTarget({
+                    sourceId: 'proc-1',
+                    sourceGroupId: 'pg-1',
+                    sourceType: 'PROCESSOR'
+                });
+
+                itemNamed(componentContext(connection, [connection]), 'Go To Source')?.action?.(
+                    null,
+                    new MouseEvent('click')
+                );
+
+                expect(host.goToComponent).toHaveBeenCalledWith({
+                    id: 'proc-1',
+                    type: ComponentType.Processor,
+                    groupId: 'pg-1'
+                });
+            });
+
+            it('goes to the Remote Process Group of a remote destination port', async () => {
+                const { host, itemNamed } = await setup({ state: 'RUNNING' });
+                const connection = connectionTarget({
+                    destinationId: 'remote-port-1',
+                    destinationGroupId: 'rpg-1',
+                    destinationType: 'REMOTE_INPUT_PORT'
+                });
+
+                itemNamed(componentContext(connection, [connection]), 'Go To Destination')?.action?.(
+                    null,
+                    new MouseEvent('click')
+                );
+
+                expect(host.goToComponent).toHaveBeenCalledWith({
+                    id: 'rpg-1',
+                    type: ComponentType.RemoteProcessGroup,
+                    groupId: 'pg-1'
+                });
+            });
+
+            it('is not offered for other components', async () => {
+                const { itemNamed } = await setup();
+                const processor = target('proc-1', ComponentType.Processor);
+                const context = componentContext(processor, [processor]);
+
+                expect(itemNamed(context, 'Go To Source')).toBeUndefined();
+                expect(itemNamed(context, 'Go To Destination')).toBeUndefined();
+            });
         });
     });
 });

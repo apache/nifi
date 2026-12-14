@@ -18,14 +18,85 @@
 import { ComponentType, ConnectionEntity } from '@nifi/shared';
 import { describe, expect, it } from 'vitest';
 import {
+    CanvasConnectionLike,
     SelectionTarget,
     canAlign,
+    canChangeProcessorVersion,
     connectionDestinationComponentId,
     connectionSourceComponentId,
     isConnectionTarget,
+    isCopyableTargets,
     isNamedComponentTarget,
-    isProcessorTarget
+    isProcessorTarget,
+    isSelectionDisconnected
 } from './selection.utils';
+
+const CURRENT_PG = 'pg-current';
+const CHILD_PG = 'pg-child';
+
+function component(id: string, componentType: ComponentType, canRead = true): SelectionTarget {
+    return {
+        entity: { id, permissions: { canRead, canWrite: true } },
+        ui: { componentType }
+    } as SelectionTarget;
+}
+
+function connectionTarget(
+    id: string,
+    sourceId: string,
+    destinationId: string,
+    sourceGroupId = CURRENT_PG,
+    destinationGroupId = CURRENT_PG
+): SelectionTarget {
+    return {
+        entity: {
+            id,
+            permissions: { canRead: true, canWrite: true },
+            sourceId,
+            sourceGroupId,
+            destinationId,
+            destinationGroupId
+        },
+        ui: { componentType: ComponentType.Connection }
+    } as SelectionTarget;
+}
+
+function connection(
+    id: string,
+    sourceId: string,
+    destinationId: string,
+    sourceGroupId = CURRENT_PG,
+    destinationGroupId = CURRENT_PG
+): CanvasConnectionLike {
+    return {
+        entity: { id, sourceId, sourceGroupId, destinationId, destinationGroupId }
+    } as CanvasConnectionLike;
+}
+
+function processor(
+    options: {
+        canRead?: boolean;
+        canWrite?: boolean;
+        multipleVersionsAvailable?: boolean;
+        runStatus?: string;
+        activeThreadCount?: number;
+    } = {}
+): SelectionTarget {
+    return {
+        entity: {
+            id: 'p1',
+            permissions: { canRead: options.canRead ?? true, canWrite: options.canWrite ?? true },
+            component: { multipleVersionsAvailable: options.multipleVersionsAvailable ?? true },
+            status: {
+                aggregateSnapshot: {
+                    runStatus: options.runStatus ?? 'Stopped',
+                    activeThreadCount: options.activeThreadCount ?? 0
+                }
+            }
+        },
+        ui: { componentType: ComponentType.Processor }
+    } as unknown as SelectionTarget;
+}
 
 function target(componentType: ComponentType, canWrite = true): SelectionTarget {
     return {
@@ -108,4 +179,144 @@ describe('selection guards', () => {
             expect(isNamedComponentTarget(target(componentType))).toBe(false);
         }
     );
+});
+
+describe('isSelectionDisconnected', () => {
+    it('rejects an empty selection', () => {
+        expect(isSelectionDisconnected([], [], CURRENT_PG)).toBe(false);
+    });
+
+    it('allows a single processor with no connections', () => {
+        expect(isSelectionDisconnected([component('p1', ComponentType.Processor)], [], CURRENT_PG)).toBe(true);
+    });
+
+    it('rejects a processor whose connection is not selected', () => {
+        expect(
+            isSelectionDisconnected(
+                [component('p1', ComponentType.Processor)],
+                [connection('c1', 'p1', 'p2')],
+                CURRENT_PG
+            )
+        ).toBe(false);
+    });
+
+    it('allows two processors with the connection between them', () => {
+        const targets = [
+            component('p1', ComponentType.Processor),
+            component('p2', ComponentType.Processor),
+            connectionTarget('c1', 'p1', 'p2')
+        ];
+        expect(isSelectionDisconnected(targets, [connection('c1', 'p1', 'p2')], CURRENT_PG)).toBe(true);
+    });
+
+    it('rejects a selected connection with an endpoint outside the selection', () => {
+        const targets = [component('p1', ComponentType.Processor), connectionTarget('c1', 'p1', 'p2')];
+        expect(isSelectionDisconnected(targets, [connection('c1', 'p1', 'p2')], CURRENT_PG)).toBe(false);
+    });
+
+    it('rejects a process group with an inbound connection to one of its ports', () => {
+        expect(
+            isSelectionDisconnected(
+                [component(CHILD_PG, ComponentType.ProcessGroup)],
+                [connection('c1', 'external', 'port-in', CURRENT_PG, CHILD_PG)],
+                CURRENT_PG
+            )
+        ).toBe(false);
+    });
+
+    it('rejects a process group with an outbound connection from one of its ports', () => {
+        expect(
+            isSelectionDisconnected(
+                [component(CHILD_PG, ComponentType.ProcessGroup)],
+                [connection('c1', 'port-out', 'external', CHILD_PG, CURRENT_PG)],
+                CURRENT_PG
+            )
+        ).toBe(false);
+    });
+
+    it('allows a process group when connections to its ports stay within the selection', () => {
+        const targets = [
+            component('p1', ComponentType.Processor),
+            component(CHILD_PG, ComponentType.ProcessGroup),
+            connectionTarget('c1', 'p1', 'port-in', CURRENT_PG, CHILD_PG)
+        ];
+        expect(
+            isSelectionDisconnected(targets, [connection('c1', 'p1', 'port-in', CURRENT_PG, CHILD_PG)], CURRENT_PG)
+        ).toBe(true);
+    });
+});
+
+describe('isCopyableTargets', () => {
+    it('rejects an empty selection', () => {
+        expect(isCopyableTargets([], CURRENT_PG)).toBe(false);
+    });
+
+    it('allows a readable processor', () => {
+        expect(isCopyableTargets([component('p1', ComponentType.Processor)], CURRENT_PG)).toBe(true);
+    });
+
+    it('rejects a component without read permission', () => {
+        expect(isCopyableTargets([component('p1', ComponentType.Processor, false)], CURRENT_PG)).toBe(false);
+    });
+
+    it('rejects a connection without its endpoints', () => {
+        expect(isCopyableTargets([connectionTarget('c1', 'p1', 'p2')], CURRENT_PG)).toBe(false);
+    });
+
+    it('allows a connection with both endpoints selected', () => {
+        const targets = [
+            component('p1', ComponentType.Processor),
+            component('p2', ComponentType.Processor),
+            connectionTarget('c1', 'p1', 'p2')
+        ];
+        expect(isCopyableTargets(targets, CURRENT_PG)).toBe(true);
+    });
+
+    it('rejects a connection without read permission', () => {
+        const unreadableConnection = connectionTarget('c1', 'p1', 'p2');
+        unreadableConnection.entity.permissions = { canRead: false, canWrite: true };
+        const targets = [
+            component('p1', ComponentType.Processor),
+            component('p2', ComponentType.Processor),
+            unreadableConnection
+        ];
+        expect(isCopyableTargets(targets, CURRENT_PG)).toBe(false);
+    });
+
+    it('matches a connection to a child port against the selected process group', () => {
+        const targets = [
+            component('p1', ComponentType.Processor),
+            component(CHILD_PG, ComponentType.ProcessGroup),
+            connectionTarget('c1', 'p1', 'port-in', CURRENT_PG, CHILD_PG)
+        ];
+        expect(isCopyableTargets(targets, CURRENT_PG)).toBe(true);
+    });
+});
+
+describe('canChangeProcessorVersion', () => {
+    it('allows a stopped, readable and writable processor with other versions', () => {
+        expect(canChangeProcessorVersion([processor()])).toBe(true);
+    });
+
+    it('rejects an empty selection', () => {
+        expect(canChangeProcessorVersion([])).toBe(false);
+    });
+
+    it('rejects more than one component', () => {
+        expect(canChangeProcessorVersion([processor(), processor()])).toBe(false);
+    });
+
+    it('rejects a non-processor', () => {
+        expect(canChangeProcessorVersion([component('l1', ComponentType.Label)])).toBe(false);
+    });
+
+    it.each([
+        ['without read permission', { canRead: false }],
+        ['without write permission', { canWrite: false }],
+        ['that is running', { runStatus: 'Running' }],
+        ['with active threads', { activeThreadCount: 2 }],
+        ['without other versions', { multipleVersionsAvailable: false }]
+    ])('rejects a processor %s', (_description, options) => {
+        expect(canChangeProcessorVersion([processor(options)])).toBe(false);
+    });
 });

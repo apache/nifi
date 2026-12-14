@@ -22,6 +22,7 @@ import { ComponentType, NiFiCommon } from '@nifi/shared';
 import { ClusterConnectionService } from '../../../service/cluster-connection.service';
 import { ConnectionCreateRequest } from '../../../state/flow-shared';
 import { ConnectorEditService } from './connector-edit.service';
+import { PasteRequestStrategy } from '../../../state/copy';
 
 describe('ConnectorEditService', () => {
     function setup() {
@@ -372,4 +373,76 @@ describe('ConnectorEditService', () => {
         remove.flush({});
         http.verify();
     });
+
+    it('pastes through the shared copy and paste service', () => {
+        const { service, http } = setup();
+
+        service
+            .paste({
+                processGroupId: 'pg-1',
+                pasteRequest: { copyResponse: { id: 'copy-1' }, revision: { version: 2 } },
+                pasteStrategy: PasteRequestStrategy.CENTER_ON_CANVAS
+            })
+            .subscribe();
+
+        const request = http.expectOne('../nifi-api/process-groups/pg-1/paste');
+        expect(request.request.method).toBe('PUT');
+        expect(request.request.body).toEqual({
+            copyResponse: { id: 'copy-1' },
+            revision: { version: 2 },
+            disconnectedNodeAcknowledged: true
+        });
+        request.flush({});
+        http.verify();
+    });
+
+    it('stops the sources of a process group', () => {
+        const { service, http } = setup();
+
+        service.stopSources('pg-1').subscribe();
+
+        const request = http.expectOne('../nifi-api/flow/process-groups/pg-1/sources');
+        expect(request.request.method).toBe('PUT');
+        expect(request.request.body).toEqual({ id: 'pg-1', state: 'STOPPED', disconnectedNodeAcknowledged: true });
+        request.flush({});
+        http.verify();
+    });
+
+    it('fails closed without a request for an unsafe process group id when stopping sources', () => {
+        const { service, http } = setup();
+        const error = vi.fn();
+
+        service.stopSources('../controller').subscribe({ error });
+
+        expect(error).toHaveBeenCalledWith(expect.objectContaining({ name: 'UnsafeApiPathError' }));
+        http.verify();
+    });
+
+    it.each([
+        ['enableAllControllerServices', 'ENABLED'],
+        ['disableAllControllerServices', 'DISABLED']
+    ] as const)('%s sets the state of every controller service in a process group', (method, state) => {
+        const { service, http } = setup();
+
+        service[method]('pg-1').subscribe();
+
+        const request = http.expectOne('../nifi-api/flow/process-groups/pg-1/controller-services');
+        expect(request.request.method).toBe('PUT');
+        expect(request.request.body).toEqual({ id: 'pg-1', state, disconnectedNodeAcknowledged: true });
+        request.flush({});
+        http.verify();
+    });
+
+    it.each(['enableAllControllerServices', 'disableAllControllerServices'] as const)(
+        '%s fails closed without a request for an unsafe process group id',
+        (method) => {
+            const { service, http } = setup();
+            const error = vi.fn();
+
+            service[method]('../controller').subscribe({ error });
+
+            expect(error).toHaveBeenCalledWith(expect.objectContaining({ name: 'UnsafeApiPathError' }));
+            http.verify();
+        }
+    );
 });

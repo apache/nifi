@@ -26,10 +26,9 @@ import {
 } from '@angular/material/dialog';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatButton } from '@angular/material/button';
-import { ChangeColorRequest } from '../../../state/flow';
+import { ChangeColorRequest } from '../../../../../state/flow-shared';
 import { MatFormField, MatLabel } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
-import { CanvasUtils } from '../../../service/canvas-utils.service';
 import { ComponentType, NiFiCommon, CloseOnEscapeDialog } from '@nifi/shared';
 import { MatCheckbox } from '@angular/material/checkbox';
 
@@ -51,8 +50,7 @@ import { MatCheckbox } from '@angular/material/checkbox';
     styleUrl: './change-color-dialog.component.scss'
 })
 export class ChangeColorDialog extends CloseOnEscapeDialog {
-    private data = inject(MAT_DIALOG_DATA);
-    private canvasUtils = inject(CanvasUtils);
+    private data = inject<ChangeColorRequest[]>(MAT_DIALOG_DATA);
     private nifiCommon = inject(NiFiCommon);
     private formBuilder = inject(FormBuilder);
 
@@ -78,7 +76,7 @@ export class ChangeColorDialog extends CloseOnEscapeDialog {
             this.color = data[0].color;
             if (this.color !== null) {
                 const hex = this.nifiCommon.substringAfterLast(this.color, '#');
-                this.contrastColor = this.canvasUtils.determineContrastColor(hex);
+                this.contrastColor = this.determineContrastColor(hex);
                 this.noColor = false;
                 isDefaultColor = false;
             }
@@ -86,7 +84,7 @@ export class ChangeColorDialog extends CloseOnEscapeDialog {
             if (this.type === ComponentType.Label && this.color === null) {
                 this.color = this.DEFAULT_LABEL_COLOR;
                 const hex = this.nifiCommon.substringAfterLast(this.color, '#');
-                this.contrastColor = this.canvasUtils.determineContrastColor(hex);
+                this.contrastColor = this.determineContrastColor(hex);
                 isDefaultColor = true;
             }
         }
@@ -101,7 +99,7 @@ export class ChangeColorDialog extends CloseOnEscapeDialog {
         this.color = this.changeColorForm.get('color')?.value;
         if (this.color !== null) {
             const hex = this.nifiCommon.substringAfterLast(this.color, '#');
-            this.contrastColor = this.canvasUtils.determineContrastColor(hex);
+            this.contrastColor = this.determineContrastColor(hex);
             this.noColor = false;
         } else {
             this.contrastColor = null;
@@ -115,7 +113,7 @@ export class ChangeColorDialog extends CloseOnEscapeDialog {
             if (this.type === ComponentType.Label) {
                 this.color = this.DEFAULT_LABEL_COLOR;
                 const hex = this.nifiCommon.substringAfterLast(this.color, '#');
-                this.contrastColor = this.canvasUtils.determineContrastColor(hex);
+                this.contrastColor = this.determineContrastColor(hex);
             } else {
                 this.color = null;
                 this.contrastColor = null;
@@ -131,7 +129,7 @@ export class ChangeColorDialog extends CloseOnEscapeDialog {
                 }
             }
             const hex = this.nifiCommon.substringAfterLast(this.color, '#');
-            this.contrastColor = this.canvasUtils.determineContrastColor(hex);
+            this.contrastColor = this.determineContrastColor(hex);
         }
     }
 
@@ -143,6 +141,13 @@ export class ChangeColorDialog extends CloseOnEscapeDialog {
             };
         });
         this.changeColor.next(result);
+    }
+
+    private determineContrastColor(hex: string): string {
+        if (parseInt(hex, 16) > 0xffffff / 1.5) {
+            return '#000000';
+        }
+        return '#ffffff';
     }
 
     protected readonly ComponentType = ComponentType;

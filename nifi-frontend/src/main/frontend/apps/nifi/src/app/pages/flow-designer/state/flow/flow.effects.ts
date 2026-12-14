@@ -182,7 +182,7 @@ import { EditLabel } from '../../../../ui/common/component-dialogs/edit-label/ed
 import { ErrorHelper } from '../../../../service/error-helper.service';
 import { selectConnectedStateChanged } from '../../../../state/cluster-summary/cluster-summary.selectors';
 import { resetConnectedStateChanged } from '../../../../state/cluster-summary/cluster-summary.actions';
-import { ChangeColorDialog } from '../../ui/canvas/change-color-dialog/change-color-dialog.component';
+import { ChangeColorDialog } from '../../../../ui/common/canvas/dialogs/change-color-dialog/change-color-dialog.component';
 import {
     resetPropertyVerificationState,
     verifyProperties
@@ -199,7 +199,7 @@ import { selectDocumentVisibilityState } from '../../../../state/document-visibi
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DocumentVisibility } from '../../../../state/document-visibility';
 import { ErrorContextKey } from '../../../../state/error';
-import { CopyPasteService } from '../../service/copy-paste.service';
+import { CopyPasteService } from '../../../../service/flow/copy-paste.service';
 import { selectCopiedContent } from '../../../../state/copy/copy.selectors';
 import * as ParameterActions from '../parameter/parameter.actions';
 import { ParameterContextService } from '../../../parameter-contexts/service/parameter-contexts.service';
@@ -2722,7 +2722,10 @@ export class FlowEffects {
                 //   * And, the original content is still in the canvas view
                 if (copiedContent && processGroupId === copiedContent.processGroupId) {
                     if (copiedContent.copyResponse.id === request.id) {
-                        const isInView = this.copyPasteService.isCopiedContentInView(copiedContent.copyResponse);
+                        const isInView = this.copyPasteService.isCopiedContentInView(
+                            copiedContent.copyResponse,
+                            this.canvasView
+                        );
                         if (isInView) {
                             pasteRequest = this.copyPasteService.toOffsetPasteRequest(
                                 request,
@@ -2734,7 +2737,7 @@ export class FlowEffects {
 
                 // If no paste request was created before, create one that is centered in the current canvas view
                 if (!pasteRequest) {
-                    pasteRequest = this.copyPasteService.toCenteredPasteRequest(request);
+                    pasteRequest = this.copyPasteService.toCenteredPasteRequest(request, this.canvasView);
                 }
 
                 const payload: PasteRequestEntity = {

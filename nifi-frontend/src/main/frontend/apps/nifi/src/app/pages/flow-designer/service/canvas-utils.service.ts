@@ -71,6 +71,7 @@ import {
     runnableSupportsModification as runnableSupportsModificationUtil
 } from '../../../ui/common/utils/component-state.utils';
 import { isDrainHoldingFlowFiles } from '../../../ui/common/drain/drain-summary.utils';
+import { isClipboardAvailable } from '../../../ui/common/utils/clipboard.utils';
 
 export interface CollisionConnection {
     id: string;
@@ -1017,13 +1018,8 @@ export class CanvasUtils {
         return { x, y };
     }
 
-    public isClipboardAvailable(): boolean {
-        // system clipboard interaction requires the browser to be in a secured context.
-        return window.isSecureContext && Object.hasOwn(window, 'ClipboardItem');
-    }
-
     public isCopyable(selection: d3.Selection<any, any, any, any>): boolean {
-        if (!this.isClipboardAvailable()) {
+        if (!isClipboardAvailable()) {
             return false;
         }
 
@@ -1071,7 +1067,7 @@ export class CanvasUtils {
     }
 
     public isPastable(): boolean {
-        return this.isClipboardAvailable() && this.canvasPermissions.canWrite;
+        return isClipboardAvailable() && this.canvasPermissions.canWrite;
     }
 
     /**

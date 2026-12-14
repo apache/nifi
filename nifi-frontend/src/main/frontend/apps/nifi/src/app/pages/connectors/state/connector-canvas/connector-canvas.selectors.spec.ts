@@ -19,8 +19,12 @@ import { ComponentType, ProcessorEntity } from '@nifi/shared';
 import {
     selectConnectorCanvasCurrentProcessGroupDrainSummary,
     selectConnectorCanvasSelectedComponents,
+    selectAllComponentReferences,
+    selectMaxConnectionZIndex,
     selectMaxLabelZIndex,
+    selectMaxZIndex,
     selectRefreshingRemoteProcessGroupId,
+    selectResolvedExecutionEngine,
     selectRefreshRpgDetails
 } from './connector-canvas.selectors';
 import { initialConnectorCanvasState } from './index';
@@ -103,6 +107,39 @@ describe('selectMaxLabelZIndex', () => {
         const labels = [makeLabel('label-1', { zIndex: 3 }), makeLabel('label-2', { zIndex: 7 }), makeLabel('label-3')];
 
         expect(selectMaxLabelZIndex.projector({ ...initialConnectorCanvasState, labels })).toBe(7);
+    });
+});
+
+describe('selectMaxZIndex', () => {
+    it('resolves the max zIndex selector for the component type', () => {
+        expect(selectMaxZIndex(ComponentType.Connection)).toBe(selectMaxConnectionZIndex);
+        expect(selectMaxZIndex(ComponentType.Label)).toBe(selectMaxLabelZIndex);
+    });
+});
+
+describe('selectAllComponentReferences', () => {
+    it('references every component in the current process group', () => {
+        const references = selectAllComponentReferences.projector({
+            ...initialConnectorCanvasState,
+            processors: [processor('proc-1')],
+            labels: [makeLabel('label-1')]
+        });
+
+        expect(references).toEqual([
+            { id: 'proc-1', componentType: ComponentType.Processor },
+            { id: 'label-1', componentType: ComponentType.Label }
+        ]);
+    });
+});
+
+describe('selectResolvedExecutionEngine', () => {
+    it('returns the execution engine of the current process group', () => {
+        expect(
+            selectResolvedExecutionEngine.projector({
+                ...initialConnectorCanvasState,
+                resolvedExecutionEngine: 'STATELESS'
+            })
+        ).toBe('STATELESS');
     });
 });
 
