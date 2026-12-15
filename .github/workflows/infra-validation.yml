@@ -19,8 +19,7 @@ name: Infrastructure PR Validation
 on:
   pull_request:
     paths:
-      - '.github/workflows/build-nifi-image.yml'
-      - '.github/workflows/deploy-nifi-k3s.yml'
+      - '.github/workflows/**'
       - 'deploy/k3s/**'
 
 permissions:
@@ -42,8 +41,7 @@ jobs:
         run: |
           set -euo pipefail
           ruby -e 'require "yaml"; ARGV.each { |file| YAML.parse_file(file); puts "Valid YAML: #{file}" }' \
-            .github/workflows/build-nifi-image.yml \
-            .github/workflows/deploy-nifi-k3s.yml \
+            .github/workflows/*.yml \
             deploy/k3s/nifi.yaml
 
       - name: Verify Apache license headers
