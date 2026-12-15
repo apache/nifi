@@ -64,6 +64,8 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLParameters;
+import javax.net.ssl.SSLSocket;
 
 import static org.apache.nifi.remote.util.EventReportUtil.error;
 import static org.apache.nifi.remote.util.EventReportUtil.warn;
@@ -71,6 +73,8 @@ import static org.apache.nifi.remote.util.EventReportUtil.warn;
 public class EndpointConnectionPool implements PeerStatusProvider {
 
     private static final Logger logger = LoggerFactory.getLogger(EndpointConnectionPool.class);
+
+    private static final String TLS_ENDPOINT_IDENTIFICATION_ALGORITHM = "HTTPS";
 
     private static final SocketPeerIdentityProvider socketPeerIdentityProvider = new StandardSocketPeerIdentityProvider();
 
@@ -480,8 +484,16 @@ public class EndpointConnectionPool implements PeerStatusProvider {
         // connected Socket to avoid relying on unconnected Socket support in alternative SSLSocketFactory implementations
         final Socket socket = connectSocket(new Socket(), hostname, port);
         try {
-            final Socket sslSocket = sslContext.getSocketFactory().createSocket(socket, hostname, port, true);
+            final SSLSocket sslSocket = (SSLSocket) sslContext.getSocketFactory().createSocket(socket, hostname, port, true);
             sslSocket.setSoTimeout(commsTimeout);
+
+            // Enable TLS Endpoint Identification prior to initiating handshake process
+            final SSLParameters sslParameters = sslSocket.getSSLParameters();
+            sslParameters.setEndpointIdentificationAlgorithm(TLS_ENDPOINT_IDENTIFICATION_ALGORITHM);
+            sslSocket.setSSLParameters(sslParameters);
+
+            // Start TLS handshake to initiate hostname verification and surface potential errors
+            sslSocket.startHandshake();
             return sslSocket;
         } catch (final IOException e) {
             closeQuietly(socket, e);
