@@ -9,11 +9,10 @@
 # http://www.apache.org/licenses/LICENSE-2.0
 #
 # Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an
-# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
-# KIND, either express or implied.  See the License for the
-# specific language governing permissions and limitations
-# under the License.
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
 
 name: Test EC2 SSH Connection
 
@@ -33,28 +32,28 @@ jobs:
       - name: Configure SSH
         shell: bash
         env:
-          EC2_SSH_PRIVATE_KEY: ${{ secrets.EC2_SSH_PRIVATE_KEY }}
-          EC2_KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
+          EC2_SSH_PRIVATE_KEY: \${{ secrets.EC2_SSH_PRIVATE_KEY }}
+          EC2_KNOWN_HOSTS: \${{ secrets.EC2_KNOWN_HOSTS }}
         run: |
           set -euo pipefail
           test -n "$EC2_SSH_PRIVATE_KEY"
           test -n "$EC2_KNOWN_HOSTS"
           install -m 700 -d ~/.ssh
-          printf '%s\\n' "$EC2_SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$EC2_SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
-          printf '%s\\n' "$EC2_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf '%s\n' "$EC2_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/known_hosts
 
       - name: Test SSH and Kubernetes access
         shell: bash
         env:
-          EC2_HOST: ${{ secrets.EC2_HOST }}
-          EC2_USER: ${{ secrets.EC2_USER }}
+          EC2_HOST: \${{ secrets.EC2_HOST }}
+          EC2_USER: \${{ secrets.EC2_USER }}
         run: |
           set -euo pipefail
           test -n "$EC2_HOST" && test -n "$EC2_USER"
-          ssh -o BatchMode=yes \\
-              -o StrictHostKeyChecking=yes \\
-              -o ConnectTimeout=15 \\
-              "$EC2_USER@$EC2_HOST" \\
+          ssh -o BatchMode=yes \
+              -o StrictHostKeyChecking=yes \
+              -o ConnectTimeout=15 \
+              "$EC2_USER@$EC2_HOST" \
               'echo "SSH connection successful"; sudo -n kubectl get nodes'
