@@ -76,13 +76,9 @@ public abstract class AbstractJMSConnectionFactoryProvider extends AbstractContr
 
         final Connection connection = createConnection(handler.getConnectionFactory(), results, listener, verificationLogger);
         if (connection != null) {
-            try {
+            try (connection) {
                 createSession(connection, results, failureReason.get(), verificationLogger);
-            } finally {
-                try {
-                    connection.close();
-                } catch (final Exception ignored) {
-                }
+            } catch (final Exception ignored) {
             }
         }
 

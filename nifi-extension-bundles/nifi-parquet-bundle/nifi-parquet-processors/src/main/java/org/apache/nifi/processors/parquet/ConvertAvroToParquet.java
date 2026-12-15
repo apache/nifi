@@ -135,9 +135,8 @@ public class ConvertAvroToParquet extends AbstractProcessor {
 
                     Schema avroSchema = dataFileReader.getSchema();
                     getLogger().debug(SchemaFormatter.format("json/pretty", avroSchema));
-                    ParquetWriter<GenericRecord> writer = createParquetWriter(context, flowFile, rawOut, avroSchema);
 
-                    try {
+                    try (ParquetWriter<GenericRecord> writer = createParquetWriter(context, flowFile, rawOut, avroSchema)) {
                         int recordCount = 0;
                         GenericRecord record = null;
                         while (dataFileReader.hasNext()) {
@@ -146,8 +145,6 @@ public class ConvertAvroToParquet extends AbstractProcessor {
                             recordCount++;
                         }
                         totalRecordCount.set(recordCount);
-                    } finally {
-                        writer.close();
                     }
                 }
             });

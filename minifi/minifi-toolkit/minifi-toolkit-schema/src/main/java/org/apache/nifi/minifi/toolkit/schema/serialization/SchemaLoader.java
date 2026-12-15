@@ -49,7 +49,7 @@ public class SchemaLoader {
     }
 
     public static Map<String, Object> loadYamlAsMap(InputStream sourceStream) throws IOException, SchemaLoaderException {
-        try {
+        try (sourceStream) {
             Yaml yaml = new Yaml();
 
             // Parse the YAML file
@@ -63,8 +63,6 @@ public class SchemaLoader {
             }
         } catch (YAMLException e) {
             throw new IOException(e);
-        } finally {
-            sourceStream.close();
         }
     }
 
