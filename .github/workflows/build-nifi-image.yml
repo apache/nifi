@@ -75,7 +75,8 @@ jobs:
           set -euo pipefail
           docker tag apache/nifi:2.14.0-SNAPSHOT-dockerhub "$IMAGE:$TAG"
           docker push "$IMAGE:$TAG"
-          DIGEST="$(docker buildx imagetools inspect "$IMAGE:$TAG" --format '{{json .Manifest}}' | sha256sum | awk '{print $1}')"
+          DIGEST="$(docker buildx imagetools inspect "$IMAGE:$TAG" | awk '/^Digest:/ {print $2; exit}')"
+          test -n "$DIGEST"
           echo "Published image: $IMAGE:$TAG" >> "$GITHUB_STEP_SUMMARY"
+          echo "Image digest: $DIGEST" >> "$GITHUB_STEP_SUMMARY"
           echo "Source commit: ${{ steps.identity.outputs.commit }}" >> "$GITHUB_STEP_SUMMARY"
-          echo "Registry manifest inspection fingerprint: $DIGEST" >> "$GITHUB_STEP_SUMMARY"
