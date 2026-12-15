@@ -21,15 +21,13 @@ on:
     - cron: "0 0 * * *"
   pull_request:
     paths-ignore:
-      - '.github/workflows/build-nifi-image.yml'
-      - '.github/workflows/deploy-nifi-k3s.yml'
+      - '.github/workflows/**'
       - 'deploy/k3s/**'
   push:
     branches:
       - main
     paths-ignore:
-      - '.github/workflows/build-nifi-image.yml'
-      - '.github/workflows/deploy-nifi-k3s.yml'
+      - '.github/workflows/**'
       - 'deploy/k3s/**'
 
 concurrency:
