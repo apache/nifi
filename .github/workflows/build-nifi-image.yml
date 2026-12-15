@@ -42,8 +42,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ./mvnw -B -ntp -pl nifi-docker/dockerhub -am -Pdocker -DskipTests package
-          docker image inspect apache/nifi:2.14.0-SNAPSHOT-dockerhub >/dev/null
+          ./mvnw -B -ntp -pl nifi-docker/dockermaven -am -Pdocker -DskipTests package
+          docker image inspect apache/nifi:2.14.0-SNAPSHOT-maven >/dev/null
 
       - name: Resolve source identity and image tags
         id: identity
