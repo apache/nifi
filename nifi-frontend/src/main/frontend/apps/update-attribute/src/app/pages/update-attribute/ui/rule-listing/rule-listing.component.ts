@@ -111,10 +111,9 @@ export class RuleListing {
         'The order of rules is relevant only when using the original FlowFile; the final rule to update a given ' +
         'attribute takes precedence as it overwrites previous rule actions.';
     readonly reorderTooltip =
-        'Drag and drop rules to change the order in which they are evaluated. Reordering can only be enabled ' +
-        'when the Processor is editable, no rules have unsaved changes, no new rule is being created, and the ' +
-        'search criteria has not excluded any rules. Rules cannot be edited, created, cloned, or deleted and ' +
-        'searching is disabled while reordering.';
+        'Drag and drop rules to change the order in which they are evaluated. Reordering can only be enabled when the Processor ' +
+        'is stopped, there are no unsaved rules, and the search criteria has not filtered any rules. While reordering, the rules ' +
+        'cannot change and search is disabled.' +
 
     flowFilePolicyForm: FormGroup;
     flowFilePolicy = 'USE_ORIGINAL';
