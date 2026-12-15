@@ -29,6 +29,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -45,6 +46,8 @@ public class FlowEvolutionHookConnector extends AbstractConnector {
     volatile int applyCalls;
     volatile boolean leaveFutureIncomplete;
     volatile CompletableFuture<Void> evolutionFuture;
+    // When set, the hook waits for this latch after publishing its future and before returning it
+    volatile CountDownLatch hookReturnAllowed;
     volatile int remainingApplyFailures;
     volatile int remainingStartFailures;
     volatile boolean failStepConfigured;
@@ -127,6 +130,16 @@ public class FlowEvolutionHookConnector extends AbstractConnector {
             evolutionFuture = CompletableFuture.completedFuture(null);
         }
         evolutionFuturePublished.countDown();
+
+        final CountDownLatch returnAllowed = hookReturnAllowed;
+        if (returnAllowed != null) {
+            try {
+                returnAllowed.await(5, TimeUnit.SECONDS);
+            } catch (final InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+
         return evolutionFuture;
     }
 
