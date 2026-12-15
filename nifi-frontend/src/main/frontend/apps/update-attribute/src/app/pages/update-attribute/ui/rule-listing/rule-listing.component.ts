@@ -113,7 +113,7 @@ export class RuleListing {
     readonly reorderTooltip =
         'Drag and drop rules to change the order in which they are evaluated. Reordering can only be enabled when the Processor ' +
         'is stopped, there are no unsaved rules, and the search criteria has not filtered any rules. While reordering, the rules ' +
-        'cannot change and search is disabled.' +
+        'cannot change and search is disabled.';
 
     flowFilePolicyForm: FormGroup;
     flowFilePolicy = 'USE_ORIGINAL';
