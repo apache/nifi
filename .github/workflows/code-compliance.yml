@@ -20,9 +20,17 @@ on:
   schedule:
     - cron: "0 0 * * *"
   pull_request:
+    paths-ignore:
+      - '.github/workflows/build-nifi-image.yml'
+      - '.github/workflows/deploy-nifi-k3s.yml'
+      - 'deploy/k3s/**'
   push:
-    branches-ignore:
-      - dependabot/*
+    branches:
+      - main
+    paths-ignore:
+      - '.github/workflows/build-nifi-image.yml'
+      - '.github/workflows/deploy-nifi-k3s.yml'
+      - 'deploy/k3s/**'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
