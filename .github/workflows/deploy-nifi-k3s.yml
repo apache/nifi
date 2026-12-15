@@ -1,0 +1,102 @@
+name: Deploy NiFi to K3s
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Immutable 12-character source commit tag published by the build workflow"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: nifi-k3s-deployment
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: nifi-k3s
+    steps:
+      - name: Checkout deployment manifests
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Validate image tag
+        shell: bash
+        env:
+          IMAGE_TAG: ${{ inputs.image_tag }}
+        run: |
+          set -euo pipefail
+          [[ "$IMAGE_TAG" =~ ^[a-f0-9]{12}$ ]] || {
+            echo "::error::image_tag must be a 12-character lowercase commit SHA."
+            exit 1
+          }
+
+      - name: Configure SSH
+        shell: bash
+        env:
+          EC2_SSH_PRIVATE_KEY: ${{ secrets.EC2_SSH_PRIVATE_KEY }}
+          EC2_KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$EC2_SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$EC2_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Create namespace and NiFi credentials
+        shell: bash
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+          NIFI_USERNAME: ${{ secrets.NIFI_USERNAME }}
+          NIFI_PASSWORD: ${{ secrets.NIFI_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$EC2_HOST" && test -n "$EC2_USER"
+          test -n "$NIFI_USERNAME" && test -n "$NIFI_PASSWORD"
+          USER_B64="$(printf '%s' "$NIFI_USERNAME" | base64 -w0)"
+          PASS_B64="$(printf '%s' "$NIFI_PASSWORD" | base64 -w0)"
+          ssh "$EC2_USER@$EC2_HOST" 'sudo kubectl create namespace nifi --dry-run=client -o yaml | sudo kubectl apply -f -'
+          cat <<EOF | ssh "$EC2_USER@$EC2_HOST" 'sudo kubectl apply -f -'
+          apiVersion: v1
+          kind: Secret
+          metadata:
+            name: nifi-credentials
+            namespace: nifi
+          type: Opaque
+          data:
+            username: $USER_B64
+            password: $PASS_B64
+          EOF
+
+      - name: Apply persistent storage and NiFi deployment
+        shell: bash
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+          IMAGE_TAG: ${{ inputs.image_tag }}
+          IMAGE: ghcr.io/${{ github.repository_owner }}/nifi
+        run: |
+          set -euo pipefail
+          sed "s|IMAGE_PLACEHOLDER|$IMAGE:$IMAGE_TAG|g" deploy/k3s/nifi.yaml \
+            | ssh "$EC2_USER@$EC2_HOST" 'sudo kubectl apply -f -'
+
+      - name: Wait for rollout and report deployment
+        shell: bash
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+          IMAGE_TAG: ${{ inputs.image_tag }}
+        run: |
+          set -euo pipefail
+          ssh "$EC2_USER@$EC2_HOST" 'sudo kubectl rollout status deployment/nifi -n nifi --timeout=600s'
+          ssh "$EC2_USER@$EC2_HOST" 'sudo kubectl get pods,svc,pvc -n nifi -o wide'
+          echo "Deployed image tag: $IMAGE_TAG" >> "$GITHUB_STEP_SUMMARY"
