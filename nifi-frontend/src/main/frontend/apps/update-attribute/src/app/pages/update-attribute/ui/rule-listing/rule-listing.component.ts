@@ -168,6 +168,13 @@ export class RuleListing {
         } else {
             this.filteredRulesList = [...this.rulesList];
         }
+
+        const visibleRuleIds = new Set(this.filteredRulesList.map((rule) => rule.id));
+        this.dirtyRules.forEach((id) => {
+            if (!visibleRuleIds.has(id)) {
+                this.dirtyRules.delete(id);
+            }
+        });
     }
 
     private ruleMatches(rule: Rule, filterText: string): boolean {
