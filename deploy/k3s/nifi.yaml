@@ -31,6 +31,8 @@ spec:
       labels:
         app.kubernetes.io/name: nifi
     spec:
+      imagePullSecrets:
+        - name: ghcr-pull
       terminationGracePeriodSeconds: 120
       initContainers:
         - name: initialise-persistent-directories
