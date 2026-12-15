@@ -17,9 +17,17 @@ name: reproducible-build
 
 on:
   push:
-    branches-ignore:
-      - dependabot/*
+    branches:
+      - main
+    paths-ignore:
+      - '.github/workflows/build-nifi-image.yml'
+      - '.github/workflows/deploy-nifi-k3s.yml'
+      - 'deploy/k3s/**'
   pull_request:
+    paths-ignore:
+      - '.github/workflows/build-nifi-image.yml'
+      - '.github/workflows/deploy-nifi-k3s.yml'
+      - 'deploy/k3s/**'
 
 env:
   DEFAULT_MAVEN_OPTS: >-
