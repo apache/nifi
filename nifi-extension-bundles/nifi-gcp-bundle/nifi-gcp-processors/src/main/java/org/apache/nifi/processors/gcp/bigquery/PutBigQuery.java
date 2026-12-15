@@ -564,9 +564,9 @@ public class PutBigQuery extends AbstractBigQueryProcessor {
 
     private static Map<String, Object> convertMapRecord(Map<String, Object> map, List<TableFieldSchema> tableFields) {
         Map<String, Object> result = new HashMap<>();
-        for (String rawKey : map.keySet()) {
-            String key = rawKey.toLowerCase();
-            Object obj = map.get(rawKey);
+        for (Map.Entry<String, Object> entry : map.entrySet()) {
+            String key = entry.getKey().toLowerCase();
+            Object obj = entry.getValue();
 
             TableFieldSchema fieldSchema = findFieldSchema(tableFields, key);
             if (fieldSchema != null && fieldSchema.getType() == TableFieldSchema.Type.STRUCT) {

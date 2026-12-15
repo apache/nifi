@@ -295,7 +295,8 @@ public class AttributeRollingWindow extends AbstractProcessor {
 
         Set<String> keysToRemove = new HashSet<>();
 
-        for (String key : state.keySet()) {
+        for (Map.Entry<String, String> entry : state.entrySet()) {
+            final String key = entry.getKey();
             String timeStampString;
             if (key.endsWith(BATCH_APPEND_KEY)) {
                 timeStampString = key.substring(0, key.length() - COUNT_APPEND_KEY_LENGTH);
@@ -311,7 +312,7 @@ public class AttributeRollingWindow extends AbstractProcessor {
                 if (currTime - timeStamp > timeWindow) {
                     keysToRemove.add(key);
                 } else {
-                    count += Long.valueOf(state.get(key));
+                    count += Long.valueOf(entry.getValue());
                 }
             }
         }

@@ -159,9 +159,10 @@ public abstract class ScriptedRouterProcessor<T> extends ScriptedRecordProcessor
                     }
 
                     // Sending outgoing FlowFiles
-                    for (final Relationship relationship : outgoingFlowFiles.keySet()) {
+                    for (final Map.Entry<Relationship, FlowFile> entry : outgoingFlowFiles.entrySet()) {
+                        final Relationship relationship = entry.getKey();
                         final RecordSetWriter writer = recordSetWriters.get(relationship);
-                        final FlowFile outgoingFlowFile = outgoingFlowFiles.get(relationship);
+                        final FlowFile outgoingFlowFile = entry.getValue();
 
                         final Map<String, String> attributes = new HashMap<>(incomingFlowFile.getAttributes());
                         attributes.put("mime.type", writer.getMimeType());

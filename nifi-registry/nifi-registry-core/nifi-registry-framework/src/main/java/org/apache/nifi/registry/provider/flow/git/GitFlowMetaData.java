@@ -310,8 +310,9 @@ class GitFlowMetaData {
     @SuppressWarnings("unchecked")
     private void loadBuckets(Repository gitRepo, RevCommit commit, boolean isLatestCommit, Map<String, ObjectId> bucketObjectIds, Map<String, ObjectId> flowSnapshotObjectIds) throws IOException {
         final Yaml yaml = new Yaml();
-        for (String bucketFilePath : bucketObjectIds.keySet()) {
-            final ObjectId bucketObjectId = bucketObjectIds.get(bucketFilePath);
+        for (Map.Entry<String, ObjectId> entry : bucketObjectIds.entrySet()) {
+            final String bucketFilePath = entry.getKey();
+            final ObjectId bucketObjectId = entry.getValue();
             final Map<String, Object> bucketMeta;
             try (InputStream bucketIn = gitRepo.newObjectReader().open(bucketObjectId).openStream()) {
                 bucketMeta = yaml.load(bucketIn);
@@ -360,8 +361,9 @@ class GitFlowMetaData {
 
     @SuppressWarnings("unchecked")
     private void loadFlows(RevCommit commit, boolean isLatestCommit, Bucket bucket, String backetFilePath, Map<String, Object> flows, Map<String, ObjectId> flowSnapshotObjectIds) {
-        for (String flowId : flows.keySet()) {
-            final Map<String, Object> flowMeta = (Map<String, Object>) flows.get(flowId);
+        for (Map.Entry<String, Object> entry : flows.entrySet()) {
+            final String flowId = entry.getKey();
+            final Map<String, Object> flowMeta = (Map<String, Object>) entry.getValue();
 
             if (!validateRequiredValue(flowMeta, backetFilePath + ":" + flowId, VER, FILE)) {
                 continue;

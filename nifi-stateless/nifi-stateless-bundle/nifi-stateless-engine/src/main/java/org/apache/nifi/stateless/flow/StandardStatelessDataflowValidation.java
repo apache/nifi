@@ -40,10 +40,11 @@ public class StandardStatelessDataflowValidation implements StatelessDataflowVal
         final StringBuilder sb = new StringBuilder();
         sb.append("The following components are not valid:\n");
 
-        for (final ComponentNode component : validationResults.keySet()) {
+        for (final Map.Entry<ComponentNode, List<ValidationResult>> entry : validationResults.entrySet()) {
+            final ComponentNode component = entry.getKey();
             sb.append(component.getComponentType()).append(" ").append(component.getName()).append(" (id=").append(component.getIdentifier()).append("):\n");
 
-            final List<ValidationResult> results = validationResults.get(component);
+            final List<ValidationResult> results = entry.getValue();
             for (final ValidationResult result : results) {
                 sb.append("\t").append(result.toString()).append("\n");
             }

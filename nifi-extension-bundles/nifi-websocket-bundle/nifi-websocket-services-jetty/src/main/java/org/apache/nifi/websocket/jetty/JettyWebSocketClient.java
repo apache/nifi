@@ -442,7 +442,8 @@ public class JettyWebSocketClient extends AbstractJettyWebSocketService implemen
         final ComponentLog logger = getLogger();
         try {
             // Loop through existing sessions and reconnect.
-            for (String clientId : activeSessions.keySet()) {
+            for (Map.Entry<String, SessionInfo> entry : activeSessions.entrySet()) {
+                final String clientId = entry.getKey();
                 final WebSocketMessageRouter router;
                 try {
                     router = routers.getRouterOrFail(clientId);
@@ -454,7 +455,7 @@ public class JettyWebSocketClient extends AbstractJettyWebSocketService implemen
                     continue;
                 }
 
-                final SessionInfo sessionInfo = activeSessions.get(clientId);
+                final SessionInfo sessionInfo = entry.getValue();
                 // If this session is still alive, do nothing.
                 if (!router.containsSession(sessionInfo.getSessionId())) {
                     // This session is no longer active, reconnect it.

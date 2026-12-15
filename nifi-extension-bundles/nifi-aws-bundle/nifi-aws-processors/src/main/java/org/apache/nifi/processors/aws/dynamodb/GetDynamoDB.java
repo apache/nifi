@@ -266,11 +266,11 @@ public class GetDynamoDB extends AbstractDynamoDBProcessor {
             }
 
             // Handle any remaining items
-            for (final ItemKeys key : keysToFlowFileMap.keySet()) {
-                FlowFile flowFile = keysToFlowFileMap.get(key);
-                flowFile = session.putAttribute(flowFile, DYNAMODB_KEY_ERROR_NOT_FOUND, DYNAMODB_KEY_ERROR_NOT_FOUND_MESSAGE + key.toString());
+            for (final Map.Entry<ItemKeys, FlowFile> entry : keysToFlowFileMap.entrySet()) {
+                FlowFile flowFile = entry.getValue();
+                flowFile = session.putAttribute(flowFile, DYNAMODB_KEY_ERROR_NOT_FOUND, DYNAMODB_KEY_ERROR_NOT_FOUND_MESSAGE + entry.getKey().toString());
                 session.transfer(flowFile, REL_NOT_FOUND);
-                keysToFlowFileMap.remove(key);
+                keysToFlowFileMap.remove(entry.getKey());
             }
 
         } catch (final AwsServiceException exception) {

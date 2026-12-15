@@ -120,7 +120,8 @@ public class DocsReader {
         int eventsReadThisFile = 0;
         int logFileCount = 0;
 
-        for (String storageFileName : byStorageNameDocGroups.keySet()) {
+        for (Map.Entry<String, List<Document>> entry : byStorageNameDocGroups.entrySet()) {
+            final String storageFileName = entry.getKey();
             final File provenanceEventFile = LuceneUtil.getProvenanceLogFile(storageFileName, allProvenanceLogFiles);
             if (provenanceEventFile == null) {
                 logger.warn("Could not find Provenance Log File with "
@@ -130,7 +131,7 @@ public class DocsReader {
             }
 
             try (final RecordReader reader = RecordReaders.newRecordReader(provenanceEventFile, allProvenanceLogFiles, maxAttributeChars)) {
-                final Iterator<Document> docIter = byStorageNameDocGroups.get(storageFileName).iterator();
+                final Iterator<Document> docIter = entry.getValue().iterator();
                 while (docIter.hasNext() && retrievalCount.getAndIncrement() < maxResults) {
                     final ProvenanceEventRecord event = getRecord(docIter.next(), reader);
                     if (event != null && authorizer.isAuthorized(event)) {
