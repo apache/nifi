@@ -39,9 +39,9 @@ jobs:
           test -n "$EC2_SSH_PRIVATE_KEY"
           test -n "$EC2_KNOWN_HOSTS"
           install -m 700 -d ~/.ssh
-          printf '%s\\n' "$EC2_SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$EC2_SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
-          printf '%s\\n' "$EC2_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf '%s\n' "$EC2_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/known_hosts
 
       - name: Test SSH and Kubernetes access
@@ -52,8 +52,8 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$EC2_HOST" && test -n "$EC2_USER"
-          ssh -o BatchMode=yes \\
-              -o StrictHostKeyChecking=yes \\
-              -o ConnectTimeout=15 \\
-              "$EC2_USER@$EC2_HOST" \\
+          ssh -o BatchMode=yes \
+              -o StrictHostKeyChecking=yes \
+              -o ConnectTimeout=15 \
+              "$EC2_USER@$EC2_HOST" \
               'echo "SSH connection successful"; sudo -n kubectl get nodes'
