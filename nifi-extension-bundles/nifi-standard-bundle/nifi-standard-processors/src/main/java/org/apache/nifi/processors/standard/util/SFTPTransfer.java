@@ -809,7 +809,7 @@ public class SFTPTransfer implements FileTransfer {
         if (attributesRequested.isConfigured()) {
             try {
                 final SftpClient.Attributes attributes = sftpClient.stat(remotePath);
-                attributesRequested.setAttributes(attributes);
+                attributesRequested.setAttributes(attributes, sftpClient.getVersion());
                 sftpClient.setStat(remotePath, attributes);
             } catch (final IOException e) {
                 logger.warn("Failed to set attributes on Remote File [{}] for {}", remotePath, flowFile, e);
@@ -877,7 +877,7 @@ public class SFTPTransfer implements FileTransfer {
         return number;
     }
 
-    private static class AttributesRequested {
+    static class AttributesRequested {
         private boolean configured;
 
         private Integer permissions;
@@ -912,18 +912,29 @@ public class SFTPTransfer implements FileTransfer {
             return configured;
         }
 
-        void setAttributes(final SftpClient.Attributes attributes) {
+        void setAttributes(final SftpClient.Attributes attributes, final int sftpVersion) {
             if (permissions != null) {
                 attributes.setPermissions(permissions);
             }
             if (modifyTime != null) {
                 attributes.setModifyTime(modifyTime);
             }
-            if (StringUtils.isNotBlank(owner)) {
-                attributes.setOwner(owner);
-            }
-            if (StringUtils.isNotBlank(group)) {
-                attributes.setGroup(group);
+
+            final boolean ownerNotBlank = StringUtils.isNotBlank(owner);
+            final boolean groupNotBlank = StringUtils.isNotBlank(group);
+            if (sftpVersion < SftpConstants.SFTP_V4) {
+                if (ownerNotBlank || groupNotBlank) {
+                    final int userId = ownerNotBlank ? Integer.parseInt(owner) : attributes.getUserId();
+                    final int groupId = groupNotBlank ? Integer.parseInt(group) : attributes.getGroupId();
+                    attributes.owner(userId, groupId);
+                }
+            } else {
+                if (ownerNotBlank) {
+                    attributes.setOwner(owner);
+                }
+                if (groupNotBlank) {
+                    attributes.setGroup(group);
+                }
             }
         }
     }
