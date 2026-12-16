@@ -36,14 +36,14 @@ public class ComponentIdentifierLookup implements IdentifierLookup {
 
     /**
      * Returns the identifiers of the Processors and Ports in the flow.
-     * 
+     *
      * <p>
      * This method is called by the Provenance Repository while it holds its own internal locks (when it rolls over to a new Event File and writes the file header).
      * It must therefore never acquire a Process Group lock: a thread that holds a Process Group write lock (for example, while adding a Connection) may
      * itself be blocked on a thread that is waiting on the Provenance Repository, and acquiring a Process Group lock here would then result in a deadlock
      * that stops all Processors. For that reason, the identifiers are obtained from the FlowManager's lock-free component registries instead of by traversing the Process Groups.
      * </p>
-     * 
+     *
      * @return the identifiers of all Processors, Input Ports, and Output Ports
      */
     @Override
