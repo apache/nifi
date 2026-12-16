@@ -25,12 +25,13 @@ import org.apache.nifi.flow.Bundle;
 
 /**
  * A view of the Active flow. It delegates to the Active context, except that getBundle() returns the version that
- * built the flow rather than the loaded code. It deliberately does not implement FrameworkFlowContext, so
+ * built the flow rather than the loaded code, and that the configuration may be supplied separately. It deliberately does not implement FrameworkFlowContext, so
  * ConnectorInitializationContext.updateFlow rejects it and a Connector cannot restructure the flow through it.
  */
 final class PreUpgradeFlowContext implements FlowContext {
     private final FlowContext activeFlowContext;
     private final Bundle preUpgradeBundle;
+    private final ConnectorConfigurationContext configurationContext;
 
     /**
      * @param activeFlowContext the live Active context; supplies getRootGroup, getParameterContext,
@@ -38,8 +39,18 @@ final class PreUpgradeFlowContext implements FlowContext {
      * @param preUpgradeBundle the bundle of the version that built the flow, returned by getBundle
      */
     PreUpgradeFlowContext(final FlowContext activeFlowContext, final Bundle preUpgradeBundle) {
+        this(activeFlowContext, preUpgradeBundle, activeFlowContext.getConfigurationContext());
+    }
+
+    /**
+     * @param activeFlowContext the live Active context; supplies getRootGroup, getParameterContext, and getType
+     * @param preUpgradeBundle the bundle of the version that built the flow, returned by getBundle
+     * @param configurationContext the configuration returned by getConfigurationContext
+     */
+    PreUpgradeFlowContext(final FlowContext activeFlowContext, final Bundle preUpgradeBundle, final ConnectorConfigurationContext configurationContext) {
         this.activeFlowContext = activeFlowContext;
         this.preUpgradeBundle = preUpgradeBundle;
+        this.configurationContext = configurationContext;
     }
 
     @Override
@@ -54,7 +65,7 @@ final class PreUpgradeFlowContext implements FlowContext {
 
     @Override
     public ConnectorConfigurationContext getConfigurationContext() {
-        return activeFlowContext.getConfigurationContext();
+        return configurationContext;
     }
 
     @Override

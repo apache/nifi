@@ -54,6 +54,9 @@ public class FlowEvolutionHookConnector extends AbstractConnector {
     volatile VersionedParameterContext activeFlowParameterContext;
     volatile boolean failActiveFlow;
     volatile VersionedExternalFlow preUpgradeFlow;
+    volatile FlowContext preUpgradeFlowContext;
+    volatile boolean failPreUpgradeFlow;
+    volatile List<ConfigurationStep> configurationSteps = List.of();
     final AtomicInteger startCalls = new AtomicInteger();
     final CountDownLatch hookEntered = new CountDownLatch(1);
     final CountDownLatch evolutionFuturePublished = new CountDownLatch(1);
@@ -84,7 +87,7 @@ public class FlowEvolutionHookConnector extends AbstractConnector {
 
     @Override
     public List<ConfigurationStep> getConfigurationSteps() {
-        return List.of();
+        return configurationSteps;
     }
 
     @Override
@@ -145,6 +148,10 @@ public class FlowEvolutionHookConnector extends AbstractConnector {
 
     @Override
     public Optional<VersionedExternalFlow> getPreUpgradeFlow(final FlowContext preUpgradeFlowContext) {
+        this.preUpgradeFlowContext = preUpgradeFlowContext;
+        if (failPreUpgradeFlow) {
+            throw new IllegalStateException("Intentional pre-upgrade flow failure");
+        }
         return Optional.ofNullable(preUpgradeFlow);
     }
 }

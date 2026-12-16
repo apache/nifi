@@ -2776,9 +2776,57 @@ public class TestStandardConnectorNode {
         final FlowEvolutionHookConnector connector = new FlowEvolutionHookConnector();
         final StandardConnectorNode connectorNode = createConnectorNode(connector);
 
-        // The Connector supplies no pre-upgrade flow
-        assertFalse(connectorNode.restorePendingFlowEvolution(connectorSavedBy(outgoingSnapshotBundle()), List.of(), List.of()));
+        // The Connector supplies no pre-upgrade flow. It is asked with the migrated persisted configuration, which keeps a property
+        // that this version no longer declares, while the Active configuration drops it.
+        final ConnectorPropertyDescriptor greeting = new ConnectorPropertyDescriptor.Builder()
+            .name("Greeting")
+            .description("Greeting text")
+            .build();
+        connector.configurationSteps = List.of(new ConfigurationStep.Builder()
+            .name("settings")
+            .propertyGroups(List.of(ConnectorPropertyGroup.builder()
+                .name("General")
+                .description("General settings")
+                .properties(List.of(greeting))
+                .build()))
+            .build());
+        final VersionedConnectorValueReference greetingValue = new VersionedConnectorValueReference();
+        greetingValue.setValueType("STRING_LITERAL");
+        greetingValue.setValue("Welcome");
+        final VersionedConnectorValueReference legacyValue = new VersionedConnectorValueReference();
+        legacyValue.setValueType("STRING_LITERAL");
+        legacyValue.setValue("jdbc:legacy");
+        final VersionedConfigurationStep persistedStep = new VersionedConfigurationStep();
+        persistedStep.setName("settings");
+        persistedStep.setProperties(Map.of("Greeting", greetingValue, "Legacy URL", legacyValue));
+        final VersionedConnector savedByOutgoingVersion = connectorSavedBy(outgoingSnapshotBundle());
+        savedByOutgoingVersion.setActiveFlowConfiguration(List.of(persistedStep));
+
+        assertFalse(connectorNode.restorePendingFlowEvolution(savedByOutgoingVersion,
+            connectorNode.migrateConfiguration(savedByOutgoingVersion.getActiveFlowConfiguration()), List.of()));
         assertNull(connectorNode.getAuthoritativeFlowSnapshot());
+        final ConnectorConfigurationContext preUpgradeConfiguration = connector.preUpgradeFlowContext.getConfigurationContext();
+        assertEquals("Welcome", preUpgradeConfiguration.getProperty("settings", "Greeting").getValue());
+        assertEquals("jdbc:legacy", preUpgradeConfiguration.getProperty("settings", "Legacy URL").getValue());
+        final ConnectorConfigurationContext activeConfiguration = connectorNode.getActiveFlowContext().getConfigurationContext();
+        assertEquals("Welcome", activeConfiguration.getProperty("settings", "Greeting").getValue());
+        assertNull(activeConfiguration.getProperty("settings", "Legacy URL").getValue());
+
+        // A pre-upgrade flow that cannot be built keeps that property in the snapshot, so a flow save before the next restart keeps
+        // it in the persisted configuration that the next attempt migrates
+        final FlowEvolutionHookConnector failingConnector = new FlowEvolutionHookConnector();
+        failingConnector.configurationSteps = connector.configurationSteps;
+        failingConnector.failPreUpgradeFlow = true;
+        final StandardConnectorNode failingNode = createConnectorNode(failingConnector);
+
+        assertTrue(failingNode.restorePendingFlowEvolution(savedByOutgoingVersion,
+            failingNode.migrateConfiguration(savedByOutgoingVersion.getActiveFlowConfiguration()), List.of()));
+        assertTrue(failingNode.isManagedFlowRestoreFailed());
+        final ConnectorFlowSnapshot failedSnapshot = failingNode.getAuthoritativeFlowSnapshot();
+        assertEquals(outgoingSnapshotBundle(), failedSnapshot.bundle());
+        final StepConfiguration failedSettings = failedSnapshot.activeConfiguration().getNamedStepConfiguration("settings").configuration();
+        assertEquals(new StringLiteralValue("Welcome"), failedSettings.getPropertyValue("Greeting"));
+        assertEquals(new StringLiteralValue("jdbc:legacy"), failedSettings.getPropertyValue("Legacy URL"));
 
         // The Connector is asked only for a different version of the loaded bundle
         connector.preUpgradeFlow = new VersionedExternalFlow();
