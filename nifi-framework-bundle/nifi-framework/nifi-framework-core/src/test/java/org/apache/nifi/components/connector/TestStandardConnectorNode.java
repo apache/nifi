@@ -2812,6 +2812,22 @@ public class TestStandardConnectorNode {
         assertEquals("Welcome", activeConfiguration.getProperty("settings", "Greeting").getValue());
         assertNull(activeConfiguration.getProperty("settings", "Legacy URL").getValue());
 
+        // A pre-upgrade flow that cannot be built keeps that property in the snapshot, so a flow save before the next restart keeps
+        // it in the persisted configuration that the next attempt migrates
+        final FlowEvolutionHookConnector failingConnector = new FlowEvolutionHookConnector();
+        failingConnector.configurationSteps = connector.configurationSteps;
+        failingConnector.failPreUpgradeFlow = true;
+        final StandardConnectorNode failingNode = createConnectorNode(failingConnector);
+
+        assertTrue(failingNode.restorePendingFlowEvolution(savedByOutgoingVersion,
+            failingNode.migrateConfiguration(savedByOutgoingVersion.getActiveFlowConfiguration()), List.of()));
+        assertTrue(failingNode.isManagedFlowRestoreFailed());
+        final ConnectorFlowSnapshot failedSnapshot = failingNode.getAuthoritativeFlowSnapshot();
+        assertEquals(outgoingSnapshotBundle(), failedSnapshot.bundle());
+        final StepConfiguration failedSettings = failedSnapshot.activeConfiguration().getNamedStepConfiguration("settings").configuration();
+        assertEquals(new StringLiteralValue("Welcome"), failedSettings.getPropertyValue("Greeting"));
+        assertEquals(new StringLiteralValue("jdbc:legacy"), failedSettings.getPropertyValue("Legacy URL"));
+
         // The Connector is asked only for a different version of the loaded bundle
         connector.preUpgradeFlow = new VersionedExternalFlow();
         final Bundle loadedBundle = new Bundle("org.apache.nifi", "test-standard-connector-node", "1.0.0");

@@ -585,7 +585,7 @@ public class StandardConnectorNode implements ConnectorNode, GroupedComponent {
      * configuration, it keeps the properties that the current version no longer declares, because that flow may still
      * need them. The caller sets the Connector's NAR ClassLoader.
      */
-    private ConnectorConfigurationContext createPreUpgradeConfigurationContext(final List<VersionedConfigurationStep> persistedActiveConfiguration) {
+    private MutableConnectorConfigurationContext createPreUpgradeConfigurationContext(final List<VersionedConfigurationStep> persistedActiveConfiguration) {
         final Map<String, StepConfiguration> initial = toStepConfigurations(persistedActiveConfiguration);
         final Set<String> persistedStepNames = new LinkedHashSet<>(initial.keySet());
         final StandardConnectorPropertyConfiguration propertyConfiguration = new StandardConnectorPropertyConfiguration(initial, this.toString());
@@ -1934,10 +1934,11 @@ public class StandardConnectorNode implements ConnectorNode, GroupedComponent {
         loadActiveConfigurationWithoutRebuildingFlow(activeConfiguration);
 
         ConnectorFlowSnapshot snapshot;
+        MutableConnectorConfigurationContext preUpgradeConfiguration = null;
         try {
             final Optional<VersionedExternalFlow> preUpgradeFlow;
             try (final NarCloseable ignored = NarCloseable.withComponentNarLoader(extensionManager, getConnector().getClass(), getIdentifier())) {
-                final ConnectorConfigurationContext preUpgradeConfiguration = createPreUpgradeConfigurationContext(persistedActiveConfiguration);
+                preUpgradeConfiguration = createPreUpgradeConfigurationContext(persistedActiveConfiguration);
                 preUpgradeFlow = getConnector().getPreUpgradeFlow(new PreUpgradeFlowContext(activeFlowContext, savedBundle, preUpgradeConfiguration));
             }
 
@@ -1955,7 +1956,11 @@ public class StandardConnectorNode implements ConnectorNode, GroupedComponent {
             logger.error("{} failed to install the pre-upgrade flow for saved version {}; the Connector cannot start until NiFi is restarted and the flow is installed",
                     this, savedBundle.getVersion(), e);
             markManagedFlowRestoreFailed();
-            snapshot = new ConnectorFlowSnapshot(null, null, Map.of(), savedBundle, activeFlowContext.getConfigurationContext().toConnectorConfiguration());
+            // The snapshot keeps the properties that only the pre-upgrade flow needs, so that a flow save before the next restart does not
+            // drop them from the persisted Active configuration that the next attempt migrates
+            final MutableConnectorConfigurationContext failedConfiguration = preUpgradeConfiguration == null
+                    ? activeFlowContext.getConfigurationContext() : preUpgradeConfiguration;
+            snapshot = new ConnectorFlowSnapshot(null, null, Map.of(), savedBundle, failedConfiguration.toConnectorConfiguration());
         }
 
         try {
