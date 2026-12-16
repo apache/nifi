@@ -104,7 +104,7 @@ import java.util.regex.Pattern;
 
 import static org.apache.nifi.expression.ExpressionLanguageScope.NONE;
 
-@CapabilityDescription("Consumes messages from the Apache Kafka Consumer API. "
+@CapabilityDescription("Consumes messages using the Apache Kafka Consumer API. "
         + "The complementary NiFi processor for sending messages is PublishKafka. The Processor supports consumption of Kafka messages, optionally interpreted as NiFi records. "
         + "If any of the Kafka messages are pulled but cannot be parsed or written with the "
         + "configured Record Reader or Record Writer, the contents of the message will be written to a separate FlowFile, and that FlowFile will be transferred to the "

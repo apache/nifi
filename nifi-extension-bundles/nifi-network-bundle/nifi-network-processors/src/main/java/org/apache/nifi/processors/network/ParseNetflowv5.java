@@ -77,15 +77,15 @@ public class ParseNetflowv5 extends AbstractProcessor {
             "Parsed data routes as flowfile attributes");
     public static final PropertyDescriptor FIELDS_DESTINATION = new PropertyDescriptor.Builder()
             .name("Parsed Fields Destination")
-            .description("Indicates whether the results of the parser are written " + "to the FlowFile content or a FlowFile attribute; if using " + DESTINATION_ATTRIBUTES
-                    + ", fields will be populated as attributes. If set to " + DESTINATION_CONTENT + ", the netflowv5 field will be converted into a flat JSON object.")
+            .description("Indicates whether the results of the parser are written to the FlowFile content or a FlowFile attribute; if using " + DESTINATION_ATTRIBUTES
+                    + ", fields will be populated as attributes. If set to " + DESTINATION_CONTENT + ", the NetFlow v5 field will be converted into a flat JSON object.")
             .required(true).allowableValues(DESTINATION_CONTENT, DESTINATION_ATTRIBUTES).defaultValue(DESTINATION_CONTENT.getDisplayName()).build();
 
     public static final Relationship REL_FAILURE = new Relationship.Builder().name("failure")
-            .description("Any FlowFile that could not be parsed as a netflowv5 message will be transferred to this Relationship without any attributes being added").build();
+            .description("Any FlowFile that could not be parsed as a NetFlow v5 message will be transferred to this Relationship without any attributes being added").build();
     public static final Relationship REL_ORIGINAL = new Relationship.Builder().name("original").description("The original raw content").build();
     public static final Relationship REL_SUCCESS = new Relationship.Builder().name("success")
-            .description("Any FlowFile that is successfully parsed as netflowv5 data will be transferred to this Relationship.").build();
+            .description("Any FlowFile that is successfully parsed as NetFlow v5 data will be transferred to this Relationship.").build();
 
     public static final List<PropertyDescriptor> PROPERTY_DESCRIPTORS = List.of(
             FIELDS_DESTINATION

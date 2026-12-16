@@ -34,7 +34,7 @@ import java.util.List;
 import static org.apache.nifi.processors.gcp.util.GoogleUtils.GCP_CREDENTIALS_PROVIDER_SERVICE;
 
 @Tags({"Google", "Cloud", "Machine Learning", "Vision"})
-@CapabilityDescription("Triggers a Vision operation on image input. It should be followed by the GetGcpVisionAnnotateImagesOperationStatus processor in order to monitor the operation status.")
+@CapabilityDescription("Triggers a Google Vision operation on image input. It should be followed by the GetGcpVisionAnnotateImagesOperationStatus processor in order to monitor the operation status.")
 @SeeAlso({GetGcpVisionAnnotateImagesOperationStatus.class})
 @WritesAttributes({
         @WritesAttribute(attribute = "operationKey", description = "A unique identifier of the operation returned by the Vision server.")
