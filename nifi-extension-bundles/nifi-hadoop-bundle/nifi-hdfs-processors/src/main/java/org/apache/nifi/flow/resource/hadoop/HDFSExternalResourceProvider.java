@@ -196,7 +196,7 @@ public class HDFSExternalResourceProvider implements ExternalResourceProvider {
         config.set(disableCacheName, "true");
 
         // If kerberos is enabled, create the file system as the kerberos principal
-        // -- use RESOURCE_LOCK to guarantee UserGroupInformation is accessed by only a single thread at at time
+        // -- use RESOURCE_LOCK to guarantee UserGroupInformation is accessed by only a single thread at a time
         FileSystem fs;
         UserGroupInformation ugi;
         KerberosUser kerberosUser;

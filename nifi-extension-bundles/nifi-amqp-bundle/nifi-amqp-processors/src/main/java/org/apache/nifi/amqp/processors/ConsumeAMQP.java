@@ -89,7 +89,7 @@ public class ConsumeAMQP extends AbstractAMQPProcessor<AMQPConsumer> {
             + "the NiFi session. Non-Auto-Acknowledge mode provides 'at-least-once' delivery semantics. "
             + "If true (Auto-Acknowledge), messages that are delivered to the AMQP Client will be auto-acknowledged by the AMQP Broker just after sending them out. "
             + "This generally will provide better throughput but will also result in messages being lost upon restart/crash of the AMQP Broker, NiFi or the processor. "
-            + "Auto-Acknowledge mode provides 'at-most-once' delivery semantics and it is recommended only if loosing messages is acceptable.")
+            + "Auto-Acknowledge mode provides 'at-most-once' delivery semantics and it is recommended only if losing messages is acceptable.")
         .allowableValues("true", "false")
         .defaultValue("false")
         .required(true)

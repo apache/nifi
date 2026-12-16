@@ -43,7 +43,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * This class reads a SequenceFile and generates FlowFiles, one per KeyValue pair in the SequenceFile. The FlowFile name is based on the the incoming file name with System nanotime appended; the
+ * This class reads a SequenceFile and generates FlowFiles, one per KeyValue pair in the SequenceFile. The FlowFile name is based on the incoming file name with System nanotime appended; the
  * FlowFile content is the key/value pair serialized via Text.
  */
 public class KeyValueReader implements SequenceFileReader<Set<FlowFile>> {

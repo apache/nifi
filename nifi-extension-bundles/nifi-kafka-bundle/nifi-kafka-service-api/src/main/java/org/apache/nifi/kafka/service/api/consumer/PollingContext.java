@@ -44,7 +44,7 @@ public class PollingContext {
             final AutoOffsetReset autoOffsetReset) {
         this.groupId = groupId;
         this.topics = Collections.emptyList();
-        this.topicPattern = Objects.requireNonNull(topicPattern, "Topic Patten required");
+        this.topicPattern = Objects.requireNonNull(topicPattern, "Topic Pattern required");
         this.autoOffsetReset = Objects.requireNonNull(autoOffsetReset, "Auto Offset Reset required");
     }
 

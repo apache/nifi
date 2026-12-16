@@ -263,7 +263,7 @@ public class HashMapSnapshot<T> implements WriteAheadSnapshot<T>, RecordLookup<T
         // We must ensure that we do not overwrite the existing Snapshot file directly because if NiFi were
         // to be killed or crash when we are partially finished, we'd end up with no viable Snapshot file at all.
         // To avoid this, we write to a 'partial' file, then delete the existing Snapshot file, if it exists, and
-        // rename 'partial' to Snaphsot. That way, if NiFi crashes, we can still restore the Snapshot by first looking
+        // rename 'partial' to Snapshot. That way, if NiFi crashes, we can still restore the Snapshot by first looking
         // for a Snapshot file and restoring it, if it exists. If it does not exist, then we restore from the partial file,
         // assuming that NiFi crashed after deleting the Snapshot file and before renaming the partial file.
         //

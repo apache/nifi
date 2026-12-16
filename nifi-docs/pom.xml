@@ -76,7 +76,7 @@
                     </attributes>
                 </configuration>
             </plugin>
-            <!-- This plugin is used to insert the Apache License into the output HMTL because
+            <!-- This plugin is used to insert the Apache License into the output HTML because
             AsciiDoc doesn't appear to provide a mechanism for doing this. -->
             <plugin>
                 <groupId>com.google.code.maven-replacer-plugin</groupId>

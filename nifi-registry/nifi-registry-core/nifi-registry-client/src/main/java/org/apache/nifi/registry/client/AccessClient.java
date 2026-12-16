@@ -49,7 +49,7 @@ public interface AccessClient {
     /**
      * Performs a logout for the user represented by the given token.
      *
-     * @param token the toke to authenticate with
+     * @param token the token to authenticate with
      *
      * @throws IOException if an I/O error occurs
      * @throws NiFiRegistryException if an non I/O error occurs

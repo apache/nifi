@@ -36,7 +36,7 @@ abstract class AbstractDemarcator implements Closeable {
     private final InputStream is;
 
     /*
-     * The size of the initial buffer. Its value is also used when bufer needs
+     * The size of the initial buffer. Its value is also used when buffer needs
      * to be expanded.
      */
     private final int initialBufferSize;

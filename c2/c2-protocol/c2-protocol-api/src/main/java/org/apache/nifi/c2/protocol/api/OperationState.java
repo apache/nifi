@@ -42,7 +42,7 @@ public enum OperationState {
     QUEUED,
 
     /**
-     * Operation has been conveyed to the the target agent. It is in progress and the C2 Server is waiting for the result.
+     * Operation has been conveyed to the target agent. It is in progress and the C2 Server is waiting for the result.
      */
     DEPLOYED,
 

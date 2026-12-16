@@ -105,7 +105,7 @@ public class EqualsWrapper<T> {
      * Wraps multiple objects and primes them for equality checks.
      *
      * @param items The items to be wrapped
-     * @param propertyProviders List of functions with with to extract properties to use for equality checks
+     * @param propertyProviders List of functions with which to extract properties to use for equality checks
      * @param <T> The type of the objects to be wrapped
      * @return A list of wrapped objects
      */

@@ -75,7 +75,7 @@ public interface Record {
 
     /**
      * <p>
-     * Returns a view of the the values of the fields in this Record. Note that this method returns values only for
+     * Returns a view of the values of the fields in this Record. Note that this method returns values only for
      * those entries in the Record's schema. This allows the Record to guarantee that it will return the values in
      * the order dictated by the schema.
      * </p>

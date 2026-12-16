@@ -46,7 +46,7 @@ public interface DBCPService extends ControllerService {
      * @param attributes a Map of attributes to be passed to the DBCPService. The use of these
      *                   attributes is implementation-specific, and the source of the attributes
      *                   is processor-specific
-     * @return a Connection from the specifed/configured connection pool(s)
+     * @return a Connection from the specified/configured connection pool(s)
      * @throws ProcessException if an error occurs while getting a connection
      */
     default Connection getConnection(Map<String, String> attributes) throws ProcessException {

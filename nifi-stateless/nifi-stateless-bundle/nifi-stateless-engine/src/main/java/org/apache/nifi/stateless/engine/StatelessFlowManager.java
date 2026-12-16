@@ -163,7 +163,7 @@ public class StatelessFlowManager extends AbstractFlowManager implements FlowMan
 
     @Override
     public FlowFilePrioritizer createPrioritizer(final String type) {
-        // This will never actually be used, as the the Stateless FlowFile Queues will not take prioritizers into account.
+        // This will never actually be used, as the Stateless FlowFile Queues will not take prioritizers into account.
         // However, we avoid returning null in order to ensure that we don't encounter any NullPointerExceptions, etc.
         return (o1, o2) -> o1.getLastQueueDate().compareTo(o2.getLastQueueDate());
     }

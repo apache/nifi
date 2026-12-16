@@ -113,7 +113,7 @@ public class AuthorizationRequest {
     }
 
     /**
-     * Whether this is a direct access attempt of the Resource if if it's being checked as part of another response.
+     * Whether this is a direct access attempt of the Resource if it's being checked as part of another response.
      *
      * @return if this is a direct access attempt
      */

@@ -163,7 +163,7 @@ public class FileBasedClusterNodeFirewall implements ClusterNodeFirewall {
                     ipOrHostLine = ipOrHostLine.substring(0, ipOrHostLine.indexOf("#")).trim();
                 }
 
-                // if given a complete IP, then covert to CIDR
+                // if given a complete IP, then convert to CIDR
                 if (ipOrHostLine.contains("/")) {
                     ipCidr = ipOrHostLine;
                 } else if (ipOrHostLine.contains("\\")) {

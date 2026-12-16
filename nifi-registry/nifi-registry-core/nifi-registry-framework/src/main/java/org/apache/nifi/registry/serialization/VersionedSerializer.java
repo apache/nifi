@@ -57,7 +57,7 @@ public interface VersionedSerializer<T> {
      * Deserializes the given InputStream back to an object of the given type.
      *
      * @param input the InputStream to deserialize,
-     *              the position of input is reset to the the beginning of the stream when this method is called
+     *              the position of input is reset to the beginning of the stream when this method is called
      * @return the deserialized object
      * @throws SerializationException thrown when deserialization failed
      */

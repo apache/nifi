@@ -77,7 +77,7 @@ public interface PropertyValue {
      *
      * @param dataUnit specifies the DataUnit to convert the data size into
      * @return a Long value representing the value of the configured data size
-     * in terms of the specified DataUnit; if hte property is not set, returns
+     * in terms of the specified DataUnit; if the property is not set, returns
      * <code>null</code>
      */
     Double asDataSize(DataUnit dataUnit);

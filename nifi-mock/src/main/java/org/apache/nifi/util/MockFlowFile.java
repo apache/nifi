@@ -326,7 +326,7 @@ public class MockFlowFile implements FlowFile {
     }
 
     /**
-     * @return a copy of the the contents of the FlowFile as a byte array
+     * @return a copy of the contents of the FlowFile as a byte array
      */
     public byte[] toByteArray() {
         return Arrays.copyOf(this.data, this.data.length);

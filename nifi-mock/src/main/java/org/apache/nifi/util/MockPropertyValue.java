@@ -224,7 +224,7 @@ public class MockPropertyValue implements PropertyValue {
          * The reason for this null check is that somewhere in the test API, it automatically assumes that a null FlowFile
          * should be treated as though it were evaluated with the ENVIRONMENT scope instead of the flowfile scope. When NiFi
          * is running, it doesn't care when it's evaluating EL against a null flowfile. However, the testing framework currently
-         * raises an error which makes it not mimick real world behavior.
+         * raises an error which makes it not mimic real world behavior.
          */
         if (flowFile == null && expressionLanguageScope == ExpressionLanguageScope.FLOWFILE_ATTRIBUTES) {
             return evaluateAttributeExpressions(new HashMap<>());
