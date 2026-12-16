@@ -17,6 +17,9 @@
 package org.apache.nifi.kafka.processors;
 
 import org.apache.nifi.components.ConfigVerificationResult;
+import org.apache.nifi.json.JsonRecordSetWriter;
+import org.apache.nifi.json.JsonTreeReader;
+import org.apache.nifi.kafka.processors.producer.wrapper.RecordMetadataStrategy;
 import org.apache.nifi.kafka.service.api.KafkaConnectionService;
 import org.apache.nifi.kafka.service.api.common.PartitionState;
 import org.apache.nifi.kafka.service.api.producer.FlowFileResult;
@@ -26,7 +29,9 @@ import org.apache.nifi.kafka.service.api.producer.RecordSummary;
 import org.apache.nifi.kafka.service.api.record.KafkaRecord;
 import org.apache.nifi.kafka.shared.attribute.KafkaFlowFileAttribute;
 import org.apache.nifi.kafka.shared.property.KeyEncoding;
+import org.apache.nifi.kafka.shared.property.PublishStrategy;
 import org.apache.nifi.reporting.InitializationException;
+import org.apache.nifi.util.LogMessage;
 import org.apache.nifi.util.TestRunner;
 import org.apache.nifi.util.TestRunners;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,6 +40,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -42,6 +48,7 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.apache.nifi.kafka.processors.PublishKafka.CONNECTION_SERVICE;
 import static org.apache.nifi.kafka.processors.PublishKafka.TOPIC_NAME;
@@ -178,6 +185,104 @@ class PublishKafkaTest {
         runner.assertAllFlowFilesTransferred(PublishKafka.REL_FAILURE, 1);
         assertTrue(sentRecords.isEmpty());
     }
+
+
+    @Test
+    public void testPublishWrapperFailureLogsFailedTopics() throws InitializationException {
+        setConnectionService();
+        runner.setProperty(TOPIC_NAME, TEST_TOPIC_NAME);
+        when(kafkaConnectionService.getProducerService(any())).thenReturn(kafkaProducerService);
+        runner.setProperty(PublishKafka.PUBLISH_STRATEGY, PublishStrategy.USE_WRAPPER.getValue());
+        runner.setProperty(PublishKafka.RECORD_METADATA_STRATEGY, RecordMetadataStrategy.FROM_RECORD.getValue());
+
+        final JsonTreeReader reader = new JsonTreeReader();
+        runner.addControllerService("reader", reader);
+        runner.enableControllerService(reader);
+        runner.setProperty(PublishKafka.RECORD_READER, "reader");
+
+        final JsonRecordSetWriter writer = new JsonRecordSetWriter();
+        runner.addControllerService("writer", writer);
+        runner.enableControllerService(writer);
+        runner.setProperty(PublishKafka.RECORD_WRITER, "writer");
+
+        final String failedTopic = "small-limit-topic";
+        doAnswer(invocation -> {
+            final Iterator<KafkaRecord> records = invocation.getArgument(0);
+            final PublishContext publishContext = invocation.getArgument(1);
+            while (records.hasNext()) {
+                sentRecords.add(records.next());
+            }
+            sentCounts.put(publishContext, (long) sentRecords.size());
+            return null;
+        }).when(kafkaProducerService).send(any(), any());
+
+        when(kafkaProducerService.complete()).thenAnswer(invocation -> {
+            final RecordSummary recordSummary = new RecordSummary();
+            for (final PublishContext publishContext : sentCounts.keySet()) {
+                recordSummary.getFlowFileResults().add(new FlowFileResult(
+                        publishContext.getFlowFile(),
+                        sentRecords.size(),
+                        Map.of("orders-topic-a", 1L, failedTopic, 1L),
+                        List.of(),
+                        List.of(new IOException("Message larger than max message size")),
+                        Set.of(failedTopic)));
+            }
+            return recordSummary;
+        });
+
+        final String payload = """
+                [
+                  {"metadata": {"topic": "orders-topic-a", "partition": 0}, "key": "k1", "value": {"id": 1}},
+                  {"metadata": {"topic": "small-limit-topic", "partition": 0}, "key": "k2", "value": {"id": 2}}
+                ]
+                """;
+        runner.enqueue(payload);
+        runner.run();
+
+        runner.assertAllFlowFilesTransferred(PublishKafka.REL_FAILURE, 1);
+        final List<LogMessage> errorMessages = runner.getLogger().getErrorMessages();
+        assertEquals(1, errorMessages.size());
+        assertTrue(errorMessages.getFirst().getMsg().contains("to topic(s) [" + failedTopic + "]"));
+    }
+
+    @Test
+    public void testPublishWrapperMissingTopicInMetadata() throws InitializationException {
+        setConnectionService();
+        runner.setProperty(TOPIC_NAME, TEST_TOPIC_NAME);
+        when(kafkaConnectionService.getProducerService(any())).thenReturn(kafkaProducerService);
+        runner.setProperty(PublishKafka.PUBLISH_STRATEGY, PublishStrategy.USE_WRAPPER.getValue());
+        runner.setProperty(PublishKafka.RECORD_METADATA_STRATEGY, RecordMetadataStrategy.FROM_RECORD.getValue());
+
+        final JsonTreeReader reader = new JsonTreeReader();
+        runner.addControllerService("reader", reader);
+        runner.enableControllerService(reader);
+        runner.setProperty(PublishKafka.RECORD_READER, "reader");
+
+        final JsonRecordSetWriter writer = new JsonRecordSetWriter();
+        runner.addControllerService("writer", writer);
+        runner.enableControllerService(writer);
+        runner.setProperty(PublishKafka.RECORD_WRITER, "writer");
+
+        doAnswer(invocation -> {
+            final Iterator<KafkaRecord> records = invocation.getArgument(0);
+            while (records.hasNext()) {
+                sentRecords.add(records.next());
+            }
+            return null;
+        }).when(kafkaProducerService).send(any(), any());
+
+        final String payload = """
+                [
+                  {"metadata": {"partition": 0}, "key": "k1", "value": {"id": 1}}
+                ]
+                """;
+        runner.enqueue(payload);
+        runner.run();
+
+        runner.assertAllFlowFilesTransferred(PublishKafka.REL_FAILURE, 1);
+        assertTrue(sentRecords.isEmpty());
+    }
+
 
     private void setConnectionService() throws InitializationException {
         when(kafkaConnectionService.getIdentifier()).thenReturn(SERVICE_ID);

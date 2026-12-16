@@ -496,7 +496,12 @@ public class PublishKafka extends AbstractProcessor implements VerifiableProcess
                         final FlowFile flowFile = failureResult.getFlowFile();
                         final List<Exception> failureReason = failureResult.getExceptions();
                         final Exception cause = (failureReason == null || failureReason.isEmpty()) ? completeTransactionException : failureReason.getFirst();
-                        getLogger().error("Failed to publish {}; will {}", flowFile, action, cause);
+                        final Set<String> failedTopics = failureResult.getFailedTopics();
+                        if (failedTopics != null && !failedTopics.isEmpty()) {
+                            getLogger().error("Failed to publish {} to topic(s) {}; will {}", flowFile, failedTopics, action, cause);
+                        } else {
+                            getLogger().error("Failed to publish {}; will {}", flowFile, action, cause);
+                        }
                     }
                 }
 

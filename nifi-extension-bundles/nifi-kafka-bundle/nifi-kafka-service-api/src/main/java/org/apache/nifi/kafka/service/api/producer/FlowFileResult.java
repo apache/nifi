@@ -18,8 +18,10 @@ package org.apache.nifi.kafka.service.api.producer;
 
 import org.apache.nifi.flowfile.FlowFile;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Container for results of processing / sending one FlowFile to Kafka.
@@ -31,15 +33,30 @@ public class FlowFileResult {
     private final List<ProducerRecordMetadata> metadatas;  // success results (from Kafka callback)
     private final List<Exception> exceptions;  // failure results (from Kafka callback)
 
+    private final Set<String> failedTopics; // NiFi-15177 to handle topic names in the producer exception
+
     public FlowFileResult(final FlowFile flowFile, final long sentCount, final Map<String, Long> sentPerTopic,
                           final List<ProducerRecordMetadata> metadatas, final List<Exception> exceptions) {
+        this(flowFile, sentCount, sentPerTopic, metadatas, exceptions, Collections.emptySet());
+
+    }
+
+    // NiFi-15177 constructor
+
+    public FlowFileResult(final FlowFile flowFile, final long sentCount, final Map<String, Long> sentPerTopic,
+                          final List<ProducerRecordMetadata> metadatas, final List<Exception> exceptions,
+                          final Set<String> failedTopics) {
         this.flowFile = flowFile;
         this.sentCount = sentCount;
         this.sentPerTopic = sentPerTopic;
         this.metadatas = metadatas;
         this.exceptions = exceptions;
+        this.failedTopics = failedTopics == null ? Collections.emptySet() : Set.copyOf(failedTopics);
     }
 
+    public Set<String> getFailedTopics() {
+        return failedTopics;
+    }
     public FlowFile getFlowFile() {
         return flowFile;
     }
