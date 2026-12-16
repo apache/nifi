@@ -25,9 +25,14 @@ import org.apache.nifi.processor.util.file.transfer.FileInfo;
 import org.apache.nifi.util.MockPropertyContext;
 import org.apache.sshd.common.CommonModuleProperties;
 import org.apache.sshd.common.file.virtualfs.VirtualFileSystemFactory;
+import org.apache.sshd.common.util.io.IoUtils;
 import org.apache.sshd.server.SshServer;
 import org.apache.sshd.server.keyprovider.SimpleGeneratorHostKeyProvider;
+import org.apache.sshd.server.session.ServerSession;
 import org.apache.sshd.sftp.SftpModuleProperties;
+import org.apache.sshd.sftp.client.SftpClient;
+import org.apache.sshd.sftp.common.SftpConstants;
+import org.apache.sshd.sftp.server.SftpEventListener;
 import org.apache.sshd.sftp.server.SftpSubsystemFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -50,6 +55,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -89,6 +95,8 @@ public class TestServerSFTPTransfer {
     File serverDirectory;
 
     private SshServer sshServer;
+
+    private final AtomicReference<Map<String, ?>> modifiedAttributes = new AtomicReference<>();
 
     @BeforeEach
     public void setupFiles() throws IOException {
@@ -630,6 +638,116 @@ public class TestServerSFTPTransfer {
     }
 
     @Test
+    public void testPutWithRemoteOwnerAndGroup() throws IOException {
+        final int expectedOwner = 12345;
+        final int expectedGroup = 23456;
+
+        final Map<PropertyDescriptor, String> properties = createBaseProperties();
+        properties.put(SFTPTransfer.REMOTE_OWNER, Integer.toString(expectedOwner));
+        properties.put(SFTPTransfer.REMOTE_GROUP, Integer.toString(expectedGroup));
+
+        final String filename = "test-put-owner-group.txt";
+        final String fileContent = "this is a test";
+
+        modifiedAttributes.set(null);
+        try (final SFTPTransfer transfer = createSFTPTransfer(properties);
+             final InputStream in = new ByteArrayInputStream(fileContent.getBytes(StandardCharsets.UTF_8))) {
+
+            final String fullPath = transfer.put(null, EMPTY_DIRECTORY, filename, in);
+            assertNotNull(fullPath);
+
+            final Map<String, ?> attributes = modifiedAttributes.get();
+            assertNotNull(attributes, "Expected the SFTP server to receive a SETSTAT request");
+
+            assertEquals(expectedOwner, ((Number) attributes.get(IoUtils.USERID_VIEW_ATTR)).intValue());
+            assertEquals(expectedGroup, ((Number) attributes.get(IoUtils.GROUPID_VIEW_ATTR)).intValue());
+        }
+    }
+
+    @Test
+    public void testSetAttributesWithRemoteOwnerOnly() {
+        final int originalUserId = 1000;
+        final int originalGroupId = 2000;
+        final int expectedUserId = 12345;
+
+        final SftpClient.Attributes attributes = new SftpClient.Attributes()
+                .owner(originalUserId, originalGroupId);
+
+        final SFTPTransfer.AttributesRequested requested = new SFTPTransfer.AttributesRequested();
+        requested.setOwner(Integer.toString(expectedUserId));
+
+        requested.setAttributes(attributes, SftpConstants.SFTP_V3);
+
+        assertEquals(expectedUserId, attributes.getUserId());
+        assertEquals(originalGroupId, attributes.getGroupId());
+    }
+
+    @Test
+    public void testSetAttributesWithRemoteGroupOnly() {
+        final int originalUserId = 1000;
+        final int originalGroupId = 2000;
+        final int expectedGroupId = 23456;
+
+        final SftpClient.Attributes attributes = new SftpClient.Attributes()
+                .owner(originalUserId, originalGroupId);
+
+        final SFTPTransfer.AttributesRequested requested = new SFTPTransfer.AttributesRequested();
+        requested.setGroup(Integer.toString(expectedGroupId));
+
+        requested.setAttributes(attributes, SftpConstants.SFTP_V3);
+
+        assertEquals(originalUserId, attributes.getUserId());
+        assertEquals(expectedGroupId, attributes.getGroupId());
+    }
+
+    @Test
+    public void testSetAttributesWithRemoteOwnerAndGroupForSftpV4() {
+        final String expectedOwner = "nifi-user";
+        final String expectedGroup = "nifi-group";
+
+        final SftpClient.Attributes attributes = new SftpClient.Attributes();
+
+        final SFTPTransfer.AttributesRequested requested = new SFTPTransfer.AttributesRequested();
+        requested.setOwner(expectedOwner);
+        requested.setGroup(expectedGroup);
+
+        requested.setAttributes(attributes, SftpConstants.SFTP_V4);
+
+        assertEquals(expectedOwner, attributes.getOwner());
+        assertEquals(expectedGroup, attributes.getGroup());
+    }
+
+    @Test
+    public void testSetAttributesWithRemoteOwnerOnlyForSftpV4() {
+        final String expectedOwner = "nifi-user";
+
+        final SftpClient.Attributes attributes = new SftpClient.Attributes();
+
+        final SFTPTransfer.AttributesRequested requested = new SFTPTransfer.AttributesRequested();
+        requested.setOwner(expectedOwner);
+
+        requested.setAttributes(attributes, SftpConstants.SFTP_V4);
+
+        assertEquals(expectedOwner, attributes.getOwner());
+        assertNull(attributes.getGroup());
+    }
+
+    @Test
+    public void testSetAttributesWithRemoteGroupOnlyForSftpV4() {
+        final String expectedGroup = "nifi-group";
+
+        final SftpClient.Attributes attributes = new SftpClient.Attributes();
+
+        final SFTPTransfer.AttributesRequested requested = new SFTPTransfer.AttributesRequested();
+        requested.setGroup(expectedGroup);
+
+        requested.setAttributes(attributes, SftpConstants.SFTP_V4);
+
+        assertNull(attributes.getOwner());
+        assertEquals(expectedGroup, attributes.getGroup());
+    }
+
+    @Test
     public void testPutWithTempFilename() throws IOException {
         final String permissions = "rw-rw-rw-";
 
@@ -728,7 +846,14 @@ public class TestServerSFTPTransfer {
         sshServer.setPasswordAuthenticator((username, password, serverSession) -> USERNAME.equals(username) && PASSWORD.equals(password));
         sshServer.setKeyPairProvider(new SimpleGeneratorHostKeyProvider());
         sshServer.setFileSystemFactory(new VirtualFileSystemFactory(serverDirectory.toPath()));
-        sshServer.setSubsystemFactories(Collections.singletonList(new SftpSubsystemFactory()));
+        final SftpSubsystemFactory sftpSubsystemFactory = new SftpSubsystemFactory();
+        sftpSubsystemFactory.addSftpEventListener(new SftpEventListener() {
+            @Override
+            public void modifyingAttributes(final ServerSession session, final Path path, final Map<String, ?> attributes) {
+                modifiedAttributes.set(new HashMap<>(attributes));
+            }
+        });
+        sshServer.setSubsystemFactories(Collections.singletonList(sftpSubsystemFactory));
         sshServer.start();
     }
 
