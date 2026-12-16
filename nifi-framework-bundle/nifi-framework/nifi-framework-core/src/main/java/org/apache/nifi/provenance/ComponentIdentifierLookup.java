@@ -48,7 +48,7 @@ public class ComponentIdentifierLookup implements IdentifierLookup {
      */
     @Override
     public List<String> getComponentIdentifiers() {
-        final org.apache.nifi.controller.flow.FlowManager flowManager = flowController.getFlowManager();
+        final FlowManager flowManager = flowController.getFlowManager();
 
         final List<String> componentIds = new ArrayList<>();
         flowManager.findAllProcessors(processor -> true).forEach(processor -> componentIds.add(processor.getIdentifier()));
