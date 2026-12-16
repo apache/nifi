@@ -160,7 +160,7 @@ public class ExecuteGraphQuery extends AbstractGraphExecutor {
                             "or Neo4J.");
                     /*
                      * Note: Gremlin Server compiles the query down to Java byte code, and queries 64kb and above often
-                     * bounce because they violate Java method size limits. We might want to revist this, but as a starting
+                     * bounce because they violate Java method size limits. We might want to revisit this, but as a starting
                      * point, it is a sane default to assume that if a flowfile is bigger than about 64kb it is either not a
                      * query or it is a query likely to be a very poor fit here.
                      */

@@ -20,7 +20,7 @@ public interface IdentityMapper {
 
     /**
      * Maps the given user identity to a target identity.
-     * If the given identity does not match configured patters, the input is returned.
+     * If the given identity does not match configured patterns, the input is returned.
      *
      * @param userIdentity the identity to map
      * @return the mapped identity, or the same identity if no mappings matched
@@ -29,7 +29,7 @@ public interface IdentityMapper {
 
     /**
      * Maps the given group name to a target group name.
-     * If the given group name does not match configured patters, the input is returned.
+     * If the given group name does not match configured patterns, the input is returned.
      *
      * @param groupName the group name to map
      * @return the mapped group name, or the same group name if no mappings matched

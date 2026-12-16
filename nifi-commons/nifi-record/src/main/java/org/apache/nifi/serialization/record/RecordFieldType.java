@@ -417,7 +417,7 @@ public enum RecordFieldType {
     }
 
     /**
-     * Determines whether or this this RecordFieldType is "wider" than the provided type. A type "A" is said to be wider
+     * Determines whether or not this RecordFieldType is "wider" than the provided type. A type "A" is said to be wider
      * than another type "B" iff A encompasses all values of B and more. For example, the LONG type is wider than INT, and INT
      * is wider than SHORT. "Complex" types (MAP, RECORD, ARRAY, CHOICE) are not wider than any other type, and no other type is
      * wider than a complex type. The STRING type is wider than all types with the exception of complex types.

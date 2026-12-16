@@ -31,7 +31,7 @@ public interface ContentRequestContext {
     /**
      * If clustered, this is the id of the node the data resides on.
      *
-     * @return the the cluster node identifier
+     * @return the cluster node identifier
      */
     String getClusterNodeId();
 

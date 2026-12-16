@@ -664,7 +664,7 @@ public interface SiteToSiteClient extends Closeable {
 
         /**
          * @param timeUnit unit over which to interpret the time
-         * @return the amount of of time that a connection can remain idle in
+         * @return the amount of time that a connection can remain idle in
          * the connection pool before being shutdown
          */
         public long getIdleConnectionExpiration(final TimeUnit timeUnit) {

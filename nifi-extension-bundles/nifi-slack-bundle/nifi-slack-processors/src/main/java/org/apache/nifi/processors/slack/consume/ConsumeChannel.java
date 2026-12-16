@@ -205,7 +205,7 @@ public class ConsumeChannel {
             return;
         }
 
-        // If the action has not been set to denote that we're in teh process of checking for replies, do so now.
+        // If the action has not been set to denote that we're in the process of checking for replies, do so now.
         final Map<String, String> updatedStateMap = new HashMap<>(stateMap.toMap());
         final String currentAction = stateMap.get(stateKeys.action);
         if (!CHECK_FOR_REPLIES.equals(currentAction)) {

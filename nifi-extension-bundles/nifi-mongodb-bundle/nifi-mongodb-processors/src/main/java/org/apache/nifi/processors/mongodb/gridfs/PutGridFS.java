@@ -75,7 +75,7 @@ public class PutGridFS extends AbstractGridFSProcessor {
         .name("Enforce Uniqueness")
         .description("When enabled, this option will ensure that uniqueness is enforced on the bucket. It will do so by creating a MongoDB index " +
                 "that matches your selection. It should ideally be configured once when the bucket is created for the first time because " +
-                "it could take a long time to build on an existing bucket wit a lot of data.")
+                "it could take a long time to build on an existing bucket with a lot of data.")
         .allowableValues(NO_UNIQUE, UNIQUE_BOTH, UNIQUE_NAME, UNIQUE_HASH)
         .defaultValue(NO_UNIQUE.getValue())
         .required(true)

@@ -511,7 +511,7 @@ public class FileUtils {
     }
 
     /**
-     * Syncs a primary copy of a file with the copy in the restore directory. If the restore directory does not have a file and the primary has a file, the the primary's file is copied to the restore
+     * Syncs a primary copy of a file with the copy in the restore directory. If the restore directory does not have a file and the primary has a file, the primary's file is copied to the restore
      * directory. Else if the restore directory has a file, but the primary does not, then the restore's file is copied to the primary directory. Else if the primary file is different than the restore
      * file, then an IllegalStateException is thrown. Otherwise, if neither file exists, then no syncing is performed.
      *
