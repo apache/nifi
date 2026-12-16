@@ -549,16 +549,20 @@ public class StandardConnectorNode implements ConnectorNode, GroupedComponent {
     }
 
     private Map<String, StepConfiguration> migrateProperties(final List<VersionedConfigurationStep> flowConfiguration) {
+        return migrateProperties(getConnector(), toStepConfigurations(flowConfiguration));
+    }
+
+    private Map<String, StepConfiguration> toStepConfigurations(final List<VersionedConfigurationStep> flowConfiguration) {
         // Preserve persisted step order so the notifyStepConfigured loop in inheritConfiguration fires in a
         // deterministic order matching the flow definition. A serialized flow omits a configuration list that was
         // never written, so a missing list is an empty configuration.
         final List<VersionedConfigurationStep> persistedConfiguration = flowConfiguration == null ? List.of() : flowConfiguration;
-        final Map<String, StepConfiguration> initial = new LinkedHashMap<>();
+        final Map<String, StepConfiguration> stepConfigurations = new LinkedHashMap<>();
         for (final VersionedConfigurationStep versionedConfigStep : persistedConfiguration) {
-            initial.put(versionedConfigStep.getName(), new StepConfiguration(toValueReferenceMap(versionedConfigStep)));
+            stepConfigurations.put(versionedConfigStep.getName(), new StepConfiguration(toValueReferenceMap(versionedConfigStep)));
         }
 
-        return migrateProperties(getConnector(), initial);
+        return stepConfigurations;
     }
 
     private Map<String, StepConfiguration> migrateProperties(final Connector connector, final Map<String, StepConfiguration> initial) {
@@ -576,15 +580,24 @@ public class StandardConnectorNode implements ConnectorNode, GroupedComponent {
         }
     }
 
+    /**
+     * Migrates the persisted Active configuration for the flow that a previous version installed. Unlike the Active
+     * configuration, it keeps the properties that the current version no longer declares, because that flow may still
+     * need them. The caller sets the Connector's NAR ClassLoader.
+     */
+    private ConnectorConfigurationContext createPreUpgradeConfigurationContext(final List<VersionedConfigurationStep> persistedActiveConfiguration) {
+        final Map<String, StepConfiguration> initial = toStepConfigurations(persistedActiveConfiguration);
+        final Set<String> persistedStepNames = new LinkedHashSet<>(initial.keySet());
+        final StandardConnectorPropertyConfiguration propertyConfiguration = new StandardConnectorPropertyConfiguration(initial, this.toString());
+        getConnector().migrateProperties(propertyConfiguration);
+        final Map<String, StepConfiguration> migratedProperties = applyMissingRequiredPropertyDefaults(propertyConfiguration.getMutatedProperties(),
+            persistedStepNames, getConnector().getConfigurationSteps());
+        return createConfigurationContext(migratedProperties);
+    }
+
     @Override
     public List<VersionedConfigurationStep> migrateConfiguration(final List<VersionedConfigurationStep> flowConfiguration) {
-        final List<VersionedConfigurationStep> persistedConfiguration = flowConfiguration == null ? List.of() : flowConfiguration;
-        final Map<String, StepConfiguration> initial = new LinkedHashMap<>();
-        for (final VersionedConfigurationStep versionedConfigStep : persistedConfiguration) {
-            initial.put(versionedConfigStep.getName(), new StepConfiguration(toValueReferenceMap(versionedConfigStep)));
-        }
-
-        return toVersionedConfigurationSteps(migratePersistedProperties(getConnector(), initial));
+        return toVersionedConfigurationSteps(migratePersistedProperties(getConnector(), toStepConfigurations(flowConfiguration)));
     }
 
     /**
@@ -1899,7 +1912,7 @@ public class StandardConnectorNode implements ConnectorNode, GroupedComponent {
             return false;
         }
 
-        return restorePreUpgradeFlow(savedBundle, activeConfiguration, workingConfiguration);
+        return restorePreUpgradeFlow(savedBundle, persisted.getActiveFlowConfiguration(), activeConfiguration, workingConfiguration);
     }
 
     private boolean holdsManagedFlow() {
@@ -1912,10 +1925,11 @@ public class StandardConnectorNode implements ConnectorNode, GroupedComponent {
      * version rejoin their connections and are drained before the current flow replaces it. When the flow cannot be installed, the
      * Connector cannot start, and the saved bundle is kept in the snapshot so that the next restart tries again.
      *
+     * @param persistedActiveConfiguration the Active configuration as the saved version persisted it, before migration
      * @return false when the Connector supplies no pre-upgrade flow, true otherwise
      */
-    private boolean restorePreUpgradeFlow(final Bundle savedBundle, final List<VersionedConfigurationStep> activeConfiguration,
-            final List<VersionedConfigurationStep> workingConfiguration) throws FlowUpdateException {
+    private boolean restorePreUpgradeFlow(final Bundle savedBundle, final List<VersionedConfigurationStep> persistedActiveConfiguration,
+            final List<VersionedConfigurationStep> activeConfiguration, final List<VersionedConfigurationStep> workingConfiguration) throws FlowUpdateException {
 
         loadActiveConfigurationWithoutRebuildingFlow(activeConfiguration);
 
@@ -1923,7 +1937,8 @@ public class StandardConnectorNode implements ConnectorNode, GroupedComponent {
         try {
             final Optional<VersionedExternalFlow> preUpgradeFlow;
             try (final NarCloseable ignored = NarCloseable.withComponentNarLoader(extensionManager, getConnector().getClass(), getIdentifier())) {
-                preUpgradeFlow = getConnector().getPreUpgradeFlow(new PreUpgradeFlowContext(activeFlowContext, savedBundle));
+                final ConnectorConfigurationContext preUpgradeConfiguration = createPreUpgradeConfigurationContext(persistedActiveConfiguration);
+                preUpgradeFlow = getConnector().getPreUpgradeFlow(new PreUpgradeFlowContext(activeFlowContext, savedBundle, preUpgradeConfiguration));
             }
 
             if (preUpgradeFlow == null || preUpgradeFlow.isEmpty()) {
