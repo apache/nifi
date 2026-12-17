@@ -2777,7 +2777,8 @@ public class TestStandardConnectorNode {
         final StandardConnectorNode connectorNode = createConnectorNode(connector);
 
         // The Connector supplies no pre-upgrade flow. It is asked with the migrated persisted configuration, which keeps a property
-        // that this version no longer declares, while the Active configuration drops it.
+        // that this version no longer declares. The saved configuration is then left for inheritConfiguration, so the Active and
+        // Working configurations stay consistent for the Connector's prepareForUpdate.
         final ConnectorPropertyDescriptor greeting = new ConnectorPropertyDescriptor.Builder()
             .name("Greeting")
             .description("Greeting text")
@@ -2801,6 +2802,7 @@ public class TestStandardConnectorNode {
         persistedStep.setProperties(Map.of("Greeting", greetingValue, "Legacy URL", legacyValue));
         final VersionedConnector savedByOutgoingVersion = connectorSavedBy(outgoingSnapshotBundle());
         savedByOutgoingVersion.setActiveFlowConfiguration(List.of(persistedStep));
+        final ConnectorConfiguration activeConfigurationBeforeRestore = connectorNode.getActiveFlowContext().getConfigurationContext().toConnectorConfiguration();
 
         assertFalse(connectorNode.restorePendingFlowEvolution(savedByOutgoingVersion,
             connectorNode.migrateConfiguration(savedByOutgoingVersion.getActiveFlowConfiguration()), List.of()));
@@ -2808,9 +2810,9 @@ public class TestStandardConnectorNode {
         final ConnectorConfigurationContext preUpgradeConfiguration = connector.preUpgradeFlowContext.getConfigurationContext();
         assertEquals("Welcome", preUpgradeConfiguration.getProperty("settings", "Greeting").getValue());
         assertEquals("jdbc:legacy", preUpgradeConfiguration.getProperty("settings", "Legacy URL").getValue());
-        final ConnectorConfigurationContext activeConfiguration = connectorNode.getActiveFlowContext().getConfigurationContext();
-        assertEquals("Welcome", activeConfiguration.getProperty("settings", "Greeting").getValue());
-        assertNull(activeConfiguration.getProperty("settings", "Legacy URL").getValue());
+        final ConnectorConfiguration activeConfiguration = connectorNode.getActiveFlowContext().getConfigurationContext().toConnectorConfiguration();
+        assertEquals(activeConfigurationBeforeRestore, activeConfiguration);
+        assertEquals(activeConfiguration, connectorNode.getWorkingFlowContext().getConfigurationContext().toConnectorConfiguration());
 
         // A pre-upgrade flow that cannot be built keeps that property in the snapshot, so a flow save before the next restart keeps
         // it in the persisted configuration that the next attempt migrates
