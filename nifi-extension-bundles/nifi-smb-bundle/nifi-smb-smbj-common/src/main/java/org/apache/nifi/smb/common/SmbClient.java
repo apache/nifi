@@ -45,7 +45,7 @@ import java.util.concurrent.TimeUnit;
  *   </li>
  * </ul>
  */
-class SmbClient extends SMBClient {
+public class SmbClient extends SMBClient {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(SmbClient.class);
 
@@ -53,7 +53,7 @@ class SmbClient extends SMBClient {
 
     private final boolean connectionValidationEnabled;
 
-    private SmbClient(final SmbConfig config, final SMBEventBus bus, final boolean connectionValidationEnabled) {
+    SmbClient(final SmbConfig config, final SMBEventBus bus, final boolean connectionValidationEnabled) {
         super(config, bus);
 
         this.bus = bus;
@@ -66,6 +66,14 @@ class SmbClient extends SMBClient {
         return new SmbClient(config, bus, connectionValidationEnabled);
     }
 
+    Connection establishConnection(final String hostname, final int port) throws IOException {
+        return super.connect(hostname, port);
+    }
+
+    public void unregisterConnection(final String hostname, final int port) {
+        bus.publish(new ConnectionClosed(hostname, port));
+    }
+
     @Override
     public Connection connect(final String hostname) throws IOException {
         return connect(hostname, DEFAULT_PORT);
@@ -73,27 +81,46 @@ class SmbClient extends SMBClient {
 
     @Override
     public synchronized Connection connect(final String hostname, final int port) throws IOException {
-        final Connection connection = super.connect(hostname, port);
+        final Connection connection = establishConnection(hostname, port);
 
         if (!connectionValidationEnabled) {
             return connection;
         }
 
         try {
+            if (!connection.isConnected()) {
+                throw new IOException("Connection is no longer connected");
+            }
+
             // SMB2 ECHO message can only be sent if this is not a new connection (and health check is only needed in this case)
             if (!connection.release()) {
                 connection.send(new SMB2Echo(connection.getNegotiatedProtocol().getDialect())).get(10, TimeUnit.SECONDS);
+                if (!connection.isConnected()) {
+                    throw new IOException("Connection closed during validation");
+                }
             }
 
             // set lease counter back
             connection.lease();
 
             return connection;
-        } catch (Exception e) {
+        } catch (final InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("Interrupted while validating SMB connection", e);
+        } catch (final Exception e) {
             LOGGER.info("Stale connection found, unregistering it and creating a new one");
-            bus.publish(new ConnectionClosed(hostname, port));
+            closeQuietly(connection);
+            unregisterConnection(hostname, port);
         }
 
-        return super.connect(hostname, port);
+        return establishConnection(hostname, port);
+    }
+
+    private static void closeQuietly(final Connection connection) {
+        try {
+            connection.close(true);
+        } catch (Exception e) {
+            LOGGER.debug("Failed to close stale SMB connection", e);
+        }
     }
 }

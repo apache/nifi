@@ -30,6 +30,7 @@ import org.apache.nifi.kerberos.KerberosUserService;
 import org.apache.nifi.logging.ComponentLog;
 import org.apache.nifi.security.krb.KerberosAction;
 import org.apache.nifi.security.krb.KerberosUser;
+import org.apache.nifi.smb.common.SmbClient;
 import org.ietf.jgss.GSSCredential;
 import org.ietf.jgss.GSSManager;
 import org.ietf.jgss.GSSName;
@@ -66,9 +67,13 @@ public class SmbjClientProvider implements SmbClientProvider, Closeable {
     private final KerberosUser kerberosUser;
 
     public SmbjClientProvider(final PropertyContext context, final ComponentLog logger) {
+        this(context, logger, buildSmbClient(context));
+    }
+
+    SmbjClientProvider(final PropertyContext context, final ComponentLog logger, final SMBClient smbClient) {
         this.context = context;
         this.logger = logger;
-        this.smbClient = buildSmbClient(context);
+        this.smbClient = smbClient;
         this.kerberosUser = initKerberosUser();
     }
 
@@ -132,10 +137,13 @@ public class SmbjClientProvider implements SmbClientProvider, Closeable {
         try {
             return connection.authenticate(authenticationContext);
         } catch (SMBRuntimeException e) {
-            if (e.getCause() != null && e.getCause() instanceof TransportException) {
+            if (isTransportFailure(e)) {
                 logger.info("Stale connection found, unregistering it and creating a new one");
 
                 closeConnection(connection);
+                if (smbClient instanceof final SmbClient client) {
+                    client.unregisterConnection(hostname, port);
+                }
                 connection = smbClient.connect(hostname, port);
 
                 return connection.authenticate(authenticationContext);
@@ -143,6 +151,24 @@ public class SmbjClientProvider implements SmbClientProvider, Closeable {
                 throw e;
             }
         }
+    }
+
+    private static boolean isTransportFailure(final Throwable throwable) {
+        if (Thread.currentThread().isInterrupted()) {
+            return false;
+        }
+        boolean hasTransportOrIo = false;
+        Throwable current = throwable.getCause();
+        while (current != null) {
+            if (current instanceof InterruptedException) {
+                return false;
+            }
+            if (current instanceof TransportException || current instanceof IOException) {
+                hasTransportOrIo = true;
+            }
+            current = current.getCause();
+        }
+        return hasTransportOrIo;
     }
 
     private void closeConnection(final Connection connection) {
