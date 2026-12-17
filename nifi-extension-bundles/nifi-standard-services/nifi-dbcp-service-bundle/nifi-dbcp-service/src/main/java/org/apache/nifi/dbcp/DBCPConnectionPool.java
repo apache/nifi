@@ -76,7 +76,7 @@ import static org.apache.nifi.dbcp.utils.DBCPProperties.extractMillisWithInfinit
  */
 @SupportsSensitiveDynamicProperties
 @Tags({"dbcp", "jdbc", "database", "connection", "pooling", "store"})
-@CapabilityDescription("Provides Database Connection Pooling Service. Connections can be asked from pool and returned after usage.")
+@CapabilityDescription("Provides a Database Connection Pooling Service. Connections can be obtained from the pool and returned after use.")
 @DynamicProperties({
         @DynamicProperty(name = "JDBC property name",
                 value = "JDBC property value",

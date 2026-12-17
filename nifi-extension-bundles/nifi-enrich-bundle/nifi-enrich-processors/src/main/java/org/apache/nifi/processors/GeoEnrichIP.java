@@ -49,21 +49,21 @@ import java.util.concurrent.locks.Lock;
 @Tags({"geo", "enrich", "ip", "maxmind"})
 @InputRequirement(Requirement.INPUT_REQUIRED)
 @CapabilityDescription("Looks up geolocation information for an IP address and adds the geo information to FlowFile attributes. The "
-        + "geo data is provided as a MaxMind database. The attribute that contains the IP address to lookup is provided by the "
+        + "geo data is provided as a MaxMind database. The attribute that contains the IP address to look up is provided by the "
         + "'IP Address Attribute' property. If the name of the attribute provided is 'X', then the attributes added by enrichment "
         + "will take the form X.geo.<fieldName>")
 @WritesAttributes({
         @WritesAttribute(attribute = "X.geo.lookup.micros", description = "The number of microseconds that the geo lookup took"),
         @WritesAttribute(attribute = "X.geo.city", description = "The city identified for the IP address"),
-        @WritesAttribute(attribute = "X.geo.accuracy", description = "The accuracy radius if provided by the database (in Kilometers)"),
+        @WritesAttribute(attribute = "X.geo.accuracy", description = "The accuracy radius, if provided by the database (in kilometers)"),
         @WritesAttribute(attribute = "X.geo.latitude", description = "The latitude identified for this IP address"),
         @WritesAttribute(attribute = "X.geo.longitude", description = "The longitude identified for this IP address"),
         @WritesAttribute(attribute = "X.geo.subdivision.N",
                 description = "Each subdivision that is identified for this IP address is added with a one-up number appended to the attribute name, starting with 0"),
         @WritesAttribute(attribute = "X.geo.subdivision.isocode.N", description = "The ISO code for the subdivision that is identified by X.geo.subdivision.N"),
         @WritesAttribute(attribute = "X.geo.country", description = "The country identified for this IP address"),
-        @WritesAttribute(attribute = "X.geo.country.isocode", description = "The ISO Code for the country identified"),
-        @WritesAttribute(attribute = "X.geo.postalcode", description = "The postal code for the country identified"), })
+        @WritesAttribute(attribute = "X.geo.country.isocode", description = "The ISO code for the identified country"),
+        @WritesAttribute(attribute = "X.geo.postalcode", description = "The postal code for the identified country"), })
 public class GeoEnrichIP extends AbstractEnrichIP {
 
     @Override

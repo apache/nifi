@@ -67,16 +67,16 @@ import java.util.concurrent.ConcurrentHashMap;
 @Tags({"graph", "gremlin"})
 @CapabilityDescription("This service interacts with a tinkerpop-compliant graph service, providing both script submission and bytecode submission capabilities. " +
         "Script submission is the default, with the script command being sent to the gremlin server as text. This should only be used for simple interactions with a tinkerpop-compliant server " +
-        "such as counts or other operations that do not require the injection of custom classed. " +
-        "Bytecode submission allows much more flexibility. When providing a jar, custom serializers can be used and pre-compiled graph logic can be utilized by groovy scripts" +
+        "such as counts or other operations that do not require the injection of custom classes. " +
+        "Bytecode submission allows much more flexibility. When providing a jar, custom serializers can be used and pre-compiled graph logic can be utilized by groovy scripts " +
         "provided by processors such as the ExecuteGraphQueryRecord.")
 @RequiresInstanceClassLoading
 
 public class TinkerpopClientService extends AbstractControllerService implements GraphClientService {
     public static final String NOT_SUPPORTED = "NOT_SUPPORTED";
     private static final AllowableValue BYTECODE_SUBMISSION = new AllowableValue("bytecode-submission", "ByteCode Submission",
-            "Groovy scripts are compiled within NiFi, with the GraphTraversalSource injected as a variable 'g'. Effectively allowing " +
-                    "your logic to directly manipulates the graph without string serialization overheard."
+            "Groovy scripts are compiled within NiFi, with the GraphTraversalSource injected as a variable 'g'. This effectively allows " +
+                    "your logic to directly manipulate the graph without string serialization overhead."
             );
 
     private static final AllowableValue SCRIPT_SUBMISSION = new AllowableValue("script-submission", "Script Submission",
@@ -92,7 +92,7 @@ public class TinkerpopClientService extends AbstractControllerService implements
 
     public static final PropertyDescriptor SUBMISSION_TYPE = new PropertyDescriptor.Builder()
             .name("Script Submission Type")
-            .description("A selection that toggles for between script submission or as bytecode submission")
+            .description("A selection that toggles between script submission and bytecode submission")
             .allowableValues(SCRIPT_SUBMISSION, BYTECODE_SUBMISSION)
             .defaultValue("script-submission")
             .required(true)
@@ -108,7 +108,7 @@ public class TinkerpopClientService extends AbstractControllerService implements
 
     public static final PropertyDescriptor CONTACT_POINTS = new PropertyDescriptor.Builder()
             .name("Contact Points")
-            .description("A comma-separated list of hostnames or IP addresses where an Gremlin-enabled server can be found.")
+            .description("A comma-separated list of hostnames or IP addresses where a Gremlin-enabled server can be found.")
             .required(true)
             .addValidator(StandardValidators.NON_EMPTY_EL_VALIDATOR)
             .expressionLanguageSupported(ExpressionLanguageScope.ENVIRONMENT)

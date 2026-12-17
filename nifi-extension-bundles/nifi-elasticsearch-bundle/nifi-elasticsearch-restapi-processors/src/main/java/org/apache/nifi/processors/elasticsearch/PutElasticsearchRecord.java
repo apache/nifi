@@ -93,7 +93,7 @@ import java.util.concurrent.atomic.AtomicLong;
 @SupportsBatching
 @Tags({"json", "elasticsearch", "elasticsearch7", "elasticsearch8", "elasticsearch9", "put", "index", "record"})
 @CapabilityDescription("A record-aware Elasticsearch put processor that uses the official Elastic REST client libraries. " +
-        "Each Record within the FlowFile is converted into a document to be sent to the Elasticsearch _bulk APi. " +
+        "Each Record within the FlowFile is converted into a document to be sent to the Elasticsearch _bulk API. " +
         "Multiple documents can be batched into each Request sent to Elasticsearch. Each document's Bulk operation can be configured using Record Path expressions.")
 @WritesAttributes({
         @WritesAttribute(attribute = "elasticsearch.put.error",

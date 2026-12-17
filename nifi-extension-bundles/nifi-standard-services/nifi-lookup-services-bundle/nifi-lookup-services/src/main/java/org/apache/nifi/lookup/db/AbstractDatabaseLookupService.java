@@ -36,7 +36,7 @@ public class AbstractDatabaseLookupService extends AbstractControllerService {
 
     static final PropertyDescriptor DBCP_SERVICE = new PropertyDescriptor.Builder()
             .name("Database Connection Pooling Service")
-            .description("The Controller Service that is used to obtain connection to database")
+            .description("The Controller Service that is used to obtain a connection to the database")
             .required(true)
             .identifiesControllerService(DBCPService.class)
             .build();

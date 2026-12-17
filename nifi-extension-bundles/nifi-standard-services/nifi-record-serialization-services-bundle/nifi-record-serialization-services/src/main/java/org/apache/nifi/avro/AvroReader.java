@@ -46,7 +46,7 @@ import java.util.Map;
 import java.util.Optional;
 
 @Tags({"avro", "parse", "record", "row", "reader", "delimited", "comma", "separated", "values"})
-@CapabilityDescription("Parses Avro data and returns each Avro record as an separate Record object. The Avro data may contain the schema itself, "
+@CapabilityDescription("Parses Avro data and returns each Avro record as a separate Record object. The Avro data may contain the schema itself, "
     + "or the schema can be externalized and accessed by one of the methods offered by the 'Schema Access Strategy' property.")
 public class AvroReader extends SchemaRegistryService implements RecordReaderFactory {
     private static final AllowableValue EMBEDDED_AVRO_SCHEMA = new AllowableValue("embedded-avro-schema",

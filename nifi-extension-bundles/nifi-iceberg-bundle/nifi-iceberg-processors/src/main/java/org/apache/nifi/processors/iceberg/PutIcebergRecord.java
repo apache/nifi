@@ -54,7 +54,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 
 @Tags({"iceberg", "analytics", "polaris", "s3"})
-@CapabilityDescription("Store records in Iceberg Table using configurable Catalog for managing namespaces and tables.")
+@CapabilityDescription("Stores records in an Iceberg Table using a configurable Catalog for managing namespaces and tables.")
 @InputRequirement(InputRequirement.Requirement.INPUT_REQUIRED)
 public class PutIcebergRecord extends AbstractProcessor {
 

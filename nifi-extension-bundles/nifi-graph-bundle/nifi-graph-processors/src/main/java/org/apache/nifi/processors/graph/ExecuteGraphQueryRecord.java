@@ -116,11 +116,10 @@ public class ExecuteGraphQueryRecord extends  AbstractGraphExecutor {
     }
 
     public static final Relationship SUCCESS = new Relationship.Builder().name("original")
-                                                    .description("Original FlowFiles that successfully interacted with " +
-                                                            "graph server.")
+                                                    .description("Original FlowFiles that successfully interacted with the graph server.")
                                                     .build();
     public static final Relationship FAILURE = new Relationship.Builder().name("failure")
-                                                    .description("FlowFiles that fail to interact with graph server.")
+                                                    .description("FlowFiles that fail to interact with the graph server.")
                                                     .build();
     public static final Relationship GRAPH = new Relationship.Builder().name("response")
                                                     .description("The response object from the graph server.")

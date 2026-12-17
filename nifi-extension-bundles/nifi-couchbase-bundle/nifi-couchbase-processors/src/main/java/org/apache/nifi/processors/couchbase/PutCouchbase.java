@@ -46,7 +46,7 @@ import static org.apache.nifi.processors.couchbase.utils.CouchbaseAttributes.SCO
 import static org.apache.nifi.processors.couchbase.utils.CouchbaseAttributes.SCOPE_ATTRIBUTE_DESC;
 
 @Tags({"nosql", "couchbase", "database", "put"})
-@CapabilityDescription("Put a document to Couchbase Server.")
+@CapabilityDescription("Puts a document into Couchbase Server.")
 @InputRequirement(InputRequirement.Requirement.INPUT_REQUIRED)
 @ReadsAttributes({
         @ReadsAttribute(attribute = "uuid", description = "Used as a document id if 'Document Id' is not specified")

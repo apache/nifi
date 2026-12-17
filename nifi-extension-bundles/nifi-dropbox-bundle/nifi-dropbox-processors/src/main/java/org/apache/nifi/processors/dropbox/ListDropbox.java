@@ -89,7 +89,7 @@ import static org.apache.nifi.processors.dropbox.DropboxAttributes.TIMESTAMP_DES
         @WritesAttribute(attribute = SIZE, description = SIZE_DESC),
         @WritesAttribute(attribute = TIMESTAMP, description = TIMESTAMP_DESC),
         @WritesAttribute(attribute = REVISION, description = REVISION_DESC)})
-@Stateful(scopes = {Scope.CLUSTER}, description = "The processor stores necessary data to be able to keep track what files have been listed already. " +
+@Stateful(scopes = {Scope.CLUSTER}, description = "The processor stores necessary data to be able to keep track of what files have already been listed. " +
         "What exactly needs to be stored depends on the 'Listing Strategy'.")
 @SeeAlso({FetchDropbox.class, PutDropbox.class})
 @DefaultSchedule(strategy = SchedulingStrategy.TIMER_DRIVEN, period = "1 min")
@@ -97,7 +97,7 @@ public class ListDropbox extends AbstractListProcessor<DropboxFileInfo> implemen
 
     public static final PropertyDescriptor FOLDER = new PropertyDescriptor.Builder()
             .name("Folder")
-            .description("The Dropbox identifier or path of the folder from which to pull list of files." +
+            .description("The Dropbox identifier or path of the folder from which to pull a list of files." +
                     " 'Folder' should match the following regular expression pattern: /.*|id:.* ." +
                     " Example for folder identifier: id:odTlUvbpIEAAAAAAAAAGGQ." +
                     " Example for folder path: /Team1/Task1.")

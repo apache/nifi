@@ -48,8 +48,8 @@ import static org.apache.nifi.confluent.schema.VarintUtils.readVarintFromStreamA
 
 @Tags({"confluent", "schema", "registry", "protobuf", "message", "name", "resolver"})
 @CapabilityDescription("""
-    Resolves Protobuf message names from Confluent Schema Registry wire format by decoding message indexes and looking up the fully qualified name in the schema definition
-    For Confluent wire format reference see: https://docs.confluent.io/platform/current/schema-registry/fundamentals/serdes-develop/index.html#wire-format
+    Resolves Protobuf message names from Confluent Schema Registry wire format by decoding message indexes and looking up the fully qualified name in the schema definition.
+    For a reference to the Confluent wire format, see: https://docs.confluent.io/platform/current/schema-registry/fundamentals/serdes-develop/index.html#wire-format
     """)
 public class ConfluentProtobufMessageNameResolver extends AbstractControllerService implements MessageNameResolver {
 

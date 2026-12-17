@@ -69,7 +69,7 @@ import java.util.stream.Stream;
 @CapabilityDescription("A lookup service that provides several types of enrichment information for IP addresses. The service is configured by providing a MaxMind "
     + "Database file and specifying which types of enrichment should be provided for an IP Address or Hostname. Each type of enrichment is a separate lookup, so configuring the "
     + "service to provide all of the available enrichment data may be slower than returning only a portion of the available enrichments. In order to use this service, a lookup "
-    + "must be performed using key of 'ip' and a value that is a valid IP address or hostname. View the Usage of this component "
+    + "must be performed using the key 'ip' and a value that is a valid IP address or hostname. View the Usage of this component "
     + "and choose to view Additional Details for more information, such as the Schema that pertains to the information that is returned.")
 public class IPLookupService extends AbstractControllerService implements RecordLookupService {
 
@@ -87,7 +87,7 @@ public class IPLookupService extends AbstractControllerService implements Record
 
     static final PropertyDescriptor GEO_DATABASE_FILE = new PropertyDescriptor.Builder()
         .name("MaxMind Database File")
-        .description("Path to Maxmind IP Enrichment Database File")
+        .description("Path to MaxMind IP Enrichment Database File")
         .required(true)
         .identifiesExternalResource(ResourceCardinality.SINGLE, ResourceType.FILE)
         .expressionLanguageSupported(ExpressionLanguageScope.ENVIRONMENT)

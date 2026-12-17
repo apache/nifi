@@ -74,7 +74,7 @@ import static org.apache.nifi.processor.util.StandardValidators.URL_VALIDATOR;
 @Tags({"Workday", "report"})
 @InputRequirement(Requirement.INPUT_ALLOWED)
 @CapabilityDescription("A processor which can interact with a configurable Workday Report. The processor can forward the content without modification, or you can transform it by"
-    + " providing the specific Record Reader and Record Writer services based on your needs. You can also remove fields by defining schema in the Record Writer. "
+    + " providing the specific Record Reader and Record Writer services based on your needs. You can also remove fields by defining a schema in the Record Writer. "
     + "Supported Workday report formats are: csv, simplexml, json")
 @SideEffectFree
 @SupportsBatching
@@ -83,7 +83,7 @@ import static org.apache.nifi.processor.util.StandardValidators.URL_VALIDATOR;
     @WritesAttribute(attribute = GetWorkdayReport.GET_WORKDAY_REPORT_JAVA_EXCEPTION_MESSAGE, description = "The Java exception message raised when the processor fails"),
     @WritesAttribute(attribute = "mime.type", description = "Sets the mime.type attribute to the MIME Type specified by the Source / Record Writer"),
     @WritesAttribute(attribute = GetWorkdayReport.RECORD_COUNT, description = "The number of records in an outgoing FlowFile. This is only populated on the 'success' relationship "
-        + "when Record Reader and Writer is set.")})
+        + "when both the Record Reader and Record Writer are set.")})
 public class GetWorkdayReport extends AbstractProcessor {
 
     protected static final String STATUS_CODE = "getworkdayreport.status.code";

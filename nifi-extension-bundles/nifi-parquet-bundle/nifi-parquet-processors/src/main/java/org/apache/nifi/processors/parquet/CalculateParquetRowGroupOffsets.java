@@ -70,7 +70,7 @@ public class CalculateParquetRowGroupOffsets extends AbstractProcessor {
 
     static final PropertyDescriptor PROP_ZERO_CONTENT_OUTPUT = new PropertyDescriptor.Builder()
             .name("Zero Content Output")
-            .description("Whether to do, or do not copy the content of input FlowFile.")
+            .description("Whether to copy the content of the input FlowFile.")
             .allowableValues("true", "false")
             .defaultValue("false")
             .required(true)
@@ -78,7 +78,7 @@ public class CalculateParquetRowGroupOffsets extends AbstractProcessor {
 
     static final Relationship REL_SUCCESS = new Relationship.Builder()
             .name("success")
-            .description("FlowFiles, with special attributes that represent a chunk of the input file.")
+            .description("FlowFiles with special attributes that represent a chunk of the input file.")
             .build();
 
     private static final List<PropertyDescriptor> PROPERTY_DESCRIPTORS = List.of(

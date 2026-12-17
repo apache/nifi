@@ -69,7 +69,7 @@ import java.util.stream.Stream;
 @ReadsAttribute(
     attribute = AbstractMongoProcessor.ATTRIBUTE_MONGODB_UPDATE_MODE,
     description = "Configurable parameter for controlling update mode on a per FlowFile basis." +
-        " Acceptable values are 'one' and 'many' and controls whether a single incoming record should update a single or multiple Mongo documents."
+        " Acceptable values are 'one' and 'many' and control whether a single incoming record should update one MongoDB document or multiple MongoDB documents."
 )
 public class PutMongoRecord extends AbstractMongoProcessor {
 

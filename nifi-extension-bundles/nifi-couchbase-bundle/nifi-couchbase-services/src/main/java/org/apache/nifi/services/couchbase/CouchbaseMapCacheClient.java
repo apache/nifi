@@ -39,7 +39,7 @@ import java.util.Optional;
 @CapabilityDescription("""
         Provides the ability to communicate with a Couchbase Server cluster as a DistributedMapCacheServer.
         This can be used in order to share a Map between nodes in a NiFi cluster.
-        Couchbase Server cluster can provide a high available and persistent cache storage.""")
+        A Couchbase Server cluster can provide highly available, persistent cache storage.""")
 public class CouchbaseMapCacheClient extends AbstractCouchbaseService implements AtomicDistributedMapCacheClient<Long> {
 
     private static final List<PropertyDescriptor> PROPERTIES = List.of(
