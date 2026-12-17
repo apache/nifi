@@ -168,8 +168,9 @@ public class ConnectorAuditor extends NiFiAuditor {
         final Date actionTimestamp = new Date();
         final Collection<Action> actions = new ArrayList<>();
 
-        for (final String property : updatedValues.keySet()) {
-            final String newValue = updatedValues.get(property);
+        for (Map.Entry<String, String> entry : updatedValues.entrySet()) {
+            final String property = entry.getKey();
+            final String newValue = entry.getValue();
             final String oldValue = values.get(property);
             if (oldValue != null && newValue != null && newValue.equals(oldValue)) {
                 continue;

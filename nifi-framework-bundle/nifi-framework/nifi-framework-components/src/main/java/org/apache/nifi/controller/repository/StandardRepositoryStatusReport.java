@@ -65,16 +65,16 @@ public class StandardRepositoryStatusReport implements RepositoryStatusReport {
     @Override
     public String toString() {
         final StringBuilder strb = new StringBuilder();
-        for (final String key : this.entries.keySet()) {
-            final ProcessSessionEvent entry = this.entries.get(key);
+        for (final Map.Entry<String, ProcessSessionEvent> entry : this.entries.entrySet()) {
+            final ProcessSessionEvent processSessionEvent = entry.getValue();
             strb.append("[")
-                    .append(key).append(", ")
-                    .append(entry.getFlowFilesIn()).append(", ")
-                    .append(entry.getContentSizeIn()).append(", ")
-                    .append(entry.getFlowFilesOut()).append(", ")
-                    .append(entry.getContentSizeOut()).append(", ")
-                    .append(entry.getBytesRead()).append(", ")
-                    .append(entry.getBytesWritten()).append("]\n");
+                    .append(entry.getKey()).append(", ")
+                    .append(processSessionEvent.getFlowFilesIn()).append(", ")
+                    .append(processSessionEvent.getContentSizeIn()).append(", ")
+                    .append(processSessionEvent.getFlowFilesOut()).append(", ")
+                    .append(processSessionEvent.getContentSizeOut()).append(", ")
+                    .append(processSessionEvent.getBytesRead()).append(", ")
+                    .append(processSessionEvent.getBytesWritten()).append("]\n");
         }
         return strb.toString();
     }

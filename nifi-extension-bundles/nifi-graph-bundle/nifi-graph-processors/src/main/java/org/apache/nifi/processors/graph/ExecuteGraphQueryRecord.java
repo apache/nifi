@@ -239,9 +239,9 @@ public class ExecuteGraphQueryRecord extends  AbstractGraphExecutor {
 
                 try {
                     Map<String, Object> dynamicPropertyMap = new HashMap<>();
-                    for (String entry : dynamic.keySet()) {
-                        if (!dynamicPropertyMap.containsKey(entry)) {
-                            dynamicPropertyMap.put(entry, getRecordValue(record, dynamic.get(entry)));
+                    for (Map.Entry<String, RecordPath> entry : dynamic.entrySet()) {
+                        if (!dynamicPropertyMap.containsKey(entry.getKey())) {
+                            dynamicPropertyMap.put(entry.getKey(), getRecordValue(record, entry.getValue()));
                         }
                     }
 

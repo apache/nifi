@@ -46,13 +46,13 @@ public class MetricsService {
         final Map<String, String> metrics = new HashMap<>();
 
         Map<String, Long> longMetrics = getLongMetrics(status, appendPgId);
-        for (String key : longMetrics.keySet()) {
-            metrics.put(key, String.valueOf(longMetrics.get(key)));
+        for (Map.Entry<String, Long> entry : longMetrics.entrySet()) {
+            metrics.put(entry.getKey(), String.valueOf(entry.getValue()));
         }
 
         Map<String, Integer> integerMetrics = getIntegerMetrics(status, appendPgId);
-        for (String key : integerMetrics.keySet()) {
-            metrics.put(key, String.valueOf(integerMetrics.get(key)));
+        for (Map.Entry<String, Integer> entry: integerMetrics.entrySet()) {
+            metrics.put(entry.getKey(), String.valueOf(entry.getValue()));
         }
 
         return metrics;
@@ -94,18 +94,18 @@ public class MetricsService {
         final Map<String, String> metrics = new HashMap<>();
 
         Map<String, Integer> integerMetrics = getIntegerMetrics(virtualMachineMetrics);
-        for (String key : integerMetrics.keySet()) {
-            metrics.put(key, String.valueOf(integerMetrics.get(key)));
+        for (Map.Entry<String, Integer> entry : integerMetrics.entrySet()) {
+            metrics.put(entry.getKey(), String.valueOf(entry.getValue()));
         }
 
         Map<String, Long> longMetrics = getLongMetrics(virtualMachineMetrics);
-        for (String key : longMetrics.keySet()) {
-            metrics.put(key, String.valueOf(longMetrics.get(key)));
+        for (Map.Entry<String, Long> entry : longMetrics.entrySet()) {
+            metrics.put(entry.getKey(), String.valueOf(entry.getValue()));
         }
 
         Map<String, Double> doubleMetrics = getDoubleMetrics(virtualMachineMetrics);
-        for (String key : doubleMetrics.keySet()) {
-            metrics.put(key, String.valueOf(doubleMetrics.get(key)));
+        for (Map.Entry<String, Double> entry : doubleMetrics.entrySet()) {
+            metrics.put(entry.getKey(), String.valueOf(entry.getValue()));
         }
 
         return metrics;
@@ -216,38 +216,38 @@ public class MetricsService {
             .add(MetricNames.LOAD1MN, systemLoad);
 
         Map<String, Integer> integerMetrics = getIntegerMetrics(virtualMachineMetrics);
-        for (String key : integerMetrics.keySet()) {
-            if (!addEmptyValue(integerMetrics, key, objectBuilder, allowNullValues)) {
-                objectBuilder.add(key.replaceAll("\\.", ""), integerMetrics.get(key));
+        for (Map.Entry<String, Integer> entry: integerMetrics.entrySet()) {
+            if (!addEmptyValue(integerMetrics, entry.getKey(), objectBuilder, allowNullValues)) {
+                objectBuilder.add(entry.getKey().replaceAll("\\.", ""), entry.getValue());
             }
         }
 
         Map<String, Long> longMetrics = getLongMetrics(virtualMachineMetrics);
-        for (String key : longMetrics.keySet()) {
-            if (!addEmptyValue(longMetrics, key, objectBuilder, allowNullValues)) {
-                objectBuilder.add(key.replaceAll("\\.", ""), longMetrics.get(key));
+        for (Map.Entry<String, Long> entry : longMetrics.entrySet()) {
+            if (!addEmptyValue(longMetrics, entry.getKey(), objectBuilder, allowNullValues)) {
+                objectBuilder.add(entry.getKey().replaceAll("\\.", ""), entry.getValue());
             }
         }
 
         Map<String, Double> doubleMetrics = getDoubleMetrics(virtualMachineMetrics);
 
-        for (String key : doubleMetrics.keySet()) {
-            if (!addEmptyValue(doubleMetrics, key, objectBuilder, allowNullValues)) {
-                objectBuilder.add(key.replaceAll("\\.", ""), doubleMetrics.get(key));
+        for (Map.Entry<String, Double> entry : doubleMetrics.entrySet()) {
+            if (!addEmptyValue(doubleMetrics, entry.getKey(), objectBuilder, allowNullValues)) {
+                objectBuilder.add(entry.getKey().replaceAll("\\.", ""), entry.getValue());
             }
         }
 
         Map<String, Long> longPgMetrics = getLongMetrics(status, false);
-        for (String key : longPgMetrics.keySet()) {
-            if (!addEmptyValue(longPgMetrics, key, objectBuilder, allowNullValues)) {
-                objectBuilder.add(key, longPgMetrics.get(key));
+        for (Map.Entry<String, Long> entry : longPgMetrics.entrySet()) {
+            if (!addEmptyValue(longPgMetrics, entry.getKey(), objectBuilder, allowNullValues)) {
+                objectBuilder.add(entry.getKey(), entry.getValue());
             }
         }
 
         Map<String, Integer> integerPgMetrics = getIntegerMetrics(status, false);
-        for (String key : integerPgMetrics.keySet()) {
-            if (!addEmptyValue(integerPgMetrics, key, objectBuilder, allowNullValues)) {
-                objectBuilder.add(key, integerPgMetrics.get(key));
+        for (Map.Entry<String, Integer> entry : integerPgMetrics.entrySet()) {
+            if (!addEmptyValue(integerPgMetrics, entry.getKey(), objectBuilder, allowNullValues)) {
+                objectBuilder.add(entry.getKey(), entry.getValue());
             }
         }
 
