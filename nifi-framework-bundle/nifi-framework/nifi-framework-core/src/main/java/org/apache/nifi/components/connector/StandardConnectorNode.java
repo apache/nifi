@@ -1925,44 +1925,63 @@ public class StandardConnectorNode implements ConnectorNode, GroupedComponent {
      * version rejoin their connections and are drained before the current flow replaces it. When the flow cannot be installed, the
      * Connector cannot start, and the saved bundle is kept in the snapshot so that the next restart tries again.
      *
+     * The persisted Active configuration is loaded only when the flow is installed or cannot be obtained. When the Connector supplies no
+     * pre-upgrade flow, the Active and Working configurations are left unchanged for the subsequent inheritConfiguration.
+     *
      * @param persistedActiveConfiguration the Active configuration as the saved version persisted it, before migration
      * @return false when the Connector supplies no pre-upgrade flow, true otherwise
      */
     private boolean restorePreUpgradeFlow(final Bundle savedBundle, final List<VersionedConfigurationStep> persistedActiveConfiguration,
             final List<VersionedConfigurationStep> activeConfiguration, final List<VersionedConfigurationStep> workingConfiguration) throws FlowUpdateException {
 
+        MutableConnectorConfigurationContext preUpgradeConfiguration = null;
+        final Optional<VersionedExternalFlow> preUpgradeFlow;
+        try (final NarCloseable ignored = NarCloseable.withComponentNarLoader(extensionManager, getConnector().getClass(), getIdentifier())) {
+            preUpgradeConfiguration = createPreUpgradeConfigurationContext(persistedActiveConfiguration);
+            preUpgradeFlow = getConnector().getPreUpgradeFlow(new PreUpgradeFlowContext(activeFlowContext, savedBundle, preUpgradeConfiguration));
+        } catch (final Exception e) {
+            loadActiveConfigurationWithoutRebuildingFlow(activeConfiguration);
+            final MutableConnectorConfigurationContext failedConfiguration = preUpgradeConfiguration == null ? activeFlowContext.getConfigurationContext() : preUpgradeConfiguration;
+            return completePreUpgradeFlowRestore(createFailedPreUpgradeFlowSnapshot(savedBundle, failedConfiguration, e), workingConfiguration);
+        }
+
+        if (preUpgradeFlow == null || preUpgradeFlow.isEmpty()) {
+            logger.info("{} has no persisted managed flow and was saved by version {}, and the Connector supplies no pre-upgrade flow; the flow is rebuilt from version {}, "
+                    + "so FlowFiles queued on connections that version {} removed are not restored to a queue", this, savedBundle.getVersion(), bundleCoordinate.getVersion(),
+                    bundleCoordinate.getVersion());
+            return false;
+        }
+
         loadActiveConfigurationWithoutRebuildingFlow(activeConfiguration);
 
         ConnectorFlowSnapshot snapshot;
-        MutableConnectorConfigurationContext preUpgradeConfiguration = null;
         try {
-            final Optional<VersionedExternalFlow> preUpgradeFlow;
-            try (final NarCloseable ignored = NarCloseable.withComponentNarLoader(extensionManager, getConnector().getClass(), getIdentifier())) {
-                preUpgradeConfiguration = createPreUpgradeConfigurationContext(persistedActiveConfiguration);
-                preUpgradeFlow = getConnector().getPreUpgradeFlow(new PreUpgradeFlowContext(activeFlowContext, savedBundle, preUpgradeConfiguration));
-            }
-
-            if (preUpgradeFlow == null || preUpgradeFlow.isEmpty()) {
-                logger.info("{} has no persisted managed flow and was saved by version {}, and the Connector supplies no pre-upgrade flow; the flow is rebuilt from version {}, "
-                        + "so FlowFiles queued on connections that version {} removed are not restored to a queue", this, savedBundle.getVersion(), bundleCoordinate.getVersion(),
-                        bundleCoordinate.getVersion());
-                return false;
-            }
-
             logger.info("{} has no persisted managed flow and was saved by version {}; installing the pre-upgrade flow supplied by the Connector", this, savedBundle.getVersion());
             initializationContext.updateFlow(activeFlowContext, preUpgradeFlow.get(), BundleCompatibility.RESOLVE_BUNDLE);
             snapshot = snapshotMapper.capture(activeFlowContext, savedBundle, initializationContext.getSecretsManager());
         } catch (final Exception e) {
-            logger.error("{} failed to install the pre-upgrade flow for saved version {}; the Connector cannot start until NiFi is restarted and the flow is installed",
-                    this, savedBundle.getVersion(), e);
-            markManagedFlowRestoreFailed();
-            // The snapshot keeps the properties that only the pre-upgrade flow needs, so that a flow save before the next restart does not
-            // drop them from the persisted Active configuration that the next attempt migrates
-            final MutableConnectorConfigurationContext failedConfiguration = preUpgradeConfiguration == null
-                    ? activeFlowContext.getConfigurationContext() : preUpgradeConfiguration;
-            snapshot = new ConnectorFlowSnapshot(null, null, Map.of(), savedBundle, failedConfiguration.toConnectorConfiguration());
+            snapshot = createFailedPreUpgradeFlowSnapshot(savedBundle, preUpgradeConfiguration, e);
         }
 
+        return completePreUpgradeFlowRestore(snapshot, workingConfiguration);
+    }
+
+    /**
+     * Marks the pre-upgrade flow restore as failed and creates a snapshot that keeps the saved bundle, so that the next restart tries again.
+     *
+     * @param configuration the configuration kept in the snapshot. The pre-upgrade configuration is used when it exists, because it keeps the
+     *                      properties that only the pre-upgrade flow needs, so a flow save before the next restart does not drop them from
+     *                      the persisted Active configuration that the next attempt migrates.
+     */
+    private ConnectorFlowSnapshot createFailedPreUpgradeFlowSnapshot(final Bundle savedBundle, final MutableConnectorConfigurationContext configuration,
+            final Exception failure) {
+        logger.error("{} failed to install the pre-upgrade flow for saved version {}; the Connector cannot start until NiFi is restarted and the flow is installed",
+                this, savedBundle.getVersion(), failure);
+        markManagedFlowRestoreFailed();
+        return new ConnectorFlowSnapshot(null, null, Map.of(), savedBundle, configuration.toConnectorConfiguration());
+    }
+
+    private boolean completePreUpgradeFlowRestore(final ConnectorFlowSnapshot snapshot, final List<VersionedConfigurationStep> workingConfiguration) throws FlowUpdateException {
         try {
             loadWorkingConfigurationWithoutRebuildingFlow(workingConfiguration);
         } finally {
