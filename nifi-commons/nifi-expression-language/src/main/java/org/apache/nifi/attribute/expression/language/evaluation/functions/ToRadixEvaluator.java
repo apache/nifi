@@ -22,8 +22,6 @@ import org.apache.nifi.attribute.expression.language.evaluation.QueryResult;
 import org.apache.nifi.attribute.expression.language.evaluation.StringEvaluator;
 import org.apache.nifi.attribute.expression.language.evaluation.StringQueryResult;
 
-import java.util.Arrays;
-
 public class ToRadixEvaluator extends StringEvaluator {
 
     private final Evaluator<Long> numberEvaluator;
@@ -58,9 +56,9 @@ public class ToRadixEvaluator extends StringEvaluator {
             if (minimumWidth != null) {
                 final int paddingWidth = minimumWidth.intValue() - stringValue.length();
                 if (paddingWidth > 0) {
-                    final char[] padChars = new char[paddingWidth];
-                    Arrays.fill(padChars, '0');
-                    stringValue = String.valueOf(padChars) + stringValue;
+                    // Place padding after the minus sign so that negative numbers remain valid
+                    final int signLength = result < 0 ? 1 : 0;
+                    stringValue = stringValue.substring(0, signLength) + "0".repeat(paddingWidth) + stringValue.substring(signLength);
                 }
             }
         }
