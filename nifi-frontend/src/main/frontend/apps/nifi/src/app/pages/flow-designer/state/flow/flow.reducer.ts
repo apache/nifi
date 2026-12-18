@@ -593,7 +593,7 @@ export const flowReducer = createReducer(
     ),
     on(runOnceSuccess, (state, { response }) => {
         return produce(state, (draftState) => {
-            const collection: any[] | null = getComponentCollection(draftState, ComponentType.Processor);
+            const collection: any[] | null = getComponentCollection(draftState, response.type);
 
             if (collection) {
                 const componentIndex: number = collection.findIndex((f: any) => response.component.id === f.id);

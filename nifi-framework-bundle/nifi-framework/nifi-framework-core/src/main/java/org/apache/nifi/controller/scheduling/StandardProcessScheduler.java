@@ -722,6 +722,42 @@ public final class StandardProcessScheduler implements ProcessScheduler {
     }
 
     @Override
+    public synchronized Future<Void> runPortOnce(final Port port, final Callable<Future<Void>> stopCallback) {
+        if (!port.isValid()) {
+            throw new IllegalStateException("Port " + port.getIdentifier() + " is not in a valid state");
+        }
+        if (port.getScheduledState() == ScheduledState.DISABLED) {
+            throw new IllegalStateException(port.getIdentifier() + " is disabled, so it cannot be run once");
+        }
+        if (port.getProcessGroup().resolveExecutionEngine() == ExecutionEngine.STATELESS) {
+            throw new IllegalStateException("Port " + port.getIdentifier() + " cannot be run once because its Process Group is configured to run in Stateless mode");
+        }
+
+        final LifecycleState lifecycleState = getLifecycleState(requireNonNull(port), true, false);
+        if (lifecycleState.isScheduled()) {
+            throw new IllegalStateException("Port " + port.getIdentifier() + " cannot be run once because it is already scheduled to run");
+        }
+
+        final int activeThreads = lifecycleState.getActiveThreadCount();
+        if (activeThreads > 0) {
+            throw new IllegalStateException("Port cannot be run once until its last " + activeThreads + " threads finish");
+        }
+
+        LOG.info("Running once {}", port);
+        port.onSchedulingRunOnce();
+        lifecycleState.clearTerminationFlag();
+
+        try {
+            getSchedulingAgent(port).scheduleOnce(port, lifecycleState, stopCallback);
+        } catch (final RuntimeException e) {
+            port.shutdown();
+            throw e;
+        }
+
+        return CompletableFuture.completedFuture(null);
+    }
+
+    @Override
     public void startFunnel(final Funnel funnel) {
         startConnectable(funnel);
         funnel.setScheduledState(ScheduledState.RUNNING);

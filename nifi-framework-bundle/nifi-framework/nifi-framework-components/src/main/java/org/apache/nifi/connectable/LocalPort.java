@@ -20,6 +20,7 @@ import org.apache.nifi.components.PortFunction;
 import org.apache.nifi.components.ValidationResult;
 import org.apache.nifi.controller.AbstractPort;
 import org.apache.nifi.controller.ProcessScheduler;
+import org.apache.nifi.controller.ScheduledState;
 import org.apache.nifi.flow.ExecutionEngine;
 import org.apache.nifi.flowfile.FlowFile;
 import org.apache.nifi.groups.DataValve;
@@ -267,7 +268,7 @@ public class LocalPort extends AbstractPort {
             Set<Relationship> available = context.getAvailableRelationships();
             int iterations = 0;
             while (!available.isEmpty()) {
-                final List<FlowFile> flowFiles = session.get(1000);
+                final List<FlowFile> flowFiles = getScheduledState().equals(ScheduledState.RUN_ONCE) ? session.get(1) : session.get(1000);
                 if (flowFiles.isEmpty()) {
                     break;
                 }

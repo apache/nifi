@@ -446,6 +446,13 @@ public abstract class AbstractPort implements Port {
     }
 
     @Override
+    public void onSchedulingRunOnce() {
+        flowFileActivity.reset();
+        scheduledState.set(ScheduledState.RUN_ONCE);
+        logger.info("{} running once", this);
+    }
+
+    @Override
     public void disable() {
         final boolean updated = scheduledState.compareAndSet(ScheduledState.STOPPED, ScheduledState.DISABLED);
         if (!updated) {
@@ -464,7 +471,8 @@ public abstract class AbstractPort implements Port {
 
     @Override
     public boolean isRunning() {
-        return getScheduledState().equals(ScheduledState.RUNNING) || processScheduler.getActiveThreadCount(this) > 0;
+        final ScheduledState state = getScheduledState();
+        return state == ScheduledState.RUNNING || state == ScheduledState.RUN_ONCE || processScheduler.getActiveThreadCount(this) > 0;
     }
 
     @Override
@@ -589,6 +597,8 @@ public abstract class AbstractPort implements Port {
                     throw new IllegalStateException(this.getIdentifier() + " cannot be started because it is disabled");
                 case RUNNING:
                     throw new IllegalStateException(this.getIdentifier() + " cannot be started because it is already running");
+                case RUN_ONCE:
+                    throw new IllegalStateException(this.getIdentifier() + " cannot be started because it is currently running once");
                 case STOPPED:
                     break;
             }
