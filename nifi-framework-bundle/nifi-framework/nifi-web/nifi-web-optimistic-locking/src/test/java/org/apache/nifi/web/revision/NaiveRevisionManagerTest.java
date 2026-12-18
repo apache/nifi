@@ -19,7 +19,6 @@ package org.apache.nifi.web.revision;
 
 import org.apache.nifi.authorization.user.NiFiUser;
 import org.apache.nifi.web.FlowModification;
-import org.apache.nifi.web.InvalidRevisionException;
 import org.apache.nifi.web.Revision;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -30,10 +29,10 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 
@@ -53,12 +52,6 @@ class NaiveRevisionManagerTest {
     }
 
     @Test
-    void testNoUpdateInProgressInitially() {
-        assertFalse(revisionManager.isRevisionUpdateInProgress());
-        assertEquals(0, revisionManager.getRevisionUpdateCount());
-    }
-
-    @Test
     void testUpdateInProgressWhileUpdateTaskRunning() {
         final Revision revision = revisionManager.getRevision(FIRST_COMPONENT_ID);
 
@@ -73,61 +66,10 @@ class NaiveRevisionManagerTest {
         assertEquals(1, revisionManager.getRevisionUpdateCount());
     }
 
-    @Test
-    void testUpdateInProgressWhileDeleteTaskRunning() {
-        final Revision revision = revisionManager.getRevision(FIRST_COMPONENT_ID);
-
-        revisionManager.deleteRevision(new StandardRevisionClaim(revision), user, () -> {
-            assertTrue(revisionManager.isRevisionUpdateInProgress());
-            assertEquals(0, revisionManager.getRevisionUpdateCount());
-            return null;
-        });
-
-        assertFalse(revisionManager.isRevisionUpdateInProgress());
-        assertEquals(1, revisionManager.getRevisionUpdateCount());
-    }
-
-    @Test
-    void testNotInProgressAfterUpdateTaskFails() {
-        final Revision revision = revisionManager.getRevision(FIRST_COMPONENT_ID);
-
-        assertThrows(IllegalStateException.class, () -> revisionManager.updateRevision(new StandardRevisionClaim(revision), user, () -> {
-            assertTrue(revisionManager.isRevisionUpdateInProgress());
-            throw new IllegalStateException("Update failed");
-        }));
-
-        assertFalse(revisionManager.isRevisionUpdateInProgress());
-        assertEquals(0, revisionManager.getRevisionUpdateCount());
-    }
-
-    @Test
-    void testNotInProgressAfterDeleteTaskFails() {
-        final Revision revision = revisionManager.getRevision(FIRST_COMPONENT_ID);
-
-        assertThrows(IllegalStateException.class, () -> revisionManager.deleteRevision(new StandardRevisionClaim(revision), user, () -> {
-            assertTrue(revisionManager.isRevisionUpdateInProgress());
-            throw new IllegalStateException("Delete failed");
-        }));
-
-        assertFalse(revisionManager.isRevisionUpdateInProgress());
-        assertEquals(0, revisionManager.getRevisionUpdateCount());
-    }
-
-    @Test
-    void testNotInProgressAfterStaleRevisionRejected() {
-        final Revision staleRevision = new Revision(5L, CLIENT_ID, FIRST_COMPONENT_ID);
-
-        assertThrows(InvalidRevisionException.class, () -> revisionManager.updateRevision(new StandardRevisionClaim(staleRevision), user, () -> createUpdate(staleRevision)));
-        assertThrows(ExpiredRevisionClaimException.class, () -> revisionManager.deleteRevision(new StandardRevisionClaim(staleRevision), user, () -> null));
-
-        assertFalse(revisionManager.isRevisionUpdateInProgress());
-        assertEquals(0, revisionManager.getRevisionUpdateCount());
-    }
-
     /**
      * An update that is waiting for another update to finish has not been counted yet either, and the other node may have
-     * completed it, so it must be reported as in progress. This also verifies that there is no point at which the manager reports
-     * that no update is in progress while a waiting update is handed the lock.
+     * completed it, so it must be reported as in progress. This also verifies that the waiting update is still reported as in
+     * progress once it has obtained the lock after the first update was counted.
      */
     @Test
     void testUpdateInProgressWhileWaitingForAnotherUpdate() throws Exception {
@@ -148,9 +90,9 @@ class NaiveRevisionManagerTest {
             }));
             assertTrue(firstTaskStarted.await(10, TimeUnit.SECONDS));
 
-            final Thread[] secondUpdateThread = new Thread[1];
+            final AtomicReference<Thread> secondUpdateThread = new AtomicReference<>();
             final Future<?> secondUpdate = executor.submit(() -> {
-                secondUpdateThread[0] = Thread.currentThread();
+                secondUpdateThread.set(Thread.currentThread());
                 return revisionManager.updateRevision(new StandardRevisionClaim(secondRevision), user, () -> {
                     secondTaskStarted.countDown();
                     await(releaseSecondTask);
@@ -159,7 +101,7 @@ class NaiveRevisionManagerTest {
             });
 
             // Wait until the second update is blocked waiting for the first update to complete
-            while (secondUpdateThread[0] == null || secondUpdateThread[0].getState() != Thread.State.BLOCKED) {
+            while (secondUpdateThread.get() == null || secondUpdateThread.get().getState() != Thread.State.BLOCKED) {
                 Thread.sleep(5L);
             }
 

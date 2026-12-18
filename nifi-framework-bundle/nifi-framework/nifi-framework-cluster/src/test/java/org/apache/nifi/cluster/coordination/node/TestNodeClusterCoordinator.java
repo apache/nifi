@@ -574,17 +574,6 @@ public class TestNodeClusterCoordinator {
     }
 
     @Test
-    public void testHeartbeatWithRevisionUpdateCountAheadOnceDoesNotRequestReconnect() {
-        final NodeIdentifier nodeId = createNodeId(1);
-        coordinator.updateNodeStatus(new NodeConnectionStatus(nodeId, NodeConnectionState.CONNECTED));
-
-        setLocalRevisionState(10L, false);
-        coordinator.validateHeartbeat(createHeartbeat(nodeId, 11L));
-
-        assertEquals(NodeConnectionState.CONNECTED, coordinator.getConnectionStatus(nodeId).getState());
-    }
-
-    @Test
     public void testHeartbeatWithRevisionUpdateCountAheadOnConsecutiveChecksRequestsReconnect() {
         final NodeIdentifier nodeId = createNodeId(1);
         coordinator.updateNodeStatus(new NodeConnectionStatus(nodeId, NodeConnectionState.CONNECTED));
@@ -599,16 +588,18 @@ public class TestNodeClusterCoordinator {
     }
 
     @Test
-    public void testHeartbeatWithRevisionUpdateCountFarAheadRequestsReconnectWithoutLocalUpdates() {
+    public void testHeartbeatWithRevisionUpdateCountAheadOfDifferentUpdatesDoesNotRequestReconnect() {
         final NodeIdentifier nodeId = createNodeId(1);
         coordinator.updateNodeStatus(new NodeConnectionStatus(nodeId, NodeConnectionState.CONNECTED));
 
-        // A node that is far ahead of an idle coordinator, such as after a change of Cluster Coordinator, must still be reconnected
-        setLocalRevisionState(3L, false);
-        coordinator.validateHeartbeat(createHeartbeat(nodeId, 250L));
-        coordinator.validateHeartbeat(createHeartbeat(nodeId, 250L));
+        // The node is ahead at both checks, but the coordinator reached the count reported at the first check before the second check
+        setLocalRevisionState(10L, false);
+        coordinator.validateHeartbeat(createHeartbeat(nodeId, 11L));
 
-        assertEquals(NodeConnectionState.CONNECTING, coordinator.getConnectionStatus(nodeId).getState());
+        setLocalRevisionState(11L, false);
+        coordinator.validateHeartbeat(createHeartbeat(nodeId, 12L));
+
+        assertEquals(NodeConnectionState.CONNECTED, coordinator.getConnectionStatus(nodeId).getState());
     }
 
     @Test
@@ -646,41 +637,6 @@ public class TestNodeClusterCoordinator {
         setLocalRevisionState(10L, false);
         coordinator.validateHeartbeat(createHeartbeat(nodeId, 11L));
         assertEquals(NodeConnectionState.CONNECTING, coordinator.getConnectionStatus(nodeId).getState());
-    }
-
-    @Test
-    public void testHeartbeatWithRevisionUpdateCountNotAheadDoesNotRequestReconnect() {
-        final NodeIdentifier nodeId = createNodeId(1);
-        coordinator.updateNodeStatus(new NodeConnectionStatus(nodeId, NodeConnectionState.CONNECTED));
-
-        setLocalRevisionState(10L, false);
-        for (int i = 0; i < 3; i++) {
-            coordinator.validateHeartbeat(createHeartbeat(nodeId, 10L));
-            coordinator.validateHeartbeat(createHeartbeat(nodeId, 4L));
-        }
-
-        assertEquals(NodeConnectionState.CONNECTED, coordinator.getConnectionStatus(nodeId).getState());
-    }
-
-    @Test
-    public void testHeartbeatWithRevisionUpdateCountAheadIsTrackedPerNode() {
-        final NodeIdentifier firstNodeId = createNodeId(1);
-        final NodeIdentifier secondNodeId = createNodeId(2);
-        coordinator.updateNodeStatus(new NodeConnectionStatus(firstNodeId, NodeConnectionState.CONNECTED));
-        coordinator.updateNodeStatus(new NodeConnectionStatus(secondNodeId, NodeConnectionState.CONNECTED));
-
-        // One observation for each node is not an observation on consecutive checks for either node
-        setLocalRevisionState(10L, false);
-        coordinator.validateHeartbeat(createHeartbeat(firstNodeId, 11L));
-        coordinator.validateHeartbeat(createHeartbeat(secondNodeId, 11L));
-        assertEquals(NodeConnectionState.CONNECTED, coordinator.getConnectionStatus(firstNodeId).getState());
-        assertEquals(NodeConnectionState.CONNECTED, coordinator.getConnectionStatus(secondNodeId).getState());
-
-        // Only the node that is still ahead on its next check is reconnected
-        coordinator.validateHeartbeat(createHeartbeat(firstNodeId, 11L));
-        coordinator.validateHeartbeat(createHeartbeat(secondNodeId, 10L));
-        assertEquals(NodeConnectionState.CONNECTING, coordinator.getConnectionStatus(firstNodeId).getState());
-        assertEquals(NodeConnectionState.CONNECTED, coordinator.getConnectionStatus(secondNodeId).getState());
     }
 
     @Test

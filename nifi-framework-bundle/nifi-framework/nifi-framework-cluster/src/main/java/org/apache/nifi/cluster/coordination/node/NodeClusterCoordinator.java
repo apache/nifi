@@ -130,8 +130,9 @@ public class NodeClusterCoordinator implements ClusterCoordinator, ProtocolHandl
     private final ConcurrentMap<String, CircularFifoQueue<NodeEvent>> nodeEvents = new ConcurrentHashMap<>(); //NOPMD
     private final ConcurrentMap<String, Thread> pendingDisconnections = new ConcurrentHashMap<>();
 
-    // Identifiers of nodes that were found to be ahead of the local Revision Update Count at the previous heartbeat check, when no revision update was in progress
-    private final Set<String> nodesAheadOfLocalRevisionUpdateCount = ConcurrentHashMap.newKeySet();
+    // For each node found to be ahead of the local Revision Update Count when no revision update was in progress, the Revision Update Count that the node reported.
+    // The node is asked to reconnect only if a later check finds the local Revision Update Count still below this recorded count.
+    private final ConcurrentMap<String, Long> nodeRevisionUpdateCountsAhead = new ConcurrentHashMap<>();
 
     private final List<ClusterTopologyEventListener> eventListeners = new CopyOnWriteArrayList<>();
 
@@ -342,7 +343,7 @@ public class NodeClusterCoordinator implements ClusterCoordinator, ProtocolHandl
     private NodeConnectionStatus removeNode(final NodeIdentifier nodeId) {
         final NodeConnectionStatus status = nodeStatuses.remove(nodeId.getId());
         nodeEvents.remove(nodeId.getId());
-        nodesAheadOfLocalRevisionUpdateCount.remove(nodeId.getId());
+        nodeRevisionUpdateCountsAhead.remove(nodeId.getId());
         if (status != null) {
             onNodeRemoved(nodeId);
         }
@@ -408,7 +409,7 @@ public class NodeClusterCoordinator implements ClusterCoordinator, ProtocolHandl
 
         if (evictedStatus == null || evictedStatus.getState() != updatedStatus.getState()) {
             // Any earlier observation about the node's Revision Update Count applied to its previous state
-            nodesAheadOfLocalRevisionUpdateCount.remove(nodeId.getId());
+            nodeRevisionUpdateCountsAhead.remove(nodeId.getId());
         }
 
         return evictedStatus;
@@ -1090,25 +1091,28 @@ public class NodeClusterCoordinator implements ClusterCoordinator, ProtocolHandl
         final long nodeUpdateCount = heartbeat.getRevisionUpdateCount();
 
         if (nodeUpdateCount <= localUpdateCount) {
-            nodesAheadOfLocalRevisionUpdateCount.remove(nodeId.getId());
+            nodeRevisionUpdateCountsAhead.remove(nodeId.getId());
             return;
         }
 
         // The Revision Update Count is incremented only after an update completes, and cluster-wide updates are performed on all nodes at about the same time.
         // A node that finishes an update first reports a count that is larger than ours until we finish the same update. So a larger count is not a problem
-        // by itself if we are still performing an update, or if it has not persisted since the previous heartbeat check.
+        // by itself if we are still performing an update, or if we reach the node's count by the next heartbeat check.
         if (updateInProgress) {
             logger.debug("Node {} has a Revision Update Count of {} but local value is {}. Not validating because a revision update is in progress", nodeId, nodeUpdateCount, localUpdateCount);
             return;
         }
 
-        if (nodesAheadOfLocalRevisionUpdateCount.add(nodeId.getId())) {
-            logger.debug("Node {} has a Revision Update Count of {} but local value is {}. Will request that the node reconnect if this is still the case at the next heartbeat check",
-                nodeId, nodeUpdateCount, localUpdateCount);
+        // A node that keeps applying updates reports a larger count at each check, and the local value may be behind by a different update each time.
+        // So the node is asked to reconnect only if the local value has not reached the count that the node reported at the previous check.
+        final Long previousNodeUpdateCount = nodeRevisionUpdateCountsAhead.put(nodeId.getId(), nodeUpdateCount);
+        if (previousNodeUpdateCount == null || localUpdateCount >= previousNodeUpdateCount) {
+            logger.debug("Node {} has a Revision Update Count of {} but local value is {}. Will request that the node reconnect if the local value has not reached {} by the next heartbeat check",
+                nodeId, nodeUpdateCount, localUpdateCount, nodeUpdateCount);
             return;
         }
 
-        nodesAheadOfLocalRevisionUpdateCount.remove(nodeId.getId());
+        nodeRevisionUpdateCountsAhead.remove(nodeId.getId());
 
         // If the node's Revision Update Count is larger than ours and no update is in progress, it indicates that the node has the incorrect set of Revisions.
         // This can happen, for instance, if the node connects to the cluster at the same time that a new node is joining and becoming the Cluster Coordinator.

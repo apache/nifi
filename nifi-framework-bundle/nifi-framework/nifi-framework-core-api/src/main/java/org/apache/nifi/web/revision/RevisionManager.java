@@ -120,7 +120,5 @@ public interface RevisionManager {
      *
      * @return <code>true</code> if at least one revision update or delete is in progress, <code>false</code> otherwise
      */
-    default boolean isRevisionUpdateInProgress() {
-        return false;
-    }
+    boolean isRevisionUpdateInProgress();
 }
