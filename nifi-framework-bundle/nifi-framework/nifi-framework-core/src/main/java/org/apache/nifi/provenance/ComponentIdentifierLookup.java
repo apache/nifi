@@ -19,7 +19,7 @@ package org.apache.nifi.provenance;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.nifi.connectable.Connection;
 import org.apache.nifi.controller.FlowController;
-import org.apache.nifi.groups.ProcessGroup;
+import org.apache.nifi.controller.flow.FlowManager;
 import org.apache.nifi.nar.ExtensionDefinition;
 import org.apache.nifi.processor.Processor;
 
@@ -34,14 +34,26 @@ public class ComponentIdentifierLookup implements IdentifierLookup {
         this.flowController = flowController;
     }
 
+    /**
+     * Returns the identifiers of the Processors and Ports in the flow.
+     *
+     * <p>
+     * This method is called by the Provenance Repository while it holds its own internal locks (when it rolls over to a new Event File and writes the file header).
+     * It must therefore never acquire a Process Group lock: a thread that holds a Process Group write lock (for example, while adding a Connection) may
+     * itself be blocked on a thread that is waiting on the Provenance Repository, and acquiring a Process Group lock here would then result in a deadlock
+     * that stops all Processors. For that reason, the identifiers are obtained from the FlowManager's lock-free component registries instead of by traversing the Process Groups.
+     * </p>
+     *
+     * @return the identifiers of all Processors, Input Ports, and Output Ports
+     */
     @Override
     public List<String> getComponentIdentifiers() {
-        final ProcessGroup rootGroup = flowController.getFlowManager().getRootGroup();
+        final FlowManager flowManager = flowController.getFlowManager();
 
         final List<String> componentIds = new ArrayList<>();
-        rootGroup.findAllProcessors().forEach(proc -> componentIds.add(proc.getIdentifier()));
-        rootGroup.getInputPorts().forEach(port -> componentIds.add(port.getIdentifier()));
-        rootGroup.getOutputPorts().forEach(port -> componentIds.add(port.getIdentifier()));
+        flowManager.findAllProcessors(processor -> true).forEach(proc -> componentIds.add(proc.getIdentifier()));
+        flowManager.findAllInputPorts().forEach(port -> componentIds.add(port.getIdentifier()));
+        flowManager.findAllOutputPorts().forEach(port -> componentIds.add(port.getIdentifier()));
 
         return componentIds;
     }
