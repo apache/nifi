@@ -48,6 +48,8 @@ public interface ConnectorDAO {
 
     ConnectorNode createConnector(String type, String id, BundleCoordinate bundleCoordinate, boolean firstTimeAdded, boolean registerLogObserver);
 
+    void verifyUpdateConnector(ConnectorDTO connectorDTO);
+
     void updateConnector(ConnectorDTO connectorDTO);
 
     void verifyDelete(String id);

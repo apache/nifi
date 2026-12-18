@@ -80,7 +80,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -1520,7 +1519,7 @@ public class TestStandardConnectorRepository {
     }
 
     @ParameterizedTest
-    @EnumSource(value = ConnectorState.class, names = {"PREPARING_FOR_UPDATE", "UPDATING"})
+    @EnumSource(value = ConnectorState.class, names = {"PREPARING_FOR_UPDATE", "UPDATING", "DRAINING"})
     public void testApplyUpdateWhileUpdateInProgressThrowsBeforeProviderConsultation(final ConnectorState inProgressState) {
         final ConnectorConfigurationProvider provider = mock(ConnectorConfigurationProvider.class);
         final StandardConnectorRepository repository = createRepositoryWithProvider(provider);
@@ -1728,27 +1727,6 @@ public class TestStandardConnectorRepository {
     }
 
     @Test
-    public void testApplyUpdateWhileDrainingThrowsBeforeProviderConsultation() {
-        final ConnectorConfigurationProvider provider = mock(ConnectorConfigurationProvider.class);
-        final StandardConnectorRepository repository = createRepositoryWithProvider(provider);
-
-        // A drain the user requested is not a pending upgrade, so only the DRAINING state refuses the update.
-        final ConnectorNode connector = mock(ConnectorNode.class);
-        when(connector.getIdentifier()).thenReturn("connector-1");
-        when(connector.getCurrentState()).thenReturn(ConnectorState.DRAINING);
-        when(connector.isPendingFlowEvolution()).thenReturn(false);
-        repository.restoreConnector(connector);
-
-        final IllegalStateException verifyException = assertThrows(IllegalStateException.class, () -> repository.verifyApplyUpdate(connector));
-        assertTrue(verifyException.getMessage().contains("draining"), verifyException.getMessage());
-        assertThrows(IllegalStateException.class, () -> repository.applyUpdate(connector, mock(ConnectorUpdateContext.class)));
-
-        verify(provider, never()).shouldApplyUpdate(anyString());
-        verify(provider, never()).syncAssets(anyString());
-        verify(connector, never()).transitionStateForUpdating();
-    }
-
-    @Test
     public void testApplyUpdateSyncsFromProviderBeforeChangingState() throws FlowUpdateException {
         final ConnectorConfigurationProvider provider = mock(ConnectorConfigurationProvider.class);
         final StandardConnectorRepository repository = createRepositoryWithProvider(provider);
@@ -1799,12 +1777,15 @@ public class TestStandardConnectorRepository {
 
         assertThrows(IllegalStateException.class, () -> repository.verifyConfigureConnector(connector));
         assertThrows(IllegalStateException.class, () -> repository.verifyDiscardWorkingConfiguration(connector));
+        assertThrows(IllegalStateException.class, () -> repository.verifyStoreAsset(connector));
+        assertThrows(IllegalStateException.class, () -> repository.updateConnector(connector, "New Name"));
 
         releaseProvider.countDown();
         apply.get(5, TimeUnit.SECONDS);
 
-        assertDoesNotThrow(() -> repository.verifyConfigureConnector(connector));
-        assertDoesNotThrow(() -> repository.verifyDiscardWorkingConfiguration(connector));
+        repository.verifyConfigureConnector(connector);
+        repository.verifyDiscardWorkingConfiguration(connector);
+        repository.verifyStoreAsset(connector);
     }
 
     @ParameterizedTest
@@ -1874,6 +1855,57 @@ public class TestStandardConnectorRepository {
     }
 
     @ParameterizedTest
+    @EnumSource(value = ConnectorState.class, names = {"PREPARING_FOR_UPDATE", "UPDATING", "DRAINING"})
+    public void testUpdateConnectorWhileUpdatingOrDrainingThrows(final ConnectorState state) {
+        final ConnectorConfigurationProvider provider = mock(ConnectorConfigurationProvider.class);
+        final StandardConnectorRepository repository = createRepositoryWithProvider(provider);
+
+        final ConnectorNode connector = createConnectorNodeWithEmptyWorkingConfig("connector-1", "Old Name");
+        repository.addConnector(connector);
+        when(connector.getCurrentState()).thenReturn(state);
+
+        assertThrows(IllegalStateException.class, () -> repository.updateConnector(connector, "New Name"));
+
+        verify(provider, never()).save(anyString(), any(ConnectorWorkingConfiguration.class));
+        verify(connector, never()).setName(anyString());
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = ConnectorState.class, names = {"PREPARING_FOR_UPDATE", "UPDATING", "DRAINING"})
+    public void testStoreAssetWhileUpdatingOrDrainingThrows(final ConnectorState state) throws IOException {
+        final ConnectorConfigurationProvider provider = mock(ConnectorConfigurationProvider.class);
+        final AssetManager assetManager = mock(AssetManager.class);
+        final StandardConnectorRepository repository = createRepositoryWithProviderAndAssetManager(provider, assetManager);
+
+        final ConnectorNode connector = createConnectorNodeWithEmptyWorkingConfig("connector-1", "Test Connector");
+        repository.addConnector(connector);
+        when(connector.getCurrentState()).thenReturn(state);
+
+        final InputStream content = new ByteArrayInputStream("test-content".getBytes());
+        assertThrows(IllegalStateException.class, () -> repository.storeAsset("connector-1", "nifi-uuid-1", "driver.jar", content));
+
+        verify(provider, never()).storeAsset(anyString(), anyString(), anyString(), any(InputStream.class));
+        verify(assetManager, never()).saveAsset(any(), any(), any(), any());
+    }
+
+    @Test
+    public void testStoreAssetWhileTroubleshooting() throws IOException {
+        final ConnectorConfigurationProvider provider = mock(ConnectorConfigurationProvider.class);
+        final AssetManager assetManager = mock(AssetManager.class);
+        final StandardConnectorRepository repository = createRepositoryWithProviderAndAssetManager(provider, assetManager);
+
+        final ConnectorNode connector = createConnectorNodeWithEmptyWorkingConfig("connector-1", "Test Connector");
+        repository.addConnector(connector);
+        when(connector.getCurrentState()).thenReturn(ConnectorState.TROUBLESHOOTING);
+        when(assetManager.getAsset("nifi-uuid-1")).thenReturn(Optional.of(mock(Asset.class)));
+
+        final InputStream content = new ByteArrayInputStream("test-content".getBytes());
+        assertNotNull(repository.storeAsset("connector-1", "nifi-uuid-1", "driver.jar", content));
+
+        verify(provider).storeAsset(eq("connector-1"), eq("nifi-uuid-1"), eq("driver.jar"), any(InputStream.class));
+    }
+
+    @ParameterizedTest
     @EnumSource(value = ConnectorState.class, names = {"STOPPED", "RUNNING", "UPDATED"})
     public void testVerifyConfigurationChangesAllowedWhileStable(final ConnectorState state) {
         final StandardConnectorRepository repository = new StandardConnectorRepository();
@@ -1881,9 +1913,10 @@ public class TestStandardConnectorRepository {
         when(connector.getIdentifier()).thenReturn("connector-1");
         when(connector.getCurrentState()).thenReturn(state);
 
-        assertDoesNotThrow(() -> repository.verifyConfigureConnector(connector));
-        assertDoesNotThrow(() -> repository.verifyApplyUpdate(connector));
-        assertDoesNotThrow(() -> repository.verifyDiscardWorkingConfiguration(connector));
+        repository.verifyConfigureConnector(connector);
+        repository.verifyApplyUpdate(connector);
+        repository.verifyDiscardWorkingConfiguration(connector);
+        repository.verifyStoreAsset(connector);
     }
 
     @ParameterizedTest

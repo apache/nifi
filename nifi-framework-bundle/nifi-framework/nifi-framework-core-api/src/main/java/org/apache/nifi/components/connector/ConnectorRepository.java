@@ -157,6 +157,8 @@ public interface ConnectorRepository {
      *
      * @param connector the Connector to update
      * @param name the new name for the Connector
+     * @throws IllegalStateException if the working configuration of the Connector cannot be modified, as described in
+     * {@link #verifyConfigureConnector(ConnectorNode)}
      */
     void updateConnector(ConnectorNode connector, String name);
 
@@ -259,6 +261,17 @@ public interface ConnectorRepository {
     FrameworkConnectorInitializationContextBuilder createInitializationContextBuilder();
 
     /**
+     * Verifies that an asset can be stored for the given Connector. An asset cannot be stored while the Connector is
+     * draining FlowFiles or while an update to it is in progress, because the update deletes every asset that its
+     * configuration does not reference when it completes. An asset can be stored while the Connector is in
+     * Troubleshooting mode.
+     *
+     * @param connector the Connector to verify
+     * @throws IllegalStateException if an asset cannot be stored for the Connector
+     */
+    void verifyStoreAsset(ConnectorNode connector);
+
+    /**
      * Stores an asset for the given connector. If a {@link ConnectorConfigurationProvider} is configured,
      * the asset is also uploaded to the external store and a mapping between the NiFi asset ID and the
      * external ID is recorded. If the provider upload fails, the local asset is rolled back.
@@ -269,6 +282,8 @@ public interface ConnectorRepository {
      * @param content the binary content of the asset
      * @return the stored Asset
      * @throws IOException if an I/O error occurs during storage
+     * @throws IllegalStateException if an asset cannot be stored for the Connector, as described in
+     * {@link #verifyStoreAsset(ConnectorNode)}
      */
     Asset storeAsset(String connectorId, String assetId, String assetName, InputStream content) throws IOException;
 

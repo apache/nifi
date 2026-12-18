@@ -3817,6 +3817,8 @@ public class StandardNiFiServiceFacade implements NiFiServiceFacade {
                 + " while it is in Troubleshooting mode; exit Troubleshooting mode before modifying the Connector configuration.");
         }
 
+        connectorDAO.verifyUpdateConnector(connectorDTO);
+
         if (connectorDTO.getBundle() != null) {
             final BundleCoordinate incomingCoordinate = BundleUtils.getBundle(controllerFacade.getExtensionManager(), connector.getCanonicalClassName(), connectorDTO.getBundle());
             if (!incomingCoordinate.equals(connector.getBundleCoordinate())) {

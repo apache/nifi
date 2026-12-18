@@ -1127,10 +1127,7 @@ public class StandardConnectorRepository implements ConnectorRepository {
 
     @Override
     public void updateConnector(final ConnectorNode connector, final String name) {
-        if (connector.getCurrentState() == ConnectorState.TROUBLESHOOTING) {
-            throw new IllegalStateException("Cannot update the configuration of " + connector + " while it is in Troubleshooting mode; "
-                + "exit Troubleshooting mode before modifying the Connector configuration.");
-        }
+        verifyConfigureConnector(connector);
 
         if (configurationProvider != null) {
             // Load the latest provider state so that other in-flight working changes are not overwritten by a rename.
@@ -1301,7 +1298,22 @@ public class StandardConnectorRepository implements ConnectorRepository {
     }
 
     @Override
+    public void verifyStoreAsset(final ConnectorNode connector) {
+        if (connector.getCurrentState() == ConnectorState.DRAINING) {
+            throw new IllegalStateException("Cannot store an asset for " + connector + " while it is draining FlowFiles.");
+        }
+        if (isUpdateInProgress(connector)) {
+            throw new IllegalStateException("Cannot store an asset for " + connector + " while an update to it is in progress.");
+        }
+    }
+
+    @Override
     public Asset storeAsset(final String connectorId, final String assetId, final String assetName, final InputStream content) throws IOException {
+        final ConnectorNode connector = connectors.get(connectorId);
+        if (connector != null) {
+            verifyStoreAsset(connector);
+        }
+
         if (configurationProvider == null) {
             return assetManager.saveAsset(connectorId, assetId, assetName, content);
         }

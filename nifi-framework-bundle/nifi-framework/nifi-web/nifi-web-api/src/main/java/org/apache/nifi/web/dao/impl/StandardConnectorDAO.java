@@ -151,6 +151,14 @@ public class StandardConnectorDAO implements ConnectorDAO {
     }
 
     @Override
+    public void verifyUpdateConnector(final ConnectorDTO connectorDTO) {
+        final ConnectorNode connector = requireConnector(connectorDTO.getId(), ConnectorSyncMode.LOCAL_ONLY);
+        if (connectorDTO.getName() != null) {
+            getConnectorRepository().verifyConfigureConnector(connector);
+        }
+    }
+
+    @Override
     public void updateConnector(final ConnectorDTO connectorDTO) {
         final ConnectorNode connector = requireConnector(connectorDTO.getId(), ConnectorSyncMode.LOCAL_ONLY);
         updateBundle(connector, connectorDTO);
@@ -388,7 +396,8 @@ public class StandardConnectorDAO implements ConnectorDAO {
 
     @Override
     public void verifyCreateAsset(final String id) {
-        requireConnector(id, ConnectorSyncMode.LOCAL_ONLY);
+        final ConnectorNode connector = requireConnector(id, ConnectorSyncMode.LOCAL_ONLY);
+        getConnectorRepository().verifyStoreAsset(connector);
     }
 
     @Override
