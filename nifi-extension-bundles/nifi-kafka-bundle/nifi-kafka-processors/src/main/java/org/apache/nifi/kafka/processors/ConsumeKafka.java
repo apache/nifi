@@ -557,6 +557,7 @@ public class ConsumeKafka extends AbstractProcessor implements VerifiableProcess
             if (!recordsReceived && !consumerService.hasRevokedPartitions()) {
                 getLogger().trace("No Kafka Records consumed, re-queuing consumer");
                 consumerServices.offer(consumerService);
+                context.yield();
                 return;
             }
 
