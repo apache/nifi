@@ -110,7 +110,7 @@
             'Group Search Base' is also configured.
 
         'Group Search Base' - Base DN for searching for groups (i.e. ou=groups,o=nifi). Required to search groups.
-        'Group Object Class' - Object class for identifying groups (i.e. groupOfNames). Required if searching groups.
+        'Group Object Class' - Object class for identifying groups (i.e. groupOfNames). Required if searching groups unless 'Group Search Filter' is specified.
         'Group Search Scope' - Search scope for searching groups (ONE_LEVEL, OBJECT, or SUBTREE). Required if searching groups.
         'Group Search Filter' - Filter for searching for groups against the 'Group Search Base'. Optional.
         'Group Name Attribute' - Attribute to use to extract group name (i.e. cn). Optional. If not set, the entire DN is used.
@@ -123,6 +123,9 @@
             is expected to be the full dn of the user. If not blank, this property will define the attribute of the user ldap entry that
             the value of the attribute defined in 'Group Member Attribute' is referencing (i.e. uid). Use of this property requires that
             'User Search Base' is also configured. (i.e. member: cn=User 1,ou=users,o=nifi vs. memberUid: user1)
+        'Group Returning Attributes' - Comma-separated list of attributes to return when searching for groups (i.e. cn, member). Optional.
+            If not set, all attributes are returned.
+
 
         NOTE: Any identity mapping rules specified in nifi.properties will also be applied to the user identities.
             Group names are not mapped.
@@ -170,6 +173,8 @@
         <property name="Group Name Attribute"></property>
         <property name="Group Member Attribute"></property>
         <property name="Group Member Attribute - Referenced User Attribute"></property>
+        <property name="Group Returning Attributes"></property>
+
     </userGroupProvider>
     To enable the ldap-user-group-provider remove 2 lines. This is 2 of 2. -->
 

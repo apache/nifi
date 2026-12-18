@@ -58,6 +58,7 @@ import org.springframework.ldap.filter.EqualsFilter;
 import org.springframework.ldap.filter.HardcodedFilter;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -92,6 +93,7 @@ public class LdapUserGroupProvider implements UserGroupProvider {
     public static final String PROP_URL = "Url";
     public static final String PROP_PAGE_SIZE = "Page Size";
     public static final String PROP_GROUP_MEMBERSHIP_ENFORCE_CASE_SENSITIVITY = "Group Membership - Enforce Case Sensitivity";
+    public static final String PROP_GROUP_RETURNING_ATTRIBUTES = "Group Returning Attributes";
 
     public static final String PROP_USER_SEARCH_BASE = "User Search Base";
     public static final String PROP_USER_OBJECT_CLASS = "User Object Class";
@@ -136,6 +138,7 @@ public class LdapUserGroupProvider implements UserGroupProvider {
     private String groupMemberReferencedUserAttribute;
     private String groupNameAttribute;
     private String groupObjectClass;
+    private String[] groupReturningAttributes;
     private boolean useDnForGroupName;
     private boolean performGroupSearch;
 
@@ -284,10 +287,11 @@ public class LdapUserGroupProvider implements UserGroupProvider {
         final PropertyValue rawGroupSearchBase = configurationContext.getProperty(PROP_GROUP_SEARCH_BASE);
         final PropertyValue rawGroupObjectClass = configurationContext.getProperty(PROP_GROUP_OBJECT_CLASS);
         final PropertyValue rawGroupSearchScope = configurationContext.getProperty(PROP_GROUP_SEARCH_SCOPE);
+        final String rawGroupSearchFilterValue = configurationContext.getProperty(PROP_GROUP_SEARCH_FILTER).getValue();
 
-        // if loading the groups, ensure the object class is set
-        if (rawGroupSearchBase.isSet() && !rawGroupObjectClass.isSet()) {
-            throw new AuthorizerCreationException("LDAP user group provider 'Group Object Class' must be specified when 'Group Search Base' is set.");
+        // if loading the groups, ensure either the object class or search filter is set
+        if (rawGroupSearchBase.isSet() && !rawGroupObjectClass.isSet() && StringUtils.isBlank(rawGroupSearchFilterValue)) {
+            throw new AuthorizerCreationException("LDAP user group provider 'Group Object Class' or 'Group Search Filter' must be specified when 'Group Search Base' is set.");
         }
 
         // if loading the groups, ensure the search scope is set
@@ -302,6 +306,18 @@ public class LdapUserGroupProvider implements UserGroupProvider {
         groupNameAttribute = configurationContext.getProperty(PROP_GROUP_NAME_ATTRIBUTE).getValue();
         groupMemberAttribute = configurationContext.getProperty(PROP_GROUP_MEMBER_ATTRIBUTE).getValue();
         groupMemberReferencedUserAttribute = configurationContext.getProperty(PROP_GROUP_MEMBER_REFERENCED_USER_ATTRIBUTE).getValue();
+
+        final PropertyValue rawGroupReturningAttributes = configurationContext.getProperty(PROP_GROUP_RETURNING_ATTRIBUTES);
+        if (rawGroupReturningAttributes != null && rawGroupReturningAttributes.isSet() && StringUtils.isNotBlank(rawGroupReturningAttributes.getValue())) {
+            final String[] parsedAttributes = Arrays.stream(rawGroupReturningAttributes.getValue().split(","))
+                    .map(String::trim)
+                    .filter(StringUtils::isNotBlank)
+                    .toArray(String[]::new);
+            groupReturningAttributes = parsedAttributes.length > 0 ? parsedAttributes : null;
+        } else {
+            groupReturningAttributes = null;
+        }
+
 
         try {
             groupSearchScope = SearchScope.valueOf(rawGroupSearchScope.getValue());
@@ -545,6 +561,9 @@ public class LdapUserGroupProvider implements UserGroupProvider {
             if (performGroupSearch) {
                 final SearchControls groupControls = new SearchControls();
                 groupControls.setSearchScope(groupSearchScope.ordinal());
+                if (groupReturningAttributes != null) {
+                    groupControls.setReturningAttributes(groupReturningAttributes);
+                }
 
                 // consider paging support for groups
                 final DirContextProcessor groupProcessor;
@@ -554,17 +573,21 @@ public class LdapUserGroupProvider implements UserGroupProvider {
                     groupProcessor = new PagedResultsControlExchangeDirContextProcessor(pageSize);
                 }
 
-                // looking for objects matching the group object class
-                AndFilter groupFilter = new AndFilter();
-                groupFilter.and(new EqualsFilter("objectClass", groupObjectClass));
 
-                // if a filter has been provided by the user, we add it to the filter
-                if (StringUtils.isNotBlank(groupSearchFilter)) {
+                final String encodedGroupFilter;
+                if (StringUtils.isNotBlank(groupObjectClass) && StringUtils.isNotBlank(groupSearchFilter)) {
+                    final AndFilter groupFilter = new AndFilter();
+                    groupFilter.and(new EqualsFilter("objectClass", groupObjectClass));
                     groupFilter.and(new HardcodedFilter(groupSearchFilter));
+                    encodedGroupFilter = groupFilter.encode();
+                } else if (StringUtils.isNotBlank(groupObjectClass)) {
+                    encodedGroupFilter = new EqualsFilter("objectClass", groupObjectClass).encode();
+                } else {
+                    encodedGroupFilter = new HardcodedFilter(groupSearchFilter).encode();
                 }
 
                 do {
-                    groupList.addAll(ldapTemplate.search(groupSearchBase, groupFilter.encode(), groupControls, new AbstractContextMapper<>() {
+                    groupList.addAll(ldapTemplate.search(groupSearchBase, encodedGroupFilter, groupControls, new AbstractContextMapper<>() {
                         @Override
                         protected Group doMapFromContext(DirContextOperations ctx) {
                             // get the group identity
