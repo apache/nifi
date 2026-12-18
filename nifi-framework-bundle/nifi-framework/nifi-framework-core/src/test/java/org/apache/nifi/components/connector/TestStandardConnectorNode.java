@@ -17,6 +17,7 @@
 
 package org.apache.nifi.components.connector;
 
+import org.apache.nifi.asset.Asset;
 import org.apache.nifi.asset.AssetManager;
 import org.apache.nifi.bundle.BundleCoordinate;
 import org.apache.nifi.components.ConfigVerificationResult;
@@ -70,11 +71,15 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
+import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -131,6 +136,9 @@ public class TestStandardConnectorNode {
     private static final String REQUIRED_SECRET = "RequiredSecret";
     private static final String FIRST_SECRET_VALUE = "first";
     private static final String SECOND_SECRET_VALUE = "second";
+    private static final String ASSET_STEP = "assetStep";
+    private static final String ASSET_PROPERTY = "Files";
+    private static final String ASSET_SOURCE_PROPERTY = "Source";
 
     private FlowEngine scheduler;
     private ExecutorService flowEvolutionExecutor;
@@ -1566,6 +1574,395 @@ public class TestStandardConnectorNode {
         connectorNode.performValidation();
 
         verify(recordingSecretsManager, atLeastOnce()).getSecrets(anySet(), eq(true));
+    }
+
+    @Test
+    public void testVerifyConfigurationStepWithoutOverridesReportsUnknownWorkingAsset() throws FlowUpdateException {
+        final AssetVerifyConnector connector = new AssetVerifyConnector();
+        final StandardConnectorNode connectorNode = createConnectorNode(connector);
+        when(assetManager.getAsset("unknown-asset")).thenReturn(Optional.empty());
+
+        connectorNode.transitionStateForUpdating();
+        connectorNode.prepareForUpdate();
+        connectorNode.setConfiguration(ASSET_STEP, new StepConfiguration(Map.of(ASSET_PROPERTY, new AssetReference(Set.of("unknown-asset")))));
+
+        final List<ConfigVerificationResult> results = connectorNode.verifyConfigurationStep(ASSET_STEP, new StepConfiguration(Map.of()));
+
+        assertEquals(List.of("The referenced asset [unknown-asset] could not be found"), getFailureExplanations(results));
+        final List<String> subjects = results.stream()
+            .filter(result -> result.getOutcome() == ConfigVerificationResult.Outcome.FAILED)
+            .map(ConfigVerificationResult::getSubject)
+            .toList();
+        assertEquals(List.of(ASSET_STEP + " / " + ASSET_PROPERTY), subjects);
+        assertFalse(connector.isVerifyInvoked());
+    }
+
+    @Test
+    public void testVerifyConfigurationStepWithoutOverridesReportsWorkingAssetWithMissingFile(@TempDir final Path tempDir) throws FlowUpdateException {
+        final AssetVerifyConnector connector = new AssetVerifyConnector();
+        final StandardConnectorNode connectorNode = createConnectorNode(connector);
+        mockAsset("missing-file-asset", tempDir.resolve("missing.txt").toFile());
+
+        connectorNode.transitionStateForUpdating();
+        connectorNode.prepareForUpdate();
+        connectorNode.setConfiguration(ASSET_STEP, new StepConfiguration(Map.of(ASSET_PROPERTY, new AssetReference(Set.of("missing-file-asset")))));
+
+        final List<ConfigVerificationResult> results = connectorNode.verifyConfigurationStep(ASSET_STEP, new StepConfiguration(Map.of()));
+
+        assertEquals(List.of("The referenced asset [missing-file-asset] could not be found"), getFailureExplanations(results));
+        assertFalse(connector.isVerifyInvoked());
+    }
+
+    @Test
+    public void testVerifyConfigurationStepWithoutOverridesReportsOnlyMissingAssetsOfReference(@TempDir final Path tempDir) throws FlowUpdateException, IOException {
+        final AssetVerifyConnector connector = new AssetVerifyConnector();
+        final StandardConnectorNode connectorNode = createConnectorNode(connector);
+        mockAsset("present-asset", Files.createFile(tempDir.resolve("present.txt")).toFile());
+        mockAsset("missing-file-asset", tempDir.resolve("missing.txt").toFile());
+        when(assetManager.getAsset("unknown-asset")).thenReturn(Optional.empty());
+
+        connectorNode.transitionStateForUpdating();
+        connectorNode.prepareForUpdate();
+        connectorNode.setConfiguration(ASSET_STEP, new StepConfiguration(Map.of(ASSET_PROPERTY,
+            new AssetReference(Set.of("present-asset", "missing-file-asset", "unknown-asset")))));
+
+        final List<ConfigVerificationResult> results = connectorNode.verifyConfigurationStep(ASSET_STEP, new StepConfiguration(Map.of()));
+
+        final List<String> explanations = getFailureExplanations(results);
+        assertEquals(2, explanations.size(), explanations::toString);
+        assertTrue(explanations.contains("The referenced asset [missing-file-asset] could not be found"), explanations::toString);
+        assertTrue(explanations.contains("The referenced asset [unknown-asset] could not be found"), explanations::toString);
+        assertFalse(connector.isVerifyInvoked());
+    }
+
+    @Test
+    public void testVerifyConfigurationStepWithoutOverridesSucceedsWhenWorkingAssetExists(@TempDir final Path tempDir) throws FlowUpdateException, IOException {
+        final AssetVerifyConnector connector = new AssetVerifyConnector();
+        final StandardConnectorNode connectorNode = createConnectorNode(connector);
+        mockAsset("present-asset", Files.createFile(tempDir.resolve("present.txt")).toFile());
+
+        connectorNode.transitionStateForUpdating();
+        connectorNode.prepareForUpdate();
+        connectorNode.setConfiguration(ASSET_STEP, new StepConfiguration(Map.of(ASSET_PROPERTY, new AssetReference(Set.of("present-asset")))));
+
+        final List<ConfigVerificationResult> results = connectorNode.verifyConfigurationStep(ASSET_STEP, new StepConfiguration(Map.of()));
+
+        assertTrue(getFailureExplanations(results).isEmpty(), results::toString);
+        assertTrue(connector.isVerifyInvoked());
+    }
+
+    @Test
+    public void testVerifyConfigurationStepOverrideReplacesMissingWorkingAsset(@TempDir final Path tempDir) throws FlowUpdateException, IOException {
+        final AssetVerifyConnector connector = new AssetVerifyConnector();
+        final StandardConnectorNode connectorNode = createConnectorNode(connector);
+        mockAsset("present-asset", Files.createFile(tempDir.resolve("present.txt")).toFile());
+        when(assetManager.getAsset("unknown-asset")).thenReturn(Optional.empty());
+
+        connectorNode.transitionStateForUpdating();
+        connectorNode.prepareForUpdate();
+        connectorNode.setConfiguration(ASSET_STEP, new StepConfiguration(Map.of(ASSET_PROPERTY, new AssetReference(Set.of("unknown-asset")))));
+
+        final List<ConfigVerificationResult> results = connectorNode.verifyConfigurationStep(ASSET_STEP,
+            new StepConfiguration(Map.of(ASSET_PROPERTY, new AssetReference(Set.of("present-asset")))));
+
+        assertTrue(getFailureExplanations(results).isEmpty(), results::toString);
+        assertTrue(connector.isVerifyInvoked());
+    }
+
+    @Test
+    public void testVerifyConfigurationStepWithoutOverridesReportsMissingWorkingSecret() throws FlowUpdateException {
+        final SecretReference secretReference = new SecretReference("pid", "My Provider", "my-secret", "My Provider.my-secret");
+        final Map<SecretReference, Secret> missingSecrets = new HashMap<>();
+        missingSecrets.put(secretReference, null);
+        final SecretsManager missingSecretsManager = mock(SecretsManager.class);
+        when(missingSecretsManager.getSecrets(anySet())).thenReturn(missingSecrets);
+        when(missingSecretsManager.getSecrets(anySet(), anyBoolean())).thenReturn(missingSecrets);
+
+        final DependentSecretVerifyConnector connector = new DependentSecretVerifyConnector();
+        final StandardConnectorNode connectorNode = createConnectorNode(connector, missingSecretsManager);
+
+        connectorNode.transitionStateForUpdating();
+        connectorNode.prepareForUpdate();
+        final Map<String, ConnectorValueReference> propertyValues = new HashMap<>();
+        propertyValues.put("Mode", new StringLiteralValue("WITH_SECRET"));
+        propertyValues.put("SecretKey", secretReference);
+        connectorNode.setConfiguration("authStep", new StepConfiguration(propertyValues));
+
+        final List<ConfigVerificationResult> results = connectorNode.verifyConfigurationStep("authStep", new StepConfiguration(Map.of()));
+
+        assertEquals(List.of("The referenced secret [My Provider.my-secret] could not be found"), getFailureExplanations(results));
+        final List<String> subjects = results.stream()
+            .filter(result -> result.getOutcome() == ConfigVerificationResult.Outcome.FAILED)
+            .map(ConfigVerificationResult::getSubject)
+            .toList();
+        assertEquals(List.of("authStep / SecretKey"), subjects);
+        assertFalse(connector.verifyInvoked);
+        verify(missingSecretsManager).getSecrets(Set.of(secretReference), false);
+    }
+
+    @Test
+    public void testVerifyConfigurationStepWithoutOverridesReportsWorkingExplicitValueForSecretProperty() throws FlowUpdateException {
+        final RequiredSecretConnector connector = new RequiredSecretConnector();
+        final StandardConnectorNode connectorNode = createConnectorNode(connector);
+
+        connectorNode.transitionStateForUpdating();
+        connectorNode.prepareForUpdate();
+        connectorNode.setConfiguration(REQUIRED_STEP, new StepConfiguration(Map.of(REQUIRED_SECRET, new StringLiteralValue("plain-text"))));
+
+        final List<ConfigVerificationResult> results = connectorNode.verifyConfigurationStep(REQUIRED_STEP, new StepConfiguration(Map.of()));
+
+        assertEquals(List.of("This property must be configured with a Secret reference"), getFailureExplanations(results));
+    }
+
+    @Test
+    public void testVerifyConfigurationStepWithoutOverridesReportsWorkingSecretReferenceForExplicitProperty() throws FlowUpdateException {
+        final DependentSecretVerifyConnector connector = new DependentSecretVerifyConnector();
+        final StandardConnectorNode connectorNode = createConnectorNode(connector);
+
+        connectorNode.transitionStateForUpdating();
+        connectorNode.prepareForUpdate();
+        connectorNode.setConfiguration("authStep", new StepConfiguration(Map.of("Mode", new SecretReference("pid", "My Provider", "my-secret", "My Provider.my-secret"))));
+
+        final List<ConfigVerificationResult> results = connectorNode.verifyConfigurationStep("authStep", new StepConfiguration(Map.of()));
+
+        assertEquals(List.of("This property must be configured with an Explicit value"), getFailureExplanations(results));
+        assertFalse(connector.verifyInvoked);
+    }
+
+    @Test
+    public void testVerifyConfigurationStepWithoutOverridesUsesCurrentValueOfWorkingSecret() throws FlowUpdateException {
+        final SecretReference secretReference = new SecretReference("pid", "My Provider", "my-secret", "My Provider.my-secret");
+        final Secret cachedSecret = mock(Secret.class);
+        when(cachedSecret.getValue()).thenReturn(FIRST_SECRET_VALUE);
+        final Secret currentSecret = mock(Secret.class);
+        when(currentSecret.getValue()).thenReturn(SECOND_SECRET_VALUE);
+        when(secretsManager.getSecrets(anySet())).thenReturn(Map.of(secretReference, cachedSecret));
+        when(secretsManager.getSecrets(anySet(), eq(true))).thenReturn(Map.of(secretReference, cachedSecret));
+        when(secretsManager.getSecrets(anySet(), eq(false))).thenReturn(Map.of(secretReference, currentSecret));
+
+        final SecretRecordingVerifyConnector connector = new SecretRecordingVerifyConnector();
+        final StandardConnectorNode connectorNode = createConnectorNode(connector, secretsManager);
+
+        connectorNode.transitionStateForUpdating();
+        connectorNode.prepareForUpdate();
+        connectorNode.setConfiguration(REQUIRED_STEP, new StepConfiguration(Map.of(REQUIRED_SECRET, secretReference)));
+
+        final List<ConfigVerificationResult> results = connectorNode.verifyConfigurationStep(REQUIRED_STEP, new StepConfiguration(Map.of()));
+
+        assertTrue(getFailureExplanations(results).isEmpty(), results::toString);
+        assertEquals(SECOND_SECRET_VALUE, connector.getValidatedSecret());
+        assertEquals(SECOND_SECRET_VALUE, connector.getVerifiedSecret());
+    }
+
+    @Test
+    public void testPerformValidationReportsActiveAssetWithMissingFile(@TempDir final Path tempDir) throws FlowUpdateException {
+        final StandardConnectorNode connectorNode = createConnectorNode(new AssetVerifyConnector());
+        mockAsset("missing-file-asset", tempDir.resolve("missing.txt").toFile());
+
+        connectorNode.transitionStateForUpdating();
+        connectorNode.prepareForUpdate();
+        connectorNode.setConfiguration(ASSET_STEP, new StepConfiguration(Map.of(ASSET_PROPERTY, new AssetReference(Set.of("missing-file-asset")))));
+        connectorNode.applyUpdate();
+
+        final ValidationState state = connectorNode.performValidation();
+
+        assertEquals(ValidationStatus.INVALID, state.getStatus(), state::toString);
+        final List<String> explanations = state.getValidationErrors().stream()
+            .map(ValidationResult::getExplanation)
+            .toList();
+        assertEquals(List.of("The referenced asset [missing-file-asset] could not be found"), explanations);
+        final List<String> subjects = state.getValidationErrors().stream()
+            .map(ValidationResult::getSubject)
+            .toList();
+        assertEquals(List.of(ASSET_STEP + " / " + ASSET_PROPERTY), subjects);
+    }
+
+    @Test
+    public void testPerformValidationReportsMissingActiveSecret() throws FlowUpdateException {
+        final SecretReference missingSecretReference = new SecretReference("pid", "My Provider", "missing-secret", "My Provider.missing-secret");
+        final StandardConnectorNode connectorNode = createConnectorNode(new DependentSecretVerifyConnector(), createSecretsManager(Map.of()));
+
+        connectorNode.transitionStateForUpdating();
+        connectorNode.prepareForUpdate();
+        connectorNode.setConfiguration("authStep", createSecretStepConfiguration("WITH_SECRET", missingSecretReference));
+        connectorNode.applyUpdate();
+
+        final ValidationState state = connectorNode.performValidation();
+
+        assertEquals(ValidationStatus.INVALID, state.getStatus(), state::toString);
+        final List<String> explanations = state.getValidationErrors().stream()
+            .map(ValidationResult::getExplanation)
+            .toList();
+        assertEquals(List.of("The referenced secret [My Provider.missing-secret] could not be found"), explanations);
+        final List<String> subjects = state.getValidationErrors().stream()
+            .map(ValidationResult::getSubject)
+            .toList();
+        assertEquals(List.of("authStep / SecretKey"), subjects);
+    }
+
+    @Test
+    public void testPerformValidationIgnoresMissingAssetsOnlyInWorkingConfiguration(@TempDir final Path tempDir) throws FlowUpdateException, IOException {
+        flowContextFactory = new CopyingWorkingFlowContextFactory(flowContextFactory);
+        final StandardConnectorNode connectorNode = createConnectorNode(new AssetVerifyConnector());
+        mockAsset("present-asset", Files.createFile(tempDir.resolve("present.txt")).toFile());
+        mockAsset("missing-file-asset", tempDir.resolve("missing.txt").toFile());
+        when(assetManager.getAsset("unknown-asset")).thenReturn(Optional.empty());
+
+        connectorNode.transitionStateForUpdating();
+        connectorNode.prepareForUpdate();
+        connectorNode.setConfiguration(ASSET_STEP, new StepConfiguration(Map.of(ASSET_PROPERTY, new AssetReference(Set.of("present-asset")))));
+        connectorNode.applyUpdate();
+
+        connectorNode.transitionStateForUpdating();
+        connectorNode.prepareForUpdate();
+        connectorNode.setConfiguration(ASSET_STEP, new StepConfiguration(Map.of(ASSET_PROPERTY, new AssetReference(Set.of("unknown-asset", "missing-file-asset")))));
+        clearInvocations(assetManager);
+
+        final ValidationState state = connectorNode.performValidation();
+
+        assertEquals(ValidationStatus.VALID, state.getStatus(), () -> state.getValidationErrors().toString());
+        verify(assetManager, never()).getAsset("unknown-asset");
+        verify(assetManager, never()).getAsset("missing-file-asset");
+
+        final List<ConfigVerificationResult> results = connectorNode.verifyConfigurationStep(ASSET_STEP, new StepConfiguration(Map.of()));
+        assertEquals(2, getFailureExplanations(results).size(), results::toString);
+    }
+
+    @Test
+    public void testPerformValidationIgnoresMissingSecretOnlyInWorkingConfiguration() throws FlowUpdateException {
+        final SecretReference presentSecretReference = new SecretReference("pid", "My Provider", "present-secret", "My Provider.present-secret");
+        final SecretReference missingSecretReference = new SecretReference("pid", "My Provider", "missing-secret", "My Provider.missing-secret");
+        final SecretsManager presentSecretsManager = createSecretsManager(Map.of(presentSecretReference, mock(Secret.class)));
+        flowContextFactory = new CopyingWorkingFlowContextFactory(flowContextFactory);
+        final StandardConnectorNode connectorNode = createConnectorNode(new DependentSecretVerifyConnector(), presentSecretsManager);
+
+        connectorNode.transitionStateForUpdating();
+        connectorNode.prepareForUpdate();
+        connectorNode.setConfiguration("authStep", createSecretStepConfiguration("WITH_SECRET", presentSecretReference));
+        connectorNode.applyUpdate();
+
+        connectorNode.transitionStateForUpdating();
+        connectorNode.prepareForUpdate();
+        connectorNode.setConfiguration("authStep", createSecretStepConfiguration("WITH_SECRET", missingSecretReference));
+        clearInvocations(presentSecretsManager);
+
+        final ValidationState state = connectorNode.performValidation();
+
+        assertEquals(ValidationStatus.VALID, state.getStatus(), () -> state.getValidationErrors().toString());
+        verify(presentSecretsManager, never()).getSecrets(eq(Set.of(missingSecretReference)), anyBoolean());
+
+        final List<ConfigVerificationResult> results = connectorNode.verifyConfigurationStep("authStep", new StepConfiguration(Map.of()));
+        assertEquals(List.of("The referenced secret [My Provider.missing-secret] could not be found"), getFailureExplanations(results));
+    }
+
+    @Test
+    public void testPerformValidationIgnoresMissingAssetsWhenPropertyDependenciesNotMet(@TempDir final Path tempDir) throws FlowUpdateException {
+        final StandardConnectorNode connectorNode = createConnectorNode(new DependentAssetConnector());
+        mockAsset("missing-file-asset", tempDir.resolve("missing.txt").toFile());
+        when(assetManager.getAsset("unknown-asset")).thenReturn(Optional.empty());
+
+        connectorNode.transitionStateForUpdating();
+        connectorNode.prepareForUpdate();
+        connectorNode.setConfiguration(ASSET_STEP, createAssetStepConfiguration("LOCAL", Set.of("unknown-asset", "missing-file-asset")));
+        connectorNode.applyUpdate();
+
+        final ValidationState state = connectorNode.performValidation();
+
+        assertEquals(ValidationStatus.VALID, state.getStatus(), () -> state.getValidationErrors().toString());
+    }
+
+    @Test
+    public void testPerformValidationIgnoresMissingSecretWhenPropertyDependenciesNotMet() throws FlowUpdateException {
+        final SecretReference missingSecretReference = new SecretReference("pid", "My Provider", "missing-secret", "My Provider.missing-secret");
+        final StandardConnectorNode connectorNode = createConnectorNode(new DependentSecretVerifyConnector(), createSecretsManager(Map.of()));
+
+        connectorNode.transitionStateForUpdating();
+        connectorNode.prepareForUpdate();
+        connectorNode.setConfiguration("authStep", createSecretStepConfiguration("OFF", missingSecretReference));
+        connectorNode.applyUpdate();
+
+        final ValidationState state = connectorNode.performValidation();
+
+        assertEquals(ValidationStatus.VALID, state.getStatus(), () -> state.getValidationErrors().toString());
+    }
+
+    @Test
+    public void testVerifyConfigurationStepWithoutOverridesIgnoresMissingWorkingAssetsWhenPropertyDependenciesNotMet(@TempDir final Path tempDir)
+            throws FlowUpdateException {
+        final DependentAssetConnector connector = new DependentAssetConnector();
+        final StandardConnectorNode connectorNode = createConnectorNode(connector);
+        mockAsset("missing-file-asset", tempDir.resolve("missing.txt").toFile());
+        when(assetManager.getAsset("unknown-asset")).thenReturn(Optional.empty());
+
+        connectorNode.transitionStateForUpdating();
+        connectorNode.prepareForUpdate();
+        connectorNode.setConfiguration(ASSET_STEP, createAssetStepConfiguration("LOCAL", Set.of("unknown-asset", "missing-file-asset")));
+
+        final List<ConfigVerificationResult> results = connectorNode.verifyConfigurationStep(ASSET_STEP, new StepConfiguration(Map.of()));
+
+        assertTrue(getFailureExplanations(results).isEmpty(), results::toString);
+        assertTrue(connector.isVerifyInvoked());
+    }
+
+    @Test
+    public void testVerifyConfigurationStepWithoutOverridesIgnoresMissingWorkingSecretWhenPropertyDependenciesNotMet() throws FlowUpdateException {
+        final SecretReference missingSecretReference = new SecretReference("pid", "My Provider", "missing-secret", "My Provider.missing-secret");
+        final DependentSecretVerifyConnector connector = new DependentSecretVerifyConnector();
+        final StandardConnectorNode connectorNode = createConnectorNode(connector, createSecretsManager(Map.of()));
+
+        connectorNode.transitionStateForUpdating();
+        connectorNode.prepareForUpdate();
+        connectorNode.setConfiguration("authStep", createSecretStepConfiguration("OFF", missingSecretReference));
+
+        final List<ConfigVerificationResult> results = connectorNode.verifyConfigurationStep("authStep", new StepConfiguration(Map.of()));
+
+        assertTrue(getFailureExplanations(results).isEmpty(), results::toString);
+        assertTrue(connector.verifyInvoked);
+    }
+
+    private static StepConfiguration createSecretStepConfiguration(final String mode, final SecretReference secretReference) {
+        final Map<String, ConnectorValueReference> propertyValues = new HashMap<>();
+        propertyValues.put("Mode", new StringLiteralValue(mode));
+        propertyValues.put("SecretKey", secretReference);
+        return new StepConfiguration(propertyValues);
+    }
+
+    private static StepConfiguration createAssetStepConfiguration(final String source, final Set<String> assetIds) {
+        final Map<String, ConnectorValueReference> propertyValues = new HashMap<>();
+        propertyValues.put(ASSET_SOURCE_PROPERTY, new StringLiteralValue(source));
+        propertyValues.put(ASSET_PROPERTY, new AssetReference(assetIds));
+        return new StepConfiguration(propertyValues);
+    }
+
+    /**
+     * Creates a SecretsManager that resolves each requested reference to the matching Secret, or to {@code null} when the
+     * reference is not one of the given Secrets.
+     */
+    private static SecretsManager createSecretsManager(final Map<SecretReference, Secret> knownSecrets) {
+        final SecretsManager manager = mock(SecretsManager.class);
+        when(manager.getSecrets(anySet())).thenAnswer(invocation -> findSecrets(invocation.getArgument(0), knownSecrets));
+        when(manager.getSecrets(anySet(), anyBoolean())).thenAnswer(invocation -> findSecrets(invocation.getArgument(0), knownSecrets));
+        return manager;
+    }
+
+    private static Map<SecretReference, Secret> findSecrets(final Set<SecretReference> secretReferences, final Map<SecretReference, Secret> knownSecrets) {
+        final Map<SecretReference, Secret> secrets = new HashMap<>();
+        secretReferences.forEach(secretReference -> secrets.put(secretReference, knownSecrets.get(secretReference)));
+        return secrets;
+    }
+
+    private void mockAsset(final String assetId, final File assetFile) {
+        final Asset asset = mock(Asset.class);
+        when(asset.getIdentifier()).thenReturn(assetId);
+        when(asset.getFile()).thenReturn(assetFile);
+        when(assetManager.getAsset(assetId)).thenReturn(Optional.of(asset));
+    }
+
+    private static List<String> getFailureExplanations(final List<ConfigVerificationResult> results) {
+        return results.stream()
+            .filter(result -> result.getOutcome() == ConfigVerificationResult.Outcome.FAILED)
+            .map(ConfigVerificationResult::getExplanation)
+            .toList();
     }
 
     @Test
@@ -3191,6 +3588,29 @@ public class TestStandardConnectorNode {
         }
     }
 
+    /**
+     * Gives each working flow context its own copy of the given configuration, as the framework does, so that changes to the
+     * working configuration do not change the active configuration.
+     */
+    private static class CopyingWorkingFlowContextFactory implements FlowContextFactory {
+        private final FlowContextFactory delegate;
+
+        private CopyingWorkingFlowContextFactory(final FlowContextFactory delegate) {
+            this.delegate = delegate;
+        }
+
+        @Override
+        public FrameworkFlowContext createActiveFlowContext(final String connectorId, final ComponentLog connectorLogger, final Bundle bundle) {
+            return delegate.createActiveFlowContext(connectorId, connectorLogger, bundle);
+        }
+
+        @Override
+        public FrameworkFlowContext createWorkingFlowContext(final String connectorId, final ComponentLog connectorLogger,
+                final MutableConnectorConfigurationContext currentConfiguration, final Bundle bundle) {
+            return delegate.createWorkingFlowContext(connectorId, connectorLogger, currentConfiguration.clone(), bundle);
+        }
+    }
+
     private ConnectorDetails createConnectorDetails(final Connector connector) {
         final ComponentLog componentLog = connectorLog == null ? new MockComponentLog("TestConnector", connector) : connectorLog;
         final BundleCoordinate bundleCoordinate = new BundleCoordinate("org.apache.nifi", "test-standard-connector-node", "1.0.0");
@@ -3476,6 +3896,117 @@ public class TestStandardConnectorNode {
     }
 
     /**
+     * Connector with a single step whose only property holds a list of Asset references. It performs no validation of
+     * its own, so any failure reported while verifying comes from the framework's checks of the referenced Assets.
+     */
+    private static class AssetVerifyConnector extends AbstractConnector {
+        private volatile boolean verifyInvoked;
+
+        @Override
+        public VersionedExternalFlow getInitialFlow() {
+            return null;
+        }
+
+        @Override
+        public VersionedExternalFlow getActiveFlow(final FlowContext activeFlowContext) {
+            return null;
+        }
+
+        @Override
+        public void prepareForUpdate(final FlowContext workingContext, final FlowContext activeContext) {
+        }
+
+        @Override
+        public List<ConfigurationStep> getConfigurationSteps() {
+            final ConnectorPropertyDescriptor filesProperty = new ConnectorPropertyDescriptor.Builder()
+                .name(ASSET_PROPERTY)
+                .description("Files to read")
+                .type(PropertyType.ASSET_LIST)
+                .build();
+
+            final ConnectorPropertyGroup propertyGroup = ConnectorPropertyGroup.builder()
+                .name("g")
+                .description("g")
+                .properties(List.of(filesProperty))
+                .build();
+
+            final ConfigurationStep step = new ConfigurationStep.Builder()
+                .name(ASSET_STEP)
+                .propertyGroups(List.of(propertyGroup))
+                .build();
+
+            return List.of(step);
+        }
+
+        @Override
+        public List<ValidationResult> validateConfigurationStep(final ConfigurationStep configurationStep, final ConnectorConfigurationContext connectorConfigurationContext,
+                final ConnectorValidationContext connectorValidationContext) {
+            return List.of();
+        }
+
+        @Override
+        public List<ValidationResult> validate(final FlowContext flowContext, final ConnectorValidationContext validationContext) {
+            return List.of();
+        }
+
+        @Override
+        public void applyUpdate(final FlowContext workingContext, final FlowContext activeContext) {
+        }
+
+        @Override
+        protected void onStepConfigured(final String stepName, final FlowContext workingContext) {
+        }
+
+        @Override
+        public List<ConfigVerificationResult> verifyConfigurationStep(final String stepName, final Map<String, String> overrides, final FlowContext flowContext) {
+            verifyInvoked = true;
+            return List.of(new ConfigVerificationResult.Builder()
+                .verificationStepName("Custom verify")
+                .outcome(ConfigVerificationResult.Outcome.SUCCESSFUL)
+                .build());
+        }
+
+        boolean isVerifyInvoked() {
+            return verifyInvoked;
+        }
+    }
+
+    /**
+     * Connector whose Asset list property only applies when the Source property is set to ASSET.
+     */
+    private static class DependentAssetConnector extends AssetVerifyConnector {
+        @Override
+        public List<ConfigurationStep> getConfigurationSteps() {
+            final ConnectorPropertyDescriptor sourceProperty = new ConnectorPropertyDescriptor.Builder()
+                .name(ASSET_SOURCE_PROPERTY)
+                .description("Where files are read from")
+                .required(true)
+                .allowableValues("LOCAL", "ASSET")
+                .build();
+
+            final ConnectorPropertyDescriptor filesProperty = new ConnectorPropertyDescriptor.Builder()
+                .name(ASSET_PROPERTY)
+                .description("Files to read when the source is ASSET")
+                .type(PropertyType.ASSET_LIST)
+                .dependsOn(sourceProperty, "ASSET")
+                .build();
+
+            final ConnectorPropertyGroup propertyGroup = ConnectorPropertyGroup.builder()
+                .name("g")
+                .description("g")
+                .properties(List.of(sourceProperty, filesProperty))
+                .build();
+
+            final ConfigurationStep step = new ConfigurationStep.Builder()
+                .name(ASSET_STEP)
+                .propertyGroups(List.of(propertyGroup))
+                .build();
+
+            return List.of(step);
+        }
+    }
+
+    /**
      * Connector with a required, non-dependent SECRET property. Used to confirm that when the framework receives a
      * structurally-empty SECRET_REFERENCE, it surfaces the connector's "is required" message rather than a
      * "[null] could not be found" failure from secret resolution. Defers to AbstractConnector.validateConfigurationStep
@@ -3547,6 +4078,35 @@ public class TestStandardConnectorNode {
 
         private List<String> getStartedSecrets() {
             return startedSecrets;
+        }
+    }
+
+    /**
+     * Records the value of the required Secret that the Connector sees while its configuration step is validated and verified.
+     */
+    private static class SecretRecordingVerifyConnector extends RequiredSecretConnector {
+        private volatile String validatedSecret;
+        private volatile String verifiedSecret;
+
+        @Override
+        public List<ValidationResult> validateConfigurationStep(final ConfigurationStep configurationStep, final ConnectorConfigurationContext connectorConfigurationContext,
+                final ConnectorValidationContext connectorValidationContext) {
+            validatedSecret = connectorConfigurationContext.getProperty(REQUIRED_STEP, REQUIRED_SECRET).getValue();
+            return super.validateConfigurationStep(configurationStep, connectorConfigurationContext, connectorValidationContext);
+        }
+
+        @Override
+        public List<ConfigVerificationResult> verifyConfigurationStep(final String stepName, final Map<String, String> overrides, final FlowContext flowContext) {
+            verifiedSecret = flowContext.getConfigurationContext().createWithOverrides(stepName, overrides).getProperty(stepName, REQUIRED_SECRET).getValue();
+            return List.of();
+        }
+
+        String getValidatedSecret() {
+            return validatedSecret;
+        }
+
+        String getVerifiedSecret() {
+            return verifiedSecret;
         }
     }
 

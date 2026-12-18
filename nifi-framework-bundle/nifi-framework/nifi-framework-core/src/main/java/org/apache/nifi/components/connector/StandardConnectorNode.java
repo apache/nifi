@@ -66,7 +66,6 @@ import org.apache.nifi.logging.GroupedComponent;
 import org.apache.nifi.migration.StandardConnectorPropertyConfiguration;
 import org.apache.nifi.nar.ExtensionManager;
 import org.apache.nifi.nar.NarCloseable;
-import org.apache.nifi.util.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -2664,12 +2663,15 @@ public class StandardConnectorNode implements ConnectorNode, GroupedComponent {
                 }
 
                 final ConfigurationStep configurationStep = optionalStep.get();
-                final List<SecretReference> invalidSecretRefs = new ArrayList<>();
-                final List<AssetReference> invalidAssetRefs = new ArrayList<>();
+                final Map<String, SecretReference> missingSecretsByProperty = new LinkedHashMap<>();
+                final Map<String, Set<String>> missingAssetIdsByProperty = new LinkedHashMap<>();
 
                 // Bypass the Secret value cache during verification so the user sees results based on the current
-                // Secret values rather than potentially stale cached values awaiting TTL expiration.
-                final Map<String, String> resolvedPropertyOverrides = resolvePropertyReferences(workingContext, configurationStep, configurationOverrides, invalidSecretRefs, invalidAssetRefs, false);
+                // Secret values rather than potentially stale cached values awaiting TTL expiration. References are checked
+                // in the working configuration merged with the overrides, so that a step is verified as it would be applied.
+                final StepConfiguration effectiveConfiguration = createEffectiveStepConfiguration(workingContext, stepName, configurationOverrides);
+                final Map<String, String> resolvedPropertyOverrides = resolvePropertyReferences(configurationStep, configurationOverrides, effectiveConfiguration, true,
+                    missingSecretsByProperty, missingAssetIdsByProperty, false);
 
                 final DescribedValueProvider allowableValueProvider = (step, propertyName) -> fetchAllowableValues(step, propertyName, workingContext);
 
@@ -2679,10 +2681,10 @@ public class StandardConnectorNode implements ConnectorNode, GroupedComponent {
                 final ConnectorValidationContext validationContext = new StandardConnectorValidationContext(connectorConfig, allowableValueProvider, paramContext);
 
                 final List<ValidationResult> validationResults = new ArrayList<>();
-                validatePropertyReferences(configurationStep, configurationOverrides, validationResults);
+                validatePropertyReferences(configurationStep, effectiveConfiguration, validationResults);
 
                 // If there are any invalid secrets or assets referenced, add Validation Results for them.
-                addInvalidReferenceResults(validationResults, invalidSecretRefs, invalidAssetRefs);
+                addInvalidReferenceResults(validationResults, stepName, missingSecretsByProperty, missingAssetIdsByProperty);
 
                 // If there are any framework-level validation failures, we do not run the Connector-specific validation because
                 // doing so would mean that we must provide weak guarantees about the state of the configuration when the Connector's
@@ -2726,34 +2728,49 @@ public class StandardConnectorNode implements ConnectorNode, GroupedComponent {
             .build();
     }
 
-    private Map<String, String> resolvePropertyReferences(final FrameworkFlowContext workingContext, final ConfigurationStep configurationStep, final StepConfiguration configurationOverrides,
-                                                          final List<SecretReference> invalidSecretRefs, final List<AssetReference> invalidAssetRefs, final boolean useCache) {
+    /**
+     * Resolves the given overrides to String values and records any Secret or Asset references that cannot be resolved.
+     *
+     * @param configurationStep the configuration step that the overrides belong to
+     * @param configurationOverrides the property values to resolve
+     * @param effectiveConfiguration the working configuration of the step merged with the overrides, used to decide which properties apply
+     * @param checkEffectiveReferences {@code true} to check the references of the effective configuration and to also resolve the
+     *     Secret references of the effective configuration that are not overridden, {@code false} to check only the references of the overrides
+     * @param missingSecretsByProperty receives, for each property name, the referenced Secret that could not be found
+     * @param missingAssetIdsByProperty receives, for each property name, the identifiers of referenced Assets that are unknown or whose file does not exist
+     * @param useCache {@code true} to use cached Secret values, {@code false} to fetch the current values from the Secret Providers
+     * @return the resolved value of each overridden property, of each Secret reference resolved from the effective configuration,
+     *     and of each applicable property that is not configured but has a default value
+     */
+    private Map<String, String> resolvePropertyReferences(final ConfigurationStep configurationStep, final StepConfiguration configurationOverrides,
+                                                          final StepConfiguration effectiveConfiguration, final boolean checkEffectiveReferences,
+                                                          final Map<String, SecretReference> missingSecretsByProperty, final Map<String, Set<String>> missingAssetIdsByProperty,
+                                                          final boolean useCache) {
 
         final Map<String, String> resolvedProperties = new HashMap<>();
         final Map<String, ConnectorPropertyDescriptor> descriptorLookup = buildPropertyDescriptorLookup(configurationStep);
-        final StepConfiguration effectiveConfiguration = createEffectiveStepConfiguration(workingContext, configurationStep.getName(), configurationOverrides);
+        final StepConfiguration checkedConfiguration = checkEffectiveReferences ? effectiveConfiguration : configurationOverrides;
 
         try {
             // Secret References can be expensive to lookup so we don't want to call getSecret() for each one. Instead, we
             // want to find all Secrets by Provider and then call fetchSecrets() once per Provider.
             // Structurally-empty SECRET_REFERENCE entries (a typed reference with no FQN/secretName) are skipped here so the
             // connector's own required-property validation produces "<name> is required" instead of "[null] could not be found".
-            final Set<SecretReference> secretReferences = configurationOverrides.getPropertyValues().entrySet().stream()
-                .filter(entry -> entry.getValue() != null && entry.getValue().getValueType() == ConnectorValueType.SECRET_REFERENCE)
-                .filter(entry -> !isEmptySecretReference((SecretReference) entry.getValue()))
-                .filter(entry -> {
-                    final ConnectorPropertyDescriptor descriptor = descriptorLookup.get(entry.getKey());
-                    return descriptor == null || isPropertyDependencySatisfied(descriptor, descriptorLookup::get, effectiveConfiguration);
-                })
-                .map(entry -> (SecretReference) entry.getValue())
-                .collect(Collectors.toSet());
+            final Map<String, SecretReference> secretReferencesByProperty = new LinkedHashMap<>();
+            for (final Map.Entry<String, ConnectorValueReference> entry : checkedConfiguration.getPropertyValues().entrySet()) {
+                if (entry.getValue() instanceof final SecretReference secretReference && !isEmptySecretReference(secretReference)
+                        && isPropertyApplicable(entry.getKey(), descriptorLookup, effectiveConfiguration)) {
+                    secretReferencesByProperty.put(entry.getKey(), secretReference);
+                }
+            }
 
+            final Set<SecretReference> secretReferences = new HashSet<>(secretReferencesByProperty.values());
             final Map<SecretReference, Secret> secretsByReference = secretReferences.isEmpty()
                 ? Map.of()
                 : initializationContext.getSecretsManager().getSecrets(secretReferences, useCache);
-            secretsByReference.forEach((ref, secret) -> {
-                if (secret == null) {
-                    invalidSecretRefs.add(ref);
+            secretReferencesByProperty.forEach((propertyName, secretReference) -> {
+                if (secretsByReference.containsKey(secretReference) && secretsByReference.get(secretReference) == null) {
+                    missingSecretsByProperty.put(propertyName, secretReference);
                 }
             });
 
@@ -2791,9 +2808,28 @@ public class StandardConnectorNode implements ConnectorNode, GroupedComponent {
 
                 final String resolvedValue = resolvePropertyReference(valueReference);
                 resolvedProperties.put(propertyName, resolvedValue);
+            }
 
-                if (resolvedValue == null && valueReference.getValueType() == ConnectorValueType.ASSET_REFERENCE) {
-                    invalidAssetRefs.add((AssetReference) valueReference);
+            // Secret references of the working configuration that are not overridden are resolved from the Secret values
+            // fetched above, so that they reflect the same Secret values that were checked rather than the cached values.
+            if (checkEffectiveReferences) {
+                for (final Map.Entry<String, ConnectorValueReference> entry : effectiveConfiguration.getPropertyValues().entrySet()) {
+                    final String propertyName = entry.getKey();
+                    if (configurationOverrides.getPropertyValues().containsKey(propertyName)) {
+                        continue;
+                    }
+
+                    if (entry.getValue() instanceof final SecretReference secretReference && !isEmptySecretReference(secretReference)
+                            && isPropertyApplicable(propertyName, descriptorLookup, effectiveConfiguration)) {
+                        final Secret secret = secretsByReference.get(secretReference);
+                        resolvedProperties.put(propertyName, secret == null ? null : secret.getValue());
+                    }
+                }
+            }
+
+            for (final Map.Entry<String, ConnectorValueReference> entry : checkedConfiguration.getPropertyValues().entrySet()) {
+                if (entry.getValue() instanceof final AssetReference assetReference && isPropertyApplicable(entry.getKey(), descriptorLookup, effectiveConfiguration)) {
+                    addMissingAssetIds(entry.getKey(), assetReference, missingAssetIdsByProperty);
                 }
             }
 
@@ -2809,6 +2845,29 @@ public class StandardConnectorNode implements ConnectorNode, GroupedComponent {
         }
 
         return resolvedProperties;
+    }
+
+    private static boolean isPropertyApplicable(final String propertyName, final Map<String, ConnectorPropertyDescriptor> descriptorLookup, final StepConfiguration stepConfig) {
+        final ConnectorPropertyDescriptor descriptor = descriptorLookup.get(propertyName);
+        return descriptor == null || isPropertyDependencySatisfied(descriptor, descriptorLookup::get, stepConfig);
+    }
+
+    private void addMissingAssetIds(final String propertyName, final AssetReference assetReference, final Map<String, Set<String>> missingAssetIdsByProperty) {
+        final Set<String> assetIds = assetReference.getAssetIdentifiers();
+        if (assetIds == null) {
+            return;
+        }
+
+        for (final String assetId : assetIds) {
+            final boolean fileExists = initializationContext.getAssetManager().getAsset(assetId)
+                .map(Asset::getFile)
+                .filter(File::exists)
+                .isPresent();
+
+            if (!fileExists) {
+                missingAssetIdsByProperty.computeIfAbsent(propertyName, key -> new LinkedHashSet<>()).add(assetId);
+            }
+        }
     }
 
     private StepConfiguration createEffectiveStepConfiguration(final FrameworkFlowContext workingContext, final String stepName, final StepConfiguration configurationOverrides) {
@@ -3534,37 +3593,41 @@ public class StandardConnectorNode implements ConnectorNode, GroupedComponent {
             validatePropertyReferences(step, namedStepConfig.configuration(), allResults);
 
             // Check for invalid Secret and Asset references
-            final List<SecretReference> invalidSecrets = new ArrayList<>();
-            final List<AssetReference> invalidAssets = new ArrayList<>();
+            final Map<String, SecretReference> missingSecretsByProperty = new LinkedHashMap<>();
+            final Map<String, Set<String>> missingAssetIdsByProperty = new LinkedHashMap<>();
             // Regular validation may run frequently, so cached Secret values are used here to avoid
             // repeatedly fetching from the underlying Secret Providers on every validation cycle.
             final WorkingFlowContextState workingContextState = acquireWorkingFlowContext();
             try {
-                resolvePropertyReferences(workingContextState.getContext(), step, stepConfiguration, invalidSecrets, invalidAssets, true);
+                final StepConfiguration effectiveConfiguration = createEffectiveStepConfiguration(workingContextState.getContext(), step.getName(), stepConfiguration);
+                resolvePropertyReferences(step, stepConfiguration, effectiveConfiguration, false, missingSecretsByProperty, missingAssetIdsByProperty, true);
             } finally {
                 releaseWorkingFlowContext(workingContextState);
             }
-            addInvalidReferenceResults(allResults, invalidSecrets, invalidAssets);
+            addInvalidReferenceResults(allResults, step.getName(), missingSecretsByProperty, missingAssetIdsByProperty);
         }
     }
 
-    private void addInvalidReferenceResults(final List<ValidationResult> results, final List<SecretReference> invalidSecretRefs, final List<AssetReference> invalidAssetRefs) {
-        for (final SecretReference invalidSecretRef : invalidSecretRefs) {
-            final String secretName = invalidSecretRef.getFullyQualifiedName() != null ? invalidSecretRef.getFullyQualifiedName() : invalidSecretRef.getSecretName();
+    private void addInvalidReferenceResults(final List<ValidationResult> results, final String stepName, final Map<String, SecretReference> missingSecretsByProperty,
+                                            final Map<String, Set<String>> missingAssetIdsByProperty) {
+        missingSecretsByProperty.forEach((propertyName, missingSecretRef) -> {
+            final String secretName = missingSecretRef.getFullyQualifiedName() != null ? missingSecretRef.getFullyQualifiedName() : missingSecretRef.getSecretName();
             results.add(new ValidationResult.Builder()
-                .subject("Secret Reference")
+                .subject(stepName + " / " + propertyName)
                 .valid(false)
                 .explanation("The referenced secret [" + secretName + "] could not be found")
                 .build());
-        }
+        });
 
-        for (final AssetReference invalidAssetRef : invalidAssetRefs) {
-            results.add(new ValidationResult.Builder()
-                .subject("Asset Reference")
-                .valid(false)
-                .explanation("The referenced assets [" + StringUtils.join(invalidAssetRef.getAssetIdentifiers(), ",") + "] could not be found")
-                .build());
-        }
+        missingAssetIdsByProperty.forEach((propertyName, missingAssetIds) -> {
+            for (final String missingAssetId : missingAssetIds) {
+                results.add(new ValidationResult.Builder()
+                    .subject(stepName + " / " + propertyName)
+                    .valid(false)
+                    .explanation("The referenced asset [" + missingAssetId + "] could not be found")
+                    .build());
+            }
+        });
     }
 
     private void validatePropertyReferences(final ConfigurationStep step, final StepConfiguration stepConfig, final List<ValidationResult> allResults) {
