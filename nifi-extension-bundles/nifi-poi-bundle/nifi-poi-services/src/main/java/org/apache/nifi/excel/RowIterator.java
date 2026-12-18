@@ -19,7 +19,6 @@ package org.apache.nifi.excel;
 import com.github.pjfanning.xlsx.StreamingReader;
 import org.apache.nifi.logging.ComponentLog;
 import org.apache.nifi.processor.exception.ProcessException;
-import org.apache.poi.hssf.record.crypto.Biff8EncryptionKey;
 import org.apache.poi.hssf.usermodel.HSSFWorkbook;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
@@ -53,15 +52,11 @@ class RowIterator implements Iterator<Row>, Closeable {
                     .setReadSharedFormulas(true) // NOTE: If not set to true, then data with shared formulas fail.
                     .open(in);
         } else {
-            // Providing the password to the HSSFWorkbook is done by setting a thread variable managed by
-            // Biff8EncryptionKey. After the workbook is created, the thread variable can be cleared.
-            Biff8EncryptionKey.setCurrentUserPassword(configuration.getPassword());
+            final char[] password = configuration.getPassword() != null ? configuration.getPassword().toCharArray() : null;
             try {
-                this.workbook = new HSSFWorkbook(in);
+                this.workbook = new HSSFWorkbook(in, password);
             } catch (final IOException e) {
                 throw new ProcessException("Failed to open XLS file", e);
-            } finally {
-                Biff8EncryptionKey.setCurrentUserPassword(null);
             }
         }
 
