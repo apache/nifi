@@ -712,12 +712,13 @@ public class ListFile extends AbstractListProcessor<FileInfo> {
             final Path relativePath = basePath.relativize(path);
             final Path relativePathParent = relativePath.getParent();
             final String relativeDir = relativePathParent == null ? "" : relativePathParent.toString();
+            final String normalizedRelativeDir = relativeDir.replace(File.separatorChar, '/');
             final String filename = path.getFileName().toString();
             final TimingInfo timingInfo = performanceTracker.getTimingInfo(relativeDir, filename);
 
             final File file = path.toFile();
 
-            if ((pathPattern != null) && (!pathPattern.matcher(relativeDir).matches())) {
+            if ((pathPattern != null) && (!pathPattern.matcher(normalizedRelativeDir).matches())) {
                 return false;
             }
 
