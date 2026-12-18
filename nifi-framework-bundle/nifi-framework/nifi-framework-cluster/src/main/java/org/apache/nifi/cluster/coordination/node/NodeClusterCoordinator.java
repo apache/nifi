@@ -130,6 +130,10 @@ public class NodeClusterCoordinator implements ClusterCoordinator, ProtocolHandl
     private final ConcurrentMap<String, CircularFifoQueue<NodeEvent>> nodeEvents = new ConcurrentHashMap<>(); //NOPMD
     private final ConcurrentMap<String, Thread> pendingDisconnections = new ConcurrentHashMap<>();
 
+    // For each node found to be ahead of the local Revision Update Count when no revision update was in progress, the Revision Update Count that the node reported.
+    // The node is asked to reconnect only if a later check finds the local Revision Update Count still below this recorded count.
+    private final ConcurrentMap<String, Long> nodeRevisionUpdateCountsAhead = new ConcurrentHashMap<>();
+
     private final List<ClusterTopologyEventListener> eventListeners = new CopyOnWriteArrayList<>();
 
     public NodeClusterCoordinator(
@@ -339,6 +343,7 @@ public class NodeClusterCoordinator implements ClusterCoordinator, ProtocolHandl
     private NodeConnectionStatus removeNode(final NodeIdentifier nodeId) {
         final NodeConnectionStatus status = nodeStatuses.remove(nodeId.getId());
         nodeEvents.remove(nodeId.getId());
+        nodeRevisionUpdateCountsAhead.remove(nodeId.getId());
         if (status != null) {
             onNodeRemoved(nodeId);
         }
@@ -400,6 +405,11 @@ public class NodeClusterCoordinator implements ClusterCoordinator, ProtocolHandl
             onNodeAdded(nodeId, storeState);
         } else {
             onNodeStateChange(nodeId, updatedStatus.getState());
+        }
+
+        if (evictedStatus == null || evictedStatus.getState() != updatedStatus.getState()) {
+            // Any earlier observation about the node's Revision Update Count applied to its previous state
+            nodeRevisionUpdateCountsAhead.remove(nodeId.getId());
         }
 
         return evictedStatus;
@@ -1088,19 +1098,46 @@ public class NodeClusterCoordinator implements ClusterCoordinator, ProtocolHandl
 
     @Override
     public void validateHeartbeat(final NodeHeartbeat heartbeat) {
+        final NodeIdentifier nodeId = heartbeat.getNodeIdentifier();
+
+        // The in-progress state must be read before the update count. If it were read afterward, an update could complete in between,
+        // leaving us with the old count and an in-progress state that no longer reflects that update.
+        final boolean updateInProgress = revisionManager.isRevisionUpdateInProgress();
         final long localUpdateCount = revisionManager.getRevisionUpdateCount();
         final long nodeUpdateCount = heartbeat.getRevisionUpdateCount();
 
-        if (nodeUpdateCount > localUpdateCount) {
-            // If the node's Revision Update Count is larger than ours, it indicates that the node has the incorrect set of Revisions.
-            // This can happen, for instance, if the node connects to the cluster at the same time that a new node is joining and becoming the Cluster Coordinator.
-            // This case is very rare but can occur on occasion. As a result, we check for that here and if it occurs, request that the node disconnect so that
-            // it can reconnect.
-            final String message = String.format("Node has a Revision Update Count of %s but local value is only %s. Node appears not to have the appropriate set of Component Revisions",
-                heartbeat.getRevisionUpdateCount(), localUpdateCount);
-            logger.warn("Requesting that {} reconnect to the cluster due to: {}", heartbeat.getNodeIdentifier(), message);
-            requestNodeConnect(heartbeat.getNodeIdentifier(), null);
+        if (nodeUpdateCount <= localUpdateCount) {
+            nodeRevisionUpdateCountsAhead.remove(nodeId.getId());
+            return;
         }
+
+        // The Revision Update Count is incremented only after an update completes, and cluster-wide updates are performed on all nodes at about the same time.
+        // A node that finishes an update first reports a count that is larger than ours until we finish the same update. So a larger count is not a problem
+        // by itself if we are still performing an update, or if we reach the node's count by the next heartbeat check.
+        if (updateInProgress) {
+            logger.debug("Node {} has a Revision Update Count of {} but local value is {}. Not validating because a revision update is in progress", nodeId, nodeUpdateCount, localUpdateCount);
+            return;
+        }
+
+        // A node that keeps applying updates reports a larger count at each check, and the local value may be behind by a different update each time.
+        // So the node is asked to reconnect only if the local value has not reached the count that the node reported at the previous check.
+        final Long previousNodeUpdateCount = nodeRevisionUpdateCountsAhead.put(nodeId.getId(), nodeUpdateCount);
+        if (previousNodeUpdateCount == null || localUpdateCount >= previousNodeUpdateCount) {
+            logger.debug("Node {} has a Revision Update Count of {} but local value is {}. Will request that the node reconnect if the local value has not reached {} by the next heartbeat check",
+                nodeId, nodeUpdateCount, localUpdateCount, nodeUpdateCount);
+            return;
+        }
+
+        nodeRevisionUpdateCountsAhead.remove(nodeId.getId());
+
+        // If the node's Revision Update Count is larger than ours and no update is in progress, it indicates that the node has the incorrect set of Revisions.
+        // This can happen, for instance, if the node connects to the cluster at the same time that a new node is joining and becoming the Cluster Coordinator.
+        // This case is very rare but can occur on occasion. As a result, we check for that here and if it occurs, request that the node disconnect so that
+        // it can reconnect.
+        final String message = String.format("Node has a Revision Update Count of %s but local value is only %s. Node appears not to have the appropriate set of Component Revisions",
+            nodeUpdateCount, localUpdateCount);
+        logger.warn("Requesting that {} reconnect to the cluster due to: {}", nodeId, message);
+        requestNodeConnect(nodeId, null);
     }
 
     private void requestReconnectionAsynchronously(final ReconnectionRequestMessage request, final int reconnectionAttempts, final int retrySeconds, final boolean includeDataFlow) {
