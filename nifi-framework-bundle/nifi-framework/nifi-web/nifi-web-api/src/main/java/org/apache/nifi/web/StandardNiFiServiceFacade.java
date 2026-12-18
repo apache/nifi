@@ -3817,6 +3817,8 @@ public class StandardNiFiServiceFacade implements NiFiServiceFacade {
                 + " while it is in Troubleshooting mode; exit Troubleshooting mode before modifying the Connector configuration.");
         }
 
+        connectorDAO.verifyUpdateConnector(connectorDTO);
+
         if (connectorDTO.getBundle() != null) {
             final BundleCoordinate incomingCoordinate = BundleUtils.getBundle(controllerFacade.getExtensionManager(), connector.getCanonicalClassName(), connectorDTO.getBundle());
             if (!incomingCoordinate.equals(connector.getBundleCoordinate())) {
@@ -4118,6 +4120,11 @@ public class StandardNiFiServiceFacade implements NiFiServiceFacade {
     }
 
     @Override
+    public void verifyUpdateConnectorConfigurationStep(final String id) {
+        connectorDAO.verifyUpdateConnectorConfigurationStep(id);
+    }
+
+    @Override
     public ConfigurationStepEntity updateConnectorConfigurationStep(final Revision revision, final String id,
             final String configurationStepName, final ConfigurationStepConfigurationDTO configurationStepConfiguration) {
         final NiFiUser user = NiFiUserUtils.getNiFiUser();
@@ -4163,6 +4170,11 @@ public class StandardNiFiServiceFacade implements NiFiServiceFacade {
         final PermissionsDTO operatePermissions = dtoFactory.createPermissionsDto(new OperationAuthorizable(node));
         final ConnectorStatusDTO statusDto = createConnectorStatusDto(node);
         return entityFactory.createConnectorEntity(snapshot.getComponent(), dtoFactory.createRevisionDTO(snapshot.getLastModification()), permissions, operatePermissions, statusDto);
+    }
+
+    @Override
+    public void verifyDiscardConnectorUpdate(final String connectorId) {
+        connectorDAO.verifyDiscardWorkingConfiguration(connectorId);
     }
 
     @Override

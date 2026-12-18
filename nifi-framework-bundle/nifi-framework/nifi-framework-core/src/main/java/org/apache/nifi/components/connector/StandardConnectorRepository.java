@@ -398,8 +398,19 @@ public class StandardConnectorRepository implements ConnectorRepository {
 
     private boolean isRejectableState(final ConnectorState state) {
         return state == ConnectorState.DRAINING
-                || state == ConnectorState.PREPARING_FOR_UPDATE
+                || isUpdatingState(state);
+    }
+
+    private static boolean isUpdatingState(final ConnectorState state) {
+        return state == ConnectorState.PREPARING_FOR_UPDATE
                 || state == ConnectorState.UPDATING;
+    }
+
+    // An update is in progress from the moment applyUpdate reserves the Connector, which is before its state changes,
+    // until the update task has restored the Connector's state.
+    private boolean isUpdateInProgress(final ConnectorNode connector) {
+        return isUpdatingState(connector.getCurrentState())
+                || connectorsBeingUpdated.containsKey(connector.getIdentifier());
     }
 
     private ConnectorState waitForStableState(final ConnectorNode connector, final ConnectorState initialState) {
@@ -804,10 +815,13 @@ public class StandardConnectorRepository implements ConnectorRepository {
 
     @Override
     public void verifyApplyUpdate(final ConnectorNode connector) {
-        final ConnectorState currentState = connector.getCurrentState();
-        if (currentState == ConnectorState.PREPARING_FOR_UPDATE || currentState == ConnectorState.UPDATING
-                || connectorsBeingUpdated.containsKey(connector.getIdentifier())) {
+        if (isUpdateInProgress(connector)) {
             throw updateAlreadyInProgress(connector);
+        }
+        // When a drain finishes it sets the Connector's state to STOPPED, which would overwrite the state of an update
+        // started during the drain.
+        if (connector.getCurrentState() == ConnectorState.DRAINING) {
+            throw new IllegalStateException("Cannot apply an update to " + connector + " while it is draining FlowFiles");
         }
     }
 
@@ -1113,10 +1127,7 @@ public class StandardConnectorRepository implements ConnectorRepository {
 
     @Override
     public void updateConnector(final ConnectorNode connector, final String name) {
-        if (connector.getCurrentState() == ConnectorState.TROUBLESHOOTING) {
-            throw new IllegalStateException("Cannot update the configuration of " + connector + " while it is in Troubleshooting mode; "
-                + "exit Troubleshooting mode before modifying the Connector configuration.");
-        }
+        verifyConfigureConnector(connector);
 
         if (configurationProvider != null) {
             // Load the latest provider state so that other in-flight working changes are not overwritten by a rename.
@@ -1131,7 +1142,7 @@ public class StandardConnectorRepository implements ConnectorRepository {
     }
 
     @Override
-    public void configureConnector(final ConnectorNode connector, final String stepName, final StepConfiguration configuration) throws FlowUpdateException {
+    public void verifyConfigureConnector(final ConnectorNode connector) {
         if (connector.getCurrentState() == ConnectorState.TROUBLESHOOTING) {
             throw new IllegalStateException("Cannot modify the configuration of " + connector + " while it is in Troubleshooting mode; "
                 + "exit Troubleshooting mode before modifying the Connector configuration.");
@@ -1139,6 +1150,14 @@ public class StandardConnectorRepository implements ConnectorRepository {
         if (connector.getCurrentState() == ConnectorState.DRAINING) {
             throw new IllegalStateException("Cannot modify the configuration of " + connector + " while it is draining an upgrade.");
         }
+        if (isUpdateInProgress(connector)) {
+            throw new IllegalStateException("Cannot modify the configuration of " + connector + " while an update to it is in progress.");
+        }
+    }
+
+    @Override
+    public void configureConnector(final ConnectorNode connector, final String stepName, final StepConfiguration configuration) throws FlowUpdateException {
+        verifyConfigureConnector(connector);
 
         if (configurationProvider != null) {
             final ConnectorWorkingConfiguration mergedConfiguration = buildMergedWorkingConfiguration(connector, stepName, configuration);
@@ -1169,11 +1188,22 @@ public class StandardConnectorRepository implements ConnectorRepository {
     }
 
     @Override
-    public void discardWorkingConfiguration(final ConnectorNode connector) {
+    public void verifyDiscardWorkingConfiguration(final ConnectorNode connector) {
         if (connector.getCurrentState() == ConnectorState.TROUBLESHOOTING) {
             throw new IllegalStateException("Cannot discard the working configuration of " + connector + " while it is in Troubleshooting mode; "
                 + "exit Troubleshooting mode before modifying the Connector configuration.");
         }
+        if (connector.getCurrentState() == ConnectorState.DRAINING) {
+            throw new IllegalStateException("Cannot discard the working configuration of " + connector + " while it is draining an upgrade.");
+        }
+        if (isUpdateInProgress(connector)) {
+            throw new IllegalStateException("Cannot discard the working configuration of " + connector + " while an update to it is in progress.");
+        }
+    }
+
+    @Override
+    public void discardWorkingConfiguration(final ConnectorNode connector) {
+        verifyDiscardWorkingConfiguration(connector);
 
         if (configurationProvider != null) {
             configurationProvider.discard(connector.getIdentifier());
@@ -1268,7 +1298,22 @@ public class StandardConnectorRepository implements ConnectorRepository {
     }
 
     @Override
+    public void verifyStoreAsset(final ConnectorNode connector) {
+        if (connector.getCurrentState() == ConnectorState.DRAINING) {
+            throw new IllegalStateException("Cannot store an asset for " + connector + " while it is draining FlowFiles.");
+        }
+        if (isUpdateInProgress(connector)) {
+            throw new IllegalStateException("Cannot store an asset for " + connector + " while an update to it is in progress.");
+        }
+    }
+
+    @Override
     public Asset storeAsset(final String connectorId, final String assetId, final String assetName, final InputStream content) throws IOException {
+        final ConnectorNode connector = connectors.get(connectorId);
+        if (connector != null) {
+            verifyStoreAsset(connector);
+        }
+
         if (configurationProvider == null) {
             return assetManager.saveAsset(connectorId, assetId, assetName, content);
         }
@@ -1336,6 +1381,13 @@ public class StandardConnectorRepository implements ConnectorRepository {
 
         final String connectorId = connector.getIdentifier();
 
+        // The update uses the Assets that were current when it started, so the provider must not replace them until the
+        // update completes. applyUpdate syncs before it changes the Connector's state, so its own sync still runs.
+        if (isUpdatingState(connector.getCurrentState())) {
+            logger.debug("Skipping sync of assets from provider for connector [{}] while an update is in progress", connectorId);
+            return;
+        }
+
         final ReentrantLock assetLock = getAssetLock(connectorId);
         assetLock.lock();
         try {
@@ -1358,9 +1410,11 @@ public class StandardConnectorRepository implements ConnectorRepository {
         if (configurationProvider == null) {
             return;
         }
-        // A read must not pull an external edit into the working configuration while the upgrade hook is running.
-        // The hook and the flow it applies have to use the configuration that was current when evolution started.
-        if (connector.getCurrentState() == ConnectorState.DRAINING) {
+        // A read must not pull an external edit into the working configuration while the upgrade hook is running or
+        // while an update is in progress. The hook, the update and the flow they apply have to use the configuration
+        // that was current when they started. This checks the state rather than the update reservation, because
+        // applyUpdate syncs while it holds the reservation, before it changes the Connector's state.
+        if (isRejectableState(connector.getCurrentState())) {
             return;
         }
 

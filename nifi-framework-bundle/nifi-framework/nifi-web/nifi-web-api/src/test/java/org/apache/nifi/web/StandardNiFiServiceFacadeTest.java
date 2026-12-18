@@ -2537,6 +2537,24 @@ public class StandardNiFiServiceFacadeTest {
     }
 
     @Test
+    public void testVerifyUpdateConnectorRejectsRenameWhileUpdating() {
+        final String connectorId = "connector-id";
+        final ConnectorDAO connectorDAO = mock(ConnectorDAO.class);
+        serviceFacade.setConnectorDAO(connectorDAO);
+
+        final ConnectorNode connectorNode = mock(ConnectorNode.class);
+        when(connectorDAO.getConnector(connectorId, ConnectorSyncMode.LOCAL_ONLY)).thenReturn(connectorNode);
+        when(connectorNode.getCurrentState()).thenReturn(ConnectorState.UPDATING);
+
+        final ConnectorDTO connectorDTO = new ConnectorDTO();
+        connectorDTO.setId(connectorId);
+        connectorDTO.setName("Renamed Connector");
+        doThrow(new IllegalStateException("update in progress")).when(connectorDAO).verifyUpdateConnector(connectorDTO);
+
+        assertThrows(IllegalStateException.class, () -> serviceFacade.verifyUpdateConnector(connectorDTO));
+    }
+
+    @Test
     public void testVerifyUpdateConnectorRequiresReloadVerificationWhenBundleChanges() {
         final String connectorId = "connector-id";
         final String type = "org.apache.nifi.connectors.TestConnector";

@@ -157,19 +157,33 @@ public interface ConnectorRepository {
      *
      * @param connector the Connector to update
      * @param name the new name for the Connector
+     * @throws IllegalStateException if the working configuration of the Connector cannot be modified, as described in
+     * {@link #verifyConfigureConnector(ConnectorNode)}
      */
     void updateConnector(ConnectorNode connector, String name);
 
     void configureConnector(ConnectorNode connector, String stepName, StepConfiguration configuration) throws FlowUpdateException;
+
+    /**
+     * Verifies that the working configuration of the given Connector can be modified. It cannot be modified while the
+     * Connector is in Troubleshooting mode, while it is draining FlowFiles, or while an update to it is in progress,
+     * because the update applies the working configuration that was current when it started.
+     *
+     * @param connector the Connector to verify
+     * @throws IllegalStateException if the working configuration of the Connector cannot be modified
+     */
+    void verifyConfigureConnector(ConnectorNode connector);
 
     void applyUpdate(ConnectorNode connector, ConnectorUpdateContext context) throws FlowUpdateException;
 
     /**
      * Verifies that an update can be applied to the given Connector. An update cannot be applied while an earlier update
      * to the same Connector is still in progress, because two updates applied concurrently race on the Connector's state.
+     * Nor can it be applied while the Connector is draining FlowFiles, because the drain sets the Connector's state when
+     * it finishes and would overwrite the state of the update.
      *
      * @param connector the Connector to verify
-     * @throws IllegalStateException if an update to the Connector is already in progress
+     * @throws IllegalStateException if an update to the Connector is already in progress or the Connector is draining
      */
     void verifyApplyUpdate(ConnectorNode connector);
 
@@ -177,6 +191,15 @@ public interface ConnectorRepository {
         List<VersionedConfigurationStep> workingFlowConfiguration, Bundle flowContextBundle) throws FlowUpdateException;
 
     void discardWorkingConfiguration(ConnectorNode connector);
+
+    /**
+     * Verifies that the working configuration of the given Connector can be discarded. The same rules apply as for
+     * {@link #verifyConfigureConnector(ConnectorNode)}.
+     *
+     * @param connector the Connector to verify
+     * @throws IllegalStateException if the working configuration of the Connector cannot be discarded
+     */
+    void verifyDiscardWorkingConfiguration(ConnectorNode connector);
 
     /**
      * Verifies that the given Connector can transition into Troubleshooting mode. This verification
@@ -238,6 +261,17 @@ public interface ConnectorRepository {
     FrameworkConnectorInitializationContextBuilder createInitializationContextBuilder();
 
     /**
+     * Verifies that an asset can be stored for the given Connector. An asset cannot be stored while the Connector is
+     * draining FlowFiles or while an update to it is in progress, because the update deletes every asset that its
+     * configuration does not reference when it completes. An asset can be stored while the Connector is in
+     * Troubleshooting mode.
+     *
+     * @param connector the Connector to verify
+     * @throws IllegalStateException if an asset cannot be stored for the Connector
+     */
+    void verifyStoreAsset(ConnectorNode connector);
+
+    /**
      * Stores an asset for the given connector. If a {@link ConnectorConfigurationProvider} is configured,
      * the asset is also uploaded to the external store and a mapping between the NiFi asset ID and the
      * external ID is recorded. If the provider upload fails, the local asset is rolled back.
@@ -248,6 +282,8 @@ public interface ConnectorRepository {
      * @param content the binary content of the asset
      * @return the stored Asset
      * @throws IOException if an I/O error occurs during storage
+     * @throws IllegalStateException if an asset cannot be stored for the Connector, as described in
+     * {@link #verifyStoreAsset(ConnectorNode)}
      */
     Asset storeAsset(String connectorId, String assetId, String assetName, InputStream content) throws IOException;
 

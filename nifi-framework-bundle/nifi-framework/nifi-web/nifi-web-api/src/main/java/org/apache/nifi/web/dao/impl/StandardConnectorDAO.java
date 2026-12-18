@@ -151,6 +151,14 @@ public class StandardConnectorDAO implements ConnectorDAO {
     }
 
     @Override
+    public void verifyUpdateConnector(final ConnectorDTO connectorDTO) {
+        final ConnectorNode connector = requireConnector(connectorDTO.getId(), ConnectorSyncMode.LOCAL_ONLY);
+        if (connectorDTO.getName() != null) {
+            getConnectorRepository().verifyConfigureConnector(connector);
+        }
+    }
+
+    @Override
     public void updateConnector(final ConnectorDTO connectorDTO) {
         final ConnectorNode connector = requireConnector(connectorDTO.getId(), ConnectorSyncMode.LOCAL_ONLY);
         updateBundle(connector, connectorDTO);
@@ -270,6 +278,12 @@ public class StandardConnectorDAO implements ConnectorDAO {
     }
 
     @Override
+    public void verifyUpdateConnectorConfigurationStep(final String id) {
+        final ConnectorNode connector = requireConnector(id, ConnectorSyncMode.LOCAL_ONLY);
+        getConnectorRepository().verifyConfigureConnector(connector);
+    }
+
+    @Override
     public void updateConnectorConfigurationStep(final String id, final String configurationStepName, final ConfigurationStepConfigurationDTO configurationStepDto) {
         // ConnectorRepository.configureConnector consults the provider directly when merging the step,
         // so a sync at the lookup would be redundant.
@@ -344,6 +358,12 @@ public class StandardConnectorDAO implements ConnectorDAO {
     }
 
     @Override
+    public void verifyDiscardWorkingConfiguration(final String id) {
+        final ConnectorNode connector = requireConnector(id, ConnectorSyncMode.LOCAL_ONLY);
+        getConnectorRepository().verifyDiscardWorkingConfiguration(connector);
+    }
+
+    @Override
     public void discardWorkingConfiguration(final String id) {
         // The working configuration is being thrown away; reading the latest from the provider first serves no purpose.
         final ConnectorNode connector = requireConnector(id, ConnectorSyncMode.LOCAL_ONLY);
@@ -376,7 +396,8 @@ public class StandardConnectorDAO implements ConnectorDAO {
 
     @Override
     public void verifyCreateAsset(final String id) {
-        requireConnector(id, ConnectorSyncMode.LOCAL_ONLY);
+        final ConnectorNode connector = requireConnector(id, ConnectorSyncMode.LOCAL_ONLY);
+        getConnectorRepository().verifyStoreAsset(connector);
     }
 
     @Override

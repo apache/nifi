@@ -80,7 +80,7 @@ public class ClusteredConnectorIT extends ConnectorCrudIT {
 
         // Make changes on node 1 and apply the change
         getClientUtil().configureConnector(connector.getId(), "Ignored Step", Map.of("Ignored Property", "Applied While Disconnected"));
-        getNifiClient().getConnectorClient().applyUpdate(connector);
+        getClientUtil().applyConnectorUpdate(connector);
         logger.info("Applied configuration change on Node 1 while Node 2 is disconnected");
 
         // Configure the connector to yet another value on node 1 but do NOT apply the change
