@@ -2663,7 +2663,7 @@ public class StandardConnectorNode implements ConnectorNode, GroupedComponent {
                 }
 
                 final ConfigurationStep configurationStep = optionalStep.get();
-                final List<SecretReference> invalidSecretRefs = new ArrayList<>();
+                final Map<String, SecretReference> missingSecretsByProperty = new LinkedHashMap<>();
                 final Map<String, Set<String>> missingAssetIdsByProperty = new LinkedHashMap<>();
 
                 // Bypass the Secret value cache during verification so the user sees results based on the current
@@ -2671,7 +2671,7 @@ public class StandardConnectorNode implements ConnectorNode, GroupedComponent {
                 // in the working configuration merged with the overrides, so that a step is verified as it would be applied.
                 final StepConfiguration effectiveConfiguration = createEffectiveStepConfiguration(workingContext, stepName, configurationOverrides);
                 final Map<String, String> resolvedPropertyOverrides = resolvePropertyReferences(configurationStep, configurationOverrides, effectiveConfiguration, true,
-                    invalidSecretRefs, missingAssetIdsByProperty, false);
+                    missingSecretsByProperty, missingAssetIdsByProperty, false);
 
                 final DescribedValueProvider allowableValueProvider = (step, propertyName) -> fetchAllowableValues(step, propertyName, workingContext);
 
@@ -2684,7 +2684,7 @@ public class StandardConnectorNode implements ConnectorNode, GroupedComponent {
                 validatePropertyReferences(configurationStep, effectiveConfiguration, validationResults);
 
                 // If there are any invalid secrets or assets referenced, add Validation Results for them.
-                addInvalidReferenceResults(validationResults, stepName, invalidSecretRefs, missingAssetIdsByProperty);
+                addInvalidReferenceResults(validationResults, stepName, missingSecretsByProperty, missingAssetIdsByProperty);
 
                 // If there are any framework-level validation failures, we do not run the Connector-specific validation because
                 // doing so would mean that we must provide weak guarantees about the state of the configuration when the Connector's
@@ -2736,7 +2736,7 @@ public class StandardConnectorNode implements ConnectorNode, GroupedComponent {
      * @param effectiveConfiguration the working configuration of the step merged with the overrides, used to decide which properties apply
      * @param checkEffectiveReferences {@code true} to check the references of the effective configuration and to also resolve the
      *     Secret references of the effective configuration that are not overridden, {@code false} to check only the references of the overrides
-     * @param invalidSecretRefs receives the Secret references that could not be found
+     * @param missingSecretsByProperty receives, for each property name, the referenced Secret that could not be found
      * @param missingAssetIdsByProperty receives, for each property name, the identifiers of referenced Assets that are unknown or whose file does not exist
      * @param useCache {@code true} to use cached Secret values, {@code false} to fetch the current values from the Secret Providers
      * @return the resolved value of each overridden property, of each Secret reference resolved from the effective configuration,
@@ -2744,7 +2744,7 @@ public class StandardConnectorNode implements ConnectorNode, GroupedComponent {
      */
     private Map<String, String> resolvePropertyReferences(final ConfigurationStep configurationStep, final StepConfiguration configurationOverrides,
                                                           final StepConfiguration effectiveConfiguration, final boolean checkEffectiveReferences,
-                                                          final List<SecretReference> invalidSecretRefs, final Map<String, Set<String>> missingAssetIdsByProperty,
+                                                          final Map<String, SecretReference> missingSecretsByProperty, final Map<String, Set<String>> missingAssetIdsByProperty,
                                                           final boolean useCache) {
 
         final Map<String, String> resolvedProperties = new HashMap<>();
@@ -2756,19 +2756,21 @@ public class StandardConnectorNode implements ConnectorNode, GroupedComponent {
             // want to find all Secrets by Provider and then call fetchSecrets() once per Provider.
             // Structurally-empty SECRET_REFERENCE entries (a typed reference with no FQN/secretName) are skipped here so the
             // connector's own required-property validation produces "<name> is required" instead of "[null] could not be found".
-            final Set<SecretReference> secretReferences = checkedConfiguration.getPropertyValues().entrySet().stream()
-                .filter(entry -> entry.getValue() != null && entry.getValue().getValueType() == ConnectorValueType.SECRET_REFERENCE)
-                .filter(entry -> !isEmptySecretReference((SecretReference) entry.getValue()))
-                .filter(entry -> isPropertyApplicable(entry.getKey(), descriptorLookup, effectiveConfiguration))
-                .map(entry -> (SecretReference) entry.getValue())
-                .collect(Collectors.toSet());
+            final Map<String, SecretReference> secretReferencesByProperty = new LinkedHashMap<>();
+            for (final Map.Entry<String, ConnectorValueReference> entry : checkedConfiguration.getPropertyValues().entrySet()) {
+                if (entry.getValue() instanceof final SecretReference secretReference && !isEmptySecretReference(secretReference)
+                        && isPropertyApplicable(entry.getKey(), descriptorLookup, effectiveConfiguration)) {
+                    secretReferencesByProperty.put(entry.getKey(), secretReference);
+                }
+            }
 
+            final Set<SecretReference> secretReferences = new HashSet<>(secretReferencesByProperty.values());
             final Map<SecretReference, Secret> secretsByReference = secretReferences.isEmpty()
                 ? Map.of()
                 : initializationContext.getSecretsManager().getSecrets(secretReferences, useCache);
-            secretsByReference.forEach((ref, secret) -> {
-                if (secret == null) {
-                    invalidSecretRefs.add(ref);
+            secretReferencesByProperty.forEach((propertyName, secretReference) -> {
+                if (secretsByReference.containsKey(secretReference) && secretsByReference.get(secretReference) == null) {
+                    missingSecretsByProperty.put(propertyName, secretReference);
                 }
             });
 
@@ -3591,31 +3593,31 @@ public class StandardConnectorNode implements ConnectorNode, GroupedComponent {
             validatePropertyReferences(step, namedStepConfig.configuration(), allResults);
 
             // Check for invalid Secret and Asset references
-            final List<SecretReference> invalidSecrets = new ArrayList<>();
+            final Map<String, SecretReference> missingSecretsByProperty = new LinkedHashMap<>();
             final Map<String, Set<String>> missingAssetIdsByProperty = new LinkedHashMap<>();
             // Regular validation may run frequently, so cached Secret values are used here to avoid
             // repeatedly fetching from the underlying Secret Providers on every validation cycle.
             final WorkingFlowContextState workingContextState = acquireWorkingFlowContext();
             try {
                 final StepConfiguration effectiveConfiguration = createEffectiveStepConfiguration(workingContextState.getContext(), step.getName(), stepConfiguration);
-                resolvePropertyReferences(step, stepConfiguration, effectiveConfiguration, false, invalidSecrets, missingAssetIdsByProperty, true);
+                resolvePropertyReferences(step, stepConfiguration, effectiveConfiguration, false, missingSecretsByProperty, missingAssetIdsByProperty, true);
             } finally {
                 releaseWorkingFlowContext(workingContextState);
             }
-            addInvalidReferenceResults(allResults, step.getName(), invalidSecrets, missingAssetIdsByProperty);
+            addInvalidReferenceResults(allResults, step.getName(), missingSecretsByProperty, missingAssetIdsByProperty);
         }
     }
 
-    private void addInvalidReferenceResults(final List<ValidationResult> results, final String stepName, final List<SecretReference> invalidSecretRefs,
+    private void addInvalidReferenceResults(final List<ValidationResult> results, final String stepName, final Map<String, SecretReference> missingSecretsByProperty,
                                             final Map<String, Set<String>> missingAssetIdsByProperty) {
-        for (final SecretReference invalidSecretRef : invalidSecretRefs) {
-            final String secretName = invalidSecretRef.getFullyQualifiedName() != null ? invalidSecretRef.getFullyQualifiedName() : invalidSecretRef.getSecretName();
+        missingSecretsByProperty.forEach((propertyName, missingSecretRef) -> {
+            final String secretName = missingSecretRef.getFullyQualifiedName() != null ? missingSecretRef.getFullyQualifiedName() : missingSecretRef.getSecretName();
             results.add(new ValidationResult.Builder()
-                .subject("Secret Reference")
+                .subject(stepName + " / " + propertyName)
                 .valid(false)
                 .explanation("The referenced secret [" + secretName + "] could not be found")
                 .build());
-        }
+        });
 
         missingAssetIdsByProperty.forEach((propertyName, missingAssetIds) -> {
             for (final String missingAssetId : missingAssetIds) {
