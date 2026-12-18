@@ -40,6 +40,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 public class FlowConfigurationArchiveManager {
 
@@ -147,7 +148,9 @@ public class FlowConfigurationArchiveManager {
         // Collect archive files by its name
         final long now = System.currentTimeMillis();
         final AtomicLong totalArchiveSize = new AtomicLong(0);
-        final List<Path> archives = Files.walk(archiveDir, 1).filter(p -> {
+        final List<Path> archives;
+    try (final Stream<Path> walkStream = Files.walk(archiveDir, 1)) {
+        archives = walkStream.filter(p -> {
             final String filename = p.getFileName().toString();
             if (Files.isRegularFile(p) && filename.endsWith("_" + originalFlowConfigFileName)) {
                 final Matcher matcher = archiveFilenamePattern.matcher(filename);
@@ -162,6 +165,7 @@ public class FlowConfigurationArchiveManager {
             }
             return false;
         }).collect(Collectors.toList());
+    }
 
         // Sort by timestamp.
         archives.sort(Comparator.comparingLong(path -> path.toFile().lastModified()));
