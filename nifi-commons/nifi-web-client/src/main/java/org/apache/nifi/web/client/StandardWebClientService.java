@@ -47,13 +47,18 @@ import java.net.http.HttpClient.Version;
 import java.net.http.HttpHeaders;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Flow;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import javax.net.ssl.SSLContext;
 
 /**
@@ -377,24 +382,53 @@ public class StandardWebClientService implements WebClientService, Closeable {
         }
 
         private HttpResponse<InputStream> getResponse(final HttpRequest request) {
+            final Duration bodyReadTimeout = readTimeout;
+            final HttpResponse.BodyHandler<InputStream> bodyHandler;
+
+            if (bodyReadTimeout == null) {
+                bodyHandler = HttpResponse.BodyHandlers.ofInputStream();
+            } else {
+                // ResponseBodyInputStream enforces timeouts on response body reading in place of JDK-8208693
+                bodyHandler = responseInfo -> new ResponseBodyInputStream(bodyReadTimeout);
+            }
+            final CompletableFuture<HttpResponse<InputStream>> responseFuture = httpClient.sendAsync(request, bodyHandler);
+
+            // Prefer Read Timeout over Write Timeout
+            final Duration responseHeadersTimeout = bodyReadTimeout == null ? writeTimeout : bodyReadTimeout;
             try {
-                return httpClient.send(request, HttpResponse.BodyHandlers.ofInputStream());
-            } catch (final IOException e) {
-                throw new WebClientServiceException("Request execution failed", e, uri, httpRequestMethod);
+                if (responseHeadersTimeout == null) {
+                    return responseFuture.get();
+                }
+
+                return responseFuture.get(responseHeadersTimeout.toMillis(), TimeUnit.MILLISECONDS);
+            } catch (final ExecutionException e) {
+                throw new WebClientServiceException("Request execution failed", e.getCause(), uri, httpRequestMethod);
+            } catch (final TimeoutException e) {
+                cancelResponse(responseFuture);
+                final String message = "Response headers not received within %d ms".formatted(responseHeadersTimeout.toMillis());
+                throw new WebClientServiceException("Request execution failed", new HttpTimeoutException(message), uri, httpRequestMethod);
             } catch (final InterruptedException e) {
+                cancelResponse(responseFuture);
                 throw new WebClientServiceException("Request execution interrupted", e, uri, httpRequestMethod);
             }
         }
 
-        private HttpRequest getRequest() {
-            if (writeTimeout != null) {
-                requestBuilder.timeout(writeTimeout);
-            }
-            // Prefer Read Timeout over Write Timeout when specified
-            if (readTimeout != null) {
-                requestBuilder.timeout(readTimeout);
-            }
+        private void cancelResponse(final CompletableFuture<HttpResponse<InputStream>> responseFuture) {
+            // Cancelling with interruption enabled is required for the HTTP Client to abort the exchange
+            responseFuture.cancel(true);
 
+            // Closing the body of a response received before cancellation completes the request, since an unread
+            // response body keeps the request open and blocks HttpClient.close() from completing
+            responseFuture.thenAccept(response -> {
+                try {
+                    response.body().close();
+                } catch (final IOException ignored) {
+                    // Closing the response body is best effort after cancellation
+                }
+            });
+        }
+
+        private HttpRequest getRequest() {
             if (httpVersion != null) {
                 requestBuilder.version(httpVersion);
             }

@@ -19,6 +19,7 @@ package org.apache.nifi.web.client;
 import mockwebserver3.MockResponse;
 import mockwebserver3.MockWebServer;
 import mockwebserver3.RecordedRequest;
+import mockwebserver3.SocketEffect;
 import org.apache.nifi.web.client.api.HttpEntityHeaders;
 import org.apache.nifi.web.client.api.HttpRequestMethod;
 import org.apache.nifi.web.client.api.HttpRequestUriSpec;
@@ -41,6 +42,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.ConnectException;
 import java.net.Proxy;
 import java.net.URI;
 import java.net.http.HttpTimeoutException;
@@ -77,6 +79,10 @@ public class StandardWebClientServiceTest {
     private static final byte[] TEXT_BODY = RESPONSE_BODY.getBytes(StandardCharsets.UTF_8);
 
     private static final Duration FAILURE_TIMEOUT = Duration.ofMillis(100);
+
+    private static final Duration READ_TIMEOUT = Duration.ofSeconds(30);
+
+    private static final Duration STALLED_RESPONSE_READ_TIMEOUT = Duration.ofSeconds(1);
 
     private static final String ACCEPT_HEADER = "Accept";
 
@@ -117,6 +123,7 @@ public class StandardWebClientServiceTest {
         mockWebServer.start();
 
         service = new StandardWebClientService();
+        service.setReadTimeout(READ_TIMEOUT);
     }
 
     @AfterEach
@@ -163,6 +170,37 @@ public class StandardWebClientServiceTest {
         );
 
         assertInstanceOf(HttpTimeoutException.class, exception.getCause());
+    }
+
+    @Test
+    void testHttpTimeoutExceptionReadingResponseBody() throws IOException, InterruptedException {
+        final MockResponse stalledResponse = new MockResponse.Builder()
+                .code(HttpResponseStatus.OK.getCode())
+                .body(RESPONSE_BODY)
+                .onResponseBody(SocketEffect.Stall.INSTANCE)
+                .build();
+        mockWebServer.enqueue(stalledResponse);
+
+        service.setReadTimeout(STALLED_RESPONSE_READ_TIMEOUT);
+
+        try (final HttpResponseEntity httpResponseEntity = service.get().uri(getRootUri()).retrieve()) {
+            assertEquals(HttpResponseStatus.OK.getCode(), httpResponseEntity.statusCode());
+
+            final InputStream body = httpResponseEntity.body();
+            assertThrows(HttpTimeoutException.class, body::readAllBytes);
+        }
+
+        // Timing out while reading a response body closes the connection without affecting subsequent requests
+        runRequestMethod(service.get(), StandardHttpRequestMethod.GET, HttpResponseStatus.OK);
+    }
+
+    @Test
+    void testConnectException() {
+        final URI rootUri = getRootUri();
+        mockWebServer.close();
+
+        final WebClientServiceException exception = assertThrows(WebClientServiceException.class, () -> service.get().uri(rootUri).retrieve());
+        assertInstanceOf(ConnectException.class, exception.getCause());
     }
 
     @Test
