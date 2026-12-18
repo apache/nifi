@@ -53,9 +53,15 @@ public abstract class KafkaProducerWrapper {
     public void send(final Iterator<KafkaRecord> kafkaRecords, final PublishContext publishContext, final ProducerCallback callback) {
         while (kafkaRecords.hasNext()) {
             final KafkaRecord kafkaRecord = kafkaRecords.next();
-            final ProducerRecord<byte[], byte[]> producerRecord = toProducerRecord(kafkaRecord, publishContext);
-            producer.send(producerRecord, callback);
-            callback.send(producerRecord.topic());
+            final String topic = Optional.ofNullable(kafkaRecord.getTopic()).orElse(publishContext.getTopic());
+            try {
+                final ProducerRecord<byte[], byte[]> producerRecord = toProducerRecord(kafkaRecord, publishContext);
+                callback.send(producerRecord.topic());
+                producer.send(producerRecord, callback.forTopic(producerRecord.topic()));
+            } catch (final Exception e) {
+                callback.recordFailure(topic);
+                throw e;
+            }
         }
     }
 

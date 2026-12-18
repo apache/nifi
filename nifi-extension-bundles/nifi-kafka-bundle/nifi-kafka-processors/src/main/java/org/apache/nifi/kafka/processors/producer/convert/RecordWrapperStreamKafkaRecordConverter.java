@@ -24,6 +24,7 @@ import org.apache.nifi.kafka.processors.producer.wrapper.WrapperRecord;
 import org.apache.nifi.kafka.service.api.header.RecordHeader;
 import org.apache.nifi.kafka.service.api.record.KafkaRecord;
 import org.apache.nifi.logging.ComponentLog;
+import org.apache.nifi.processor.exception.ProcessException;
 import org.apache.nifi.schema.access.SchemaNotFoundException;
 import org.apache.nifi.serialization.MalformedRecordException;
 import org.apache.nifi.serialization.RecordReader;
@@ -102,8 +103,23 @@ public class RecordWrapperStreamKafkaRecordConverter implements KafkaRecordConve
 
             @Override
             public KafkaRecord next() {
+                String topic = null;
                 try {
                     final Record record = pushBackRecordSet.next();
+
+                    Integer partition = null;
+                    if (metadataStrategy == RecordMetadataStrategy.FROM_RECORD) {
+                        final MapRecord myMetadataRecord = (MapRecord) record.getValue(WrapperRecord.METADATA);
+                        if (myMetadataRecord == null) {
+                            throw new IOException("Wrapper record is missing required metadata field");
+                        }
+                        topic = myMetadataRecord.getAsString(WrapperRecord.TOPIC);
+                        if (topic == null || topic.isBlank()) {
+                            throw new IOException("Wrapper record metadata is missing required topic");
+                        }
+                        partition = myMetadataRecord.getAsInt(WrapperRecord.PARTITION);
+                    }
+
                     final RecordFieldConverter converter = new RecordFieldConverter(record, flowFile, logger);
                     final byte[] key = converter.toBytes(WrapperRecord.KEY, keyWriterFactory);
                     final byte[] value = converter.toBytes(WrapperRecord.VALUE, writerFactory);
@@ -113,21 +129,21 @@ public class RecordWrapperStreamKafkaRecordConverter implements KafkaRecordConve
                     }
 
                     final List<RecordHeader> headers = getKafkaHeaders(record);
-
-                    // wrapper record may specify custom topic / partition
-                    String topic = null;
-                    Integer partition = null;
-                    if (metadataStrategy == RecordMetadataStrategy.FROM_RECORD) {
-                        final MapRecord myMetadataRecord = (MapRecord) record.getValue(WrapperRecord.METADATA);
-                        topic = myMetadataRecord.getAsString(WrapperRecord.TOPIC);
-                        partition = myMetadataRecord.getAsInt(WrapperRecord.PARTITION);
-                    }
-
                     return new KafkaRecord(topic, partition, null, key, value, headers);
                 } catch (final IOException e) {
-                    throw new UncheckedIOException("Record conversion failed", e);
+                    final String message = topic != null
+                            ? String.format("Record conversion failed for topic [%s]", topic)
+                            : "Record conversion failed";
+                    throw new UncheckedIOException(message, e);
+                } catch (final RuntimeException e) {
+                    if (topic != null) {
+                        throw new ProcessException(String.format("Record conversion failed for topic [%s]", topic), e);
+                    }
+                    throw e;
                 }
             }
+
+
 
             private List<RecordHeader> getKafkaHeaders(final Record record) {
                 final List<RecordHeader> headers = new ArrayList<>();
