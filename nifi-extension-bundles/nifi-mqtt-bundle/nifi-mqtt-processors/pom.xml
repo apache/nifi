@@ -92,7 +92,7 @@
         <dependency>
             <groupId>com.hivemq</groupId>
             <artifactId>hivemq-community-edition-embedded</artifactId>
-            <version>2026.5</version>
+            <version>2026.6</version>
             <scope>test</scope>
         </dependency>
         <dependency>
