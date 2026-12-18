@@ -24,7 +24,6 @@ import org.apache.nifi.serialization.record.Record;
 import org.apache.nifi.serialization.record.RecordField;
 import org.apache.nifi.serialization.record.RecordFieldType;
 import org.apache.nifi.serialization.record.RecordSchema;
-import org.apache.poi.hssf.record.crypto.Biff8EncryptionKey;
 import org.apache.poi.hssf.usermodel.HSSFWorkbook;
 import org.apache.poi.openxml4j.opc.OPCPackage;
 import org.apache.poi.poifs.crypt.EncryptionInfo;
@@ -413,11 +412,12 @@ public class TestExcelRecordReader {
     }
 
     private static void createPasswordProtectedOlderExcelWorkbook() throws Exception {
-        Biff8EncryptionKey.setCurrentUserPassword(PASSWORD);
-        try (final InputStream inputStream = createWorkbook(DATA, HSSFWorkbook::new)) {
-            inputStream.transferTo(PASSWORD_PROTECTED_OLDER_EXCEL);
-        } finally {
-            Biff8EncryptionKey.setCurrentUserPassword(null);
+        try (HSSFWorkbook workbook = new HSSFWorkbook()) {
+            workbook.setOutputPassword(PASSWORD.toCharArray());
+
+            try (final InputStream inputStream = createWorkbook(DATA, () -> workbook)) {
+                inputStream.transferTo(PASSWORD_PROTECTED_OLDER_EXCEL);
+            }
         }
     }
 

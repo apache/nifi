@@ -37,7 +37,6 @@ import org.apache.nifi.processor.ProcessSession;
 import org.apache.nifi.processor.Relationship;
 import org.apache.nifi.processor.exception.ProcessException;
 import org.apache.nifi.processor.util.StandardValidators;
-import org.apache.poi.hssf.record.crypto.Biff8EncryptionKey;
 import org.apache.poi.hssf.usermodel.HSSFRow;
 import org.apache.poi.hssf.usermodel.HSSFSheet;
 import org.apache.poi.hssf.usermodel.HSSFWorkbook;
@@ -295,12 +294,10 @@ public class SplitExcel extends AbstractProcessor {
     }
 
     private void handleHSSF(ProcessSession session, FlowFile originalFlowFile, InputStream inputStream, String password, List<WorkbookSplit> workbookSplits) {
-        // Providing the password to the HSSFWorkbook is done by setting a thread variable managed by
-        // Biff8EncryptionKey. After the workbook is created, the thread variable can be cleared.
-        Biff8EncryptionKey.setCurrentUserPassword(password);
+        final char[] passwordChars = password != null ? password.toCharArray() : null;
 
         try {
-            final HSSFWorkbook originalWorkbook = new HSSFWorkbook(inputStream);
+            final HSSFWorkbook originalWorkbook = new HSSFWorkbook(inputStream, passwordChars);
             final Iterator<Sheet> originalSheetsIterator = originalWorkbook.sheetIterator();
             final CellCopyContext cellCopyContext = new CellCopyContext();
 
@@ -333,8 +330,6 @@ public class SplitExcel extends AbstractProcessor {
 
         } catch (final IOException e) {
             throw new ProcessException("Failed to split XLS file", e);
-        } finally {
-            Biff8EncryptionKey.setCurrentUserPassword(null);
         }
     }
 
