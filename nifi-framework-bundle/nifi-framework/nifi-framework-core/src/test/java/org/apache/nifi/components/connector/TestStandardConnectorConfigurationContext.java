@@ -354,6 +354,23 @@ public class TestStandardConnectorConfigurationContext {
     }
 
     @Test
+    public void testAssetReferenceWithMissingFileResolvesToPath() {
+        // The Connector still receives the path of an Asset whose file does not exist yet, for example while the file is
+        // being copied from another node. Validation of the Connector reports the Asset as missing until the file exists.
+        final File missingFile = new File("target/missing-asset-" + System.nanoTime() + ".txt");
+        final Asset asset = mock(Asset.class);
+        when(asset.getFile()).thenReturn(missingFile);
+
+        final AssetManager assetManager = mock(AssetManager.class);
+        when(assetManager.getAsset("asset-1")).thenReturn(Optional.of(asset));
+
+        final StandardConnectorConfigurationContext testContext = new StandardConnectorConfigurationContext(assetManager, mock(SecretsManager.class));
+        testContext.setProperties("step1", new StepConfiguration(Map.of("asset", new AssetReference(Set.of("asset-1")))));
+
+        assertEquals(missingFile.getAbsolutePath(), testContext.getProperty("step1", "asset").getValue());
+    }
+
+    @Test
     public void testUnresolvableSecretReferenceMapsToNull() {
         final Map<SecretReference, Secret> resultWithNull = new HashMap<>();
         resultWithNull.put(SECRET_REF_1, null);
