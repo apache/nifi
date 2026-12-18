@@ -777,6 +777,61 @@ public class TestConnectorResource {
     }
 
     @Test
+    public void testUpdateConfigStep() {
+        final ConfigurationStepEntity requestEntity = createUpdateConfigurationStepEntity();
+        final ConfigurationStepEntity responseEntity = createUpdateConfigurationStepEntity();
+
+        when(serviceFacade.updateConnectorConfigurationStep(any(Revision.class), eq(CONNECTOR_ID), eq(CONFIGURATION_STEP_NAME), any())).thenReturn(responseEntity);
+
+        try (Response response = connectorResource.updateConnectorConfigurationStep(CONNECTOR_ID, CONFIGURATION_STEP_NAME, requestEntity)) {
+            assertEquals(200, response.getStatus());
+            assertEquals(responseEntity, response.getEntity());
+        }
+
+        verify(serviceFacade).verifyUpdateConnectorConfigurationStep(CONNECTOR_ID);
+        verify(serviceFacade).updateConnectorConfigurationStep(any(Revision.class), eq(CONNECTOR_ID), eq(CONFIGURATION_STEP_NAME), any());
+    }
+
+    @Test
+    public void testUpdateConfigStepRejectedWhileUpdating() {
+        final ConfigurationStepEntity requestEntity = createUpdateConfigurationStepEntity();
+
+        doThrow(new IllegalStateException("Connector is updating")).when(serviceFacade).verifyUpdateConnectorConfigurationStep(CONNECTOR_ID);
+
+        assertThrows(IllegalStateException.class,
+                () -> connectorResource.updateConnectorConfigurationStep(CONNECTOR_ID, CONFIGURATION_STEP_NAME, requestEntity));
+
+        verify(serviceFacade, never()).getConnectorConfigurationStep(anyString(), anyString());
+        verify(serviceFacade, never()).updateConnectorConfigurationStep(any(Revision.class), anyString(), anyString(), any());
+    }
+
+    @Test
+    public void testDiscardConnectorUpdate() {
+        final ConnectorEntity responseEntity = createConnectorEntity();
+
+        when(serviceFacade.discardConnectorUpdate(any(Revision.class), eq(CONNECTOR_ID))).thenReturn(responseEntity);
+
+        try (Response response = connectorResource.discardConnectorUpdate(new LongParameter("1"), new ClientIdParameter("client-id"), false, CONNECTOR_ID)) {
+            assertEquals(200, response.getStatus());
+            assertEquals(responseEntity, response.getEntity());
+        }
+
+        verify(serviceFacade).verifyDiscardConnectorUpdate(CONNECTOR_ID);
+        verify(serviceFacade).discardConnectorUpdate(any(Revision.class), eq(CONNECTOR_ID));
+    }
+
+    @Test
+    public void testDiscardConnectorUpdateRejectedWhileUpdating() {
+        doThrow(new IllegalStateException("Connector is updating")).when(serviceFacade).verifyDiscardConnectorUpdate(CONNECTOR_ID);
+
+        assertThrows(IllegalStateException.class, () ->
+            connectorResource.discardConnectorUpdate(new LongParameter("1"), new ClientIdParameter("client-id"), false, CONNECTOR_ID));
+
+        verify(serviceFacade, never()).getConnector(anyString());
+        verify(serviceFacade, never()).discardConnectorUpdate(any(Revision.class), anyString());
+    }
+
+    @Test
     public void testGetFlow() {
         final ProcessGroupFlowEntity responseEntity = createProcessGroupFlowEntity();
         when(serviceFacade.getConnectorFlow(CONNECTOR_ID, PROCESS_GROUP_ID, false)).thenReturn(responseEntity);

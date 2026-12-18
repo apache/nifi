@@ -247,11 +247,15 @@ public interface NiFiServiceFacade {
 
     ConfigurationStepEntity getConnectorConfigurationStep(String id, String configurationStepName);
 
+    void verifyUpdateConnectorConfigurationStep(String id);
+
     ConfigurationStepEntity updateConnectorConfigurationStep(Revision revision, String id, String configurationStepName, ConfigurationStepConfigurationDTO configurationStepConfiguration);
 
     void verifyApplyConnectorUpdate(String connectorId);
 
     ConnectorEntity applyConnectorUpdate(Revision revision, String connectorId);
+
+    void verifyDiscardConnectorUpdate(String connectorId);
 
     ConnectorEntity discardConnectorUpdate(Revision revision, String connectorId);
 

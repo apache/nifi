@@ -1479,6 +1479,8 @@ public class ConnectorResource extends ApplicationResource {
                 requestRevision,
                 lookup -> AuthorizeConnectorConfigReferences.authorize(authorizer, lookup, id, requestConfigurationStep),
                 () -> {
+                    // Refuse the change before reading the step, which syncs the connector from the provider
+                    serviceFacade.verifyUpdateConnectorConfigurationStep(id);
                     // Verify the connector exists and the configuration step exists
                     serviceFacade.getConnectorConfigurationStep(id, configurationStepName);
                 },
@@ -1958,6 +1960,8 @@ public class ConnectorResource extends ApplicationResource {
                     connector.authorize(authorizer, RequestAction.WRITE, NiFiUserUtils.getNiFiUser());
                 },
                 () -> {
+                    // Refuse the discard before reading the connector, which syncs it from the provider
+                    serviceFacade.verifyDiscardConnectorUpdate(id);
                     // Verify the connector exists
                     serviceFacade.getConnector(id);
                 },

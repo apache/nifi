@@ -162,14 +162,26 @@ public interface ConnectorRepository {
 
     void configureConnector(ConnectorNode connector, String stepName, StepConfiguration configuration) throws FlowUpdateException;
 
+    /**
+     * Verifies that the working configuration of the given Connector can be modified. It cannot be modified while the
+     * Connector is in Troubleshooting mode, while it is draining FlowFiles, or while an update to it is in progress,
+     * because the update applies the working configuration that was current when it started.
+     *
+     * @param connector the Connector to verify
+     * @throws IllegalStateException if the working configuration of the Connector cannot be modified
+     */
+    void verifyConfigureConnector(ConnectorNode connector);
+
     void applyUpdate(ConnectorNode connector, ConnectorUpdateContext context) throws FlowUpdateException;
 
     /**
      * Verifies that an update can be applied to the given Connector. An update cannot be applied while an earlier update
      * to the same Connector is still in progress, because two updates applied concurrently race on the Connector's state.
+     * Nor can it be applied while the Connector is draining FlowFiles, because the drain sets the Connector's state when
+     * it finishes and would overwrite the state of the update.
      *
      * @param connector the Connector to verify
-     * @throws IllegalStateException if an update to the Connector is already in progress
+     * @throws IllegalStateException if an update to the Connector is already in progress or the Connector is draining
      */
     void verifyApplyUpdate(ConnectorNode connector);
 
@@ -177,6 +189,15 @@ public interface ConnectorRepository {
         List<VersionedConfigurationStep> workingFlowConfiguration, Bundle flowContextBundle) throws FlowUpdateException;
 
     void discardWorkingConfiguration(ConnectorNode connector);
+
+    /**
+     * Verifies that the working configuration of the given Connector can be discarded. The same rules apply as for
+     * {@link #verifyConfigureConnector(ConnectorNode)}.
+     *
+     * @param connector the Connector to verify
+     * @throws IllegalStateException if the working configuration of the Connector cannot be discarded
+     */
+    void verifyDiscardWorkingConfiguration(ConnectorNode connector);
 
     /**
      * Verifies that the given Connector can transition into Troubleshooting mode. This verification

@@ -80,6 +80,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -1724,6 +1725,177 @@ public class TestStandardConnectorRepository {
         repository.verifyApplyUpdate(connector);
 
         releaseRestoredFlowSave.countDown();
+    }
+
+    @Test
+    public void testApplyUpdateWhileDrainingThrowsBeforeProviderConsultation() {
+        final ConnectorConfigurationProvider provider = mock(ConnectorConfigurationProvider.class);
+        final StandardConnectorRepository repository = createRepositoryWithProvider(provider);
+
+        // A drain the user requested is not a pending upgrade, so only the DRAINING state refuses the update.
+        final ConnectorNode connector = mock(ConnectorNode.class);
+        when(connector.getIdentifier()).thenReturn("connector-1");
+        when(connector.getCurrentState()).thenReturn(ConnectorState.DRAINING);
+        when(connector.isPendingFlowEvolution()).thenReturn(false);
+        repository.restoreConnector(connector);
+
+        final IllegalStateException verifyException = assertThrows(IllegalStateException.class, () -> repository.verifyApplyUpdate(connector));
+        assertTrue(verifyException.getMessage().contains("draining"), verifyException.getMessage());
+        assertThrows(IllegalStateException.class, () -> repository.applyUpdate(connector, mock(ConnectorUpdateContext.class)));
+
+        verify(provider, never()).shouldApplyUpdate(anyString());
+        verify(provider, never()).syncAssets(anyString());
+        verify(connector, never()).transitionStateForUpdating();
+    }
+
+    @Test
+    public void testApplyUpdateSyncsFromProviderBeforeChangingState() throws FlowUpdateException {
+        final ConnectorConfigurationProvider provider = mock(ConnectorConfigurationProvider.class);
+        final StandardConnectorRepository repository = createRepositoryWithProvider(provider);
+
+        final ConnectorNode connector = mock(ConnectorNode.class);
+        when(connector.getIdentifier()).thenReturn("connector-1");
+        when(connector.getCurrentState()).thenReturn(ConnectorState.RUNNING);
+        repository.restoreConnector(connector);
+        reset(provider);
+        when(provider.shouldApplyUpdate("connector-1")).thenReturn(true);
+
+        // applyUpdate holds its reservation while it syncs, so the sync guard must look at the state, not the reservation.
+        repository.applyUpdate(connector, mock(ConnectorUpdateContext.class));
+
+        final InOrder inOrder = inOrder(provider, connector);
+        inOrder.verify(provider).syncAssets("connector-1");
+        inOrder.verify(provider).load("connector-1");
+        inOrder.verify(connector).transitionStateForUpdating();
+    }
+
+    @Test
+    public void testConfigurationChangesRejectedWhileApplyHoldsReservation() throws Exception {
+        final ConnectorConfigurationProvider provider = mock(ConnectorConfigurationProvider.class);
+        final StandardConnectorRepository repository = createRepositoryWithProvider(provider);
+
+        final ConnectorNode connector = mock(ConnectorNode.class);
+        when(connector.getIdentifier()).thenReturn("connector-1");
+        when(connector.getCurrentState()).thenReturn(ConnectorState.RUNNING);
+        repository.restoreConnector(connector);
+
+        // Hold the apply after it has reserved the Connector but before it changes the Connector's state.
+        final CountDownLatch providerConsulted = new CountDownLatch(1);
+        final CountDownLatch releaseProvider = new CountDownLatch(1);
+        when(provider.shouldApplyUpdate("connector-1")).thenAnswer(invocation -> {
+            providerConsulted.countDown();
+            releaseProvider.await(5, TimeUnit.SECONDS);
+            return false;
+        });
+
+        final CompletableFuture<Void> apply = CompletableFuture.runAsync(() -> {
+            try {
+                repository.applyUpdate(connector, mock(ConnectorUpdateContext.class));
+            } catch (final FlowUpdateException e) {
+                throw new RuntimeException(e);
+            }
+        });
+        assertTrue(providerConsulted.await(5, TimeUnit.SECONDS));
+
+        assertThrows(IllegalStateException.class, () -> repository.verifyConfigureConnector(connector));
+        assertThrows(IllegalStateException.class, () -> repository.verifyDiscardWorkingConfiguration(connector));
+
+        releaseProvider.countDown();
+        apply.get(5, TimeUnit.SECONDS);
+
+        assertDoesNotThrow(() -> repository.verifyConfigureConnector(connector));
+        assertDoesNotThrow(() -> repository.verifyDiscardWorkingConfiguration(connector));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = ConnectorState.class, names = {"PREPARING_FOR_UPDATE", "UPDATING"})
+    public void testGetConnectorWithProviderDoesNotSyncWhileUpdating(final ConnectorState state) {
+        final ConnectorConfigurationProvider provider = mock(ConnectorConfigurationProvider.class);
+        final StandardConnectorRepository repository = createRepositoryWithProvider(provider);
+
+        final ConnectorNode connector = createSimpleConnectorNode("connector-1", "Local Name");
+        repository.restoreConnector(connector);
+        reset(provider);
+
+        when(connector.getCurrentState()).thenReturn(state);
+        assertNotNull(repository.getConnector("connector-1", ConnectorSyncMode.SYNC_WITH_PROVIDER));
+        assertEquals(1, repository.getConnectors(ConnectorSyncMode.SYNC_WITH_PROVIDER).size());
+
+        verifyNoInteractions(provider);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = ConnectorState.class, names = {"PREPARING_FOR_UPDATE", "UPDATING"})
+    public void testSyncAssetsFromProviderSkippedWhileUpdating(final ConnectorState state) {
+        final ConnectorConfigurationProvider provider = mock(ConnectorConfigurationProvider.class);
+        final StandardConnectorRepository repository = createRepositoryWithProvider(provider);
+
+        final ConnectorNode connector = createConnectorNodeWithEmptyWorkingConfig("connector-1", "Test Connector");
+        repository.addConnector(connector);
+        reset(provider);
+
+        when(connector.getCurrentState()).thenReturn(state);
+        repository.syncAssetsFromProvider(connector);
+
+        verifyNoInteractions(provider);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = ConnectorState.class, names = {"PREPARING_FOR_UPDATE", "UPDATING"})
+    public void testConfigureConnectorWhileUpdatingThrows(final ConnectorState state) throws FlowUpdateException {
+        final ConnectorConfigurationProvider provider = mock(ConnectorConfigurationProvider.class);
+        final StandardConnectorRepository repository = createRepositoryWithProvider(provider);
+
+        final ConnectorNode connector = createConnectorNodeWithEmptyWorkingConfig("connector-1", "Test Connector");
+        repository.addConnector(connector);
+        when(connector.getCurrentState()).thenReturn(state);
+
+        final StepConfiguration incomingConfig = new StepConfiguration(Map.of("propA", new StringLiteralValue("value-A")));
+        assertThrows(IllegalStateException.class, () -> repository.configureConnector(connector, "step1", incomingConfig));
+
+        verify(provider, never()).save(anyString(), any(ConnectorWorkingConfiguration.class));
+        verify(connector, never()).setConfiguration(anyString(), any(StepConfiguration.class));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = ConnectorState.class, names = {"PREPARING_FOR_UPDATE", "UPDATING", "DRAINING"})
+    public void testDiscardWorkingConfigurationWhileUpdatingOrDrainingThrows(final ConnectorState state) {
+        final ConnectorConfigurationProvider provider = mock(ConnectorConfigurationProvider.class);
+        final StandardConnectorRepository repository = createRepositoryWithProvider(provider);
+
+        final ConnectorNode connector = createConnectorNodeWithEmptyWorkingConfig("connector-1", "Test Connector");
+        repository.addConnector(connector);
+        when(connector.getCurrentState()).thenReturn(state);
+
+        assertThrows(IllegalStateException.class, () -> repository.discardWorkingConfiguration(connector));
+
+        verify(provider, never()).discard(anyString());
+        verify(connector, never()).discardWorkingConfiguration();
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = ConnectorState.class, names = {"STOPPED", "RUNNING", "UPDATED"})
+    public void testVerifyConfigurationChangesAllowedWhileStable(final ConnectorState state) {
+        final StandardConnectorRepository repository = new StandardConnectorRepository();
+        final ConnectorNode connector = mock(ConnectorNode.class);
+        when(connector.getIdentifier()).thenReturn("connector-1");
+        when(connector.getCurrentState()).thenReturn(state);
+
+        assertDoesNotThrow(() -> repository.verifyConfigureConnector(connector));
+        assertDoesNotThrow(() -> repository.verifyApplyUpdate(connector));
+        assertDoesNotThrow(() -> repository.verifyDiscardWorkingConfiguration(connector));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = ConnectorState.class, names = {"PREPARING_FOR_UPDATE", "UPDATING", "DRAINING", "TROUBLESHOOTING"})
+    public void testVerifyConfigurationChangesRejectedWhileBusy(final ConnectorState state) {
+        final StandardConnectorRepository repository = new StandardConnectorRepository();
+        final ConnectorNode connector = mock(ConnectorNode.class);
+        when(connector.getIdentifier()).thenReturn("connector-1");
+        when(connector.getCurrentState()).thenReturn(state);
+
+        assertThrows(IllegalStateException.class, () -> repository.verifyConfigureConnector(connector));
+        assertThrows(IllegalStateException.class, () -> repository.verifyDiscardWorkingConfiguration(connector));
     }
 
     private static void assertDoesNotThrowEventually(final Runnable assertion) throws InterruptedException {

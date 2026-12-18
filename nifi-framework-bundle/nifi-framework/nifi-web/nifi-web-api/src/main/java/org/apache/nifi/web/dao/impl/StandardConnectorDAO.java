@@ -270,6 +270,12 @@ public class StandardConnectorDAO implements ConnectorDAO {
     }
 
     @Override
+    public void verifyUpdateConnectorConfigurationStep(final String id) {
+        final ConnectorNode connector = requireConnector(id, ConnectorSyncMode.LOCAL_ONLY);
+        getConnectorRepository().verifyConfigureConnector(connector);
+    }
+
+    @Override
     public void updateConnectorConfigurationStep(final String id, final String configurationStepName, final ConfigurationStepConfigurationDTO configurationStepDto) {
         // ConnectorRepository.configureConnector consults the provider directly when merging the step,
         // so a sync at the lookup would be redundant.
@@ -341,6 +347,12 @@ public class StandardConnectorDAO implements ConnectorDAO {
         } catch (final Exception e) {
             throw new NiFiCoreException("Failed to apply connector update: " + e, e);
         }
+    }
+
+    @Override
+    public void verifyDiscardWorkingConfiguration(final String id) {
+        final ConnectorNode connector = requireConnector(id, ConnectorSyncMode.LOCAL_ONLY);
+        getConnectorRepository().verifyDiscardWorkingConfiguration(connector);
     }
 
     @Override

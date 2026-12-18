@@ -215,6 +215,33 @@ class StandardConnectorDAOTest {
     }
 
     @Test
+    void testVerifyUpdateConnectorConfigurationStepDelegatesToRepository() {
+        when(connectorRepository.getConnector(CONNECTOR_ID, ConnectorSyncMode.LOCAL_ONLY)).thenReturn(connectorNode);
+        doThrow(new IllegalStateException("update in progress")).when(connectorRepository).verifyConfigureConnector(connectorNode);
+
+        assertThrows(IllegalStateException.class, () -> connectorDAO.verifyUpdateConnectorConfigurationStep(CONNECTOR_ID));
+
+        verify(connectorRepository, never()).getConnector(CONNECTOR_ID, ConnectorSyncMode.SYNC_WITH_PROVIDER);
+    }
+
+    @Test
+    void testVerifyDiscardWorkingConfigurationDelegatesToRepository() {
+        when(connectorRepository.getConnector(CONNECTOR_ID, ConnectorSyncMode.LOCAL_ONLY)).thenReturn(connectorNode);
+        doThrow(new IllegalStateException("update in progress")).when(connectorRepository).verifyDiscardWorkingConfiguration(connectorNode);
+
+        assertThrows(IllegalStateException.class, () -> connectorDAO.verifyDiscardWorkingConfiguration(CONNECTOR_ID));
+
+        verify(connectorRepository, never()).getConnector(CONNECTOR_ID, ConnectorSyncMode.SYNC_WITH_PROVIDER);
+    }
+
+    @Test
+    void testVerifyDiscardWorkingConfigurationWithNonExistentConnector() {
+        when(connectorRepository.getConnector(CONNECTOR_ID, ConnectorSyncMode.LOCAL_ONLY)).thenReturn(null);
+
+        assertThrows(ResourceNotFoundException.class, () -> connectorDAO.verifyDiscardWorkingConfiguration(CONNECTOR_ID));
+    }
+
+    @Test
     void testGetConnectorLocalOnly() {
         when(connectorRepository.getConnector(CONNECTOR_ID, ConnectorSyncMode.LOCAL_ONLY)).thenReturn(connectorNode);
 

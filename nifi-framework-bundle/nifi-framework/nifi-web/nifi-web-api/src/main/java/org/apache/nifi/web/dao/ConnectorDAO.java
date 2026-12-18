@@ -76,11 +76,15 @@ public interface ConnectorDAO {
 
     void purgeFlowFiles(String id, String requestor);
 
+    void verifyUpdateConnectorConfigurationStep(String id);
+
     void updateConnectorConfigurationStep(String id, String configurationStepName, ConfigurationStepConfigurationDTO configurationStepConfiguration);
 
     void verifyApplyConnectorUpdate(String id);
 
     void applyConnectorUpdate(String id, ConnectorUpdateContext updateContext);
+
+    void verifyDiscardWorkingConfiguration(String id);
 
     void discardWorkingConfiguration(String id);
 
