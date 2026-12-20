@@ -63,6 +63,7 @@ import static org.apache.nifi.ldap.tenants.LdapUserGroupProvider.PROP_USER_SEARC
 import static org.apache.nifi.ldap.tenants.LdapUserGroupProvider.PROP_USER_SEARCH_SCOPE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -464,7 +465,7 @@ public class LdapUserGroupProviderTest {
         when(configurationContext.getProperty(PROP_GROUP_RETURNING_ATTRIBUTES)).thenReturn(new StandardPropertyValue("member", null, ParameterLookup.EMPTY));
 
         final AuthorizerCreationException exception = assertThrows(AuthorizerCreationException.class, () -> ldapUserGroupProvider.onConfigured(configurationContext));
-        assertTrue(exception.getCause() instanceof AuthorizationAccessException);
+        assertInstanceOf(AuthorizationAccessException.class, exception.getCause());
     }
 
     @Test
