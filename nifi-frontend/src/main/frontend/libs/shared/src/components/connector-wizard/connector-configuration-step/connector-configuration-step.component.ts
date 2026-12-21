@@ -28,7 +28,8 @@ import {
     viewChild,
     Injector,
     Signal,
-    signal
+    signal,
+    ChangeDetectionStrategy
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators, ValidatorFn } from '@angular/forms';
@@ -114,6 +115,7 @@ export interface StringListOrphanStripBannerEntry {
         StatusBannerDescriptionDirective
     ],
     templateUrl: './connector-configuration-step.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./connector-configuration-step.component.scss']
 })
 export class SharedConnectorConfigurationStep implements SaveableStep, OnInit, OnDestroy {

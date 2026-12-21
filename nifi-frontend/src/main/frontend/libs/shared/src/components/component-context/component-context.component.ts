@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, Input } from '@angular/core';
+import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 import { ComponentTypeNamePipe } from '../../pipes/component-type-name.pipe';
 import { ComponentType } from '../../types';
 import { CopyDirective } from '../../directives/copy/copy.directive';
@@ -29,6 +29,7 @@ interface IconMeta {
     selector: 'component-context',
     imports: [ComponentTypeNamePipe, CopyDirective],
     templateUrl: './component-context.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './component-context.component.scss'
 })
 export class ComponentContext {

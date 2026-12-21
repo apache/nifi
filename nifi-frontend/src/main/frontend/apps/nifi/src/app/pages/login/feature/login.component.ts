@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { LoginState } from '../state';
 import { selectCurrentUserState } from '../../../state/current-user/current-user.selectors';
@@ -28,6 +28,7 @@ import { isDefinedAndNotNull } from '@nifi/shared';
     selector: 'login',
     templateUrl: './login.component.html',
     styleUrls: ['./login.component.scss'],
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class Login {

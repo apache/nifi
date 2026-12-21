@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ParameterContextReferenceEntity } from '@nifi/shared';
 
@@ -23,6 +23,7 @@ import { ParameterContextReferenceEntity } from '@nifi/shared';
     selector: 'parameter-provider-references',
     imports: [CommonModule],
     templateUrl: './parameter-providers-references.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./parameter-providers-references.component.scss']
 })
 export class ParameterProviderReferences {

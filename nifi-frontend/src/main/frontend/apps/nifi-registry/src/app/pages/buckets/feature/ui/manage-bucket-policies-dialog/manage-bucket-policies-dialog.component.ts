@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, DestroyRef, OnInit, inject, Output, EventEmitter } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, Output, EventEmitter, ChangeDetectionStrategy } from '@angular/core';
 import { MatDialogModule, MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -72,6 +72,7 @@ export interface ManageBucketPoliciesDialogData {
     templateUrl: './manage-bucket-policies-dialog.component.html',
     styleUrl: './manage-bucket-policies-dialog.component.scss',
     standalone: true,
+    changeDetection: ChangeDetectionStrategy.Eager,
     imports: [
         MatDialogModule,
         MatButtonModule,

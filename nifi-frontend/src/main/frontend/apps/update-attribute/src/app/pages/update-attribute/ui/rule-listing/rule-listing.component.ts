@@ -17,7 +17,16 @@
  * under the License.
  */
 
-import { afterNextRender, Component, ElementRef, Input, inject, QueryList, ViewChildren } from '@angular/core';
+import {
+    afterNextRender,
+    Component,
+    ElementRef,
+    Input,
+    inject,
+    QueryList,
+    ViewChildren,
+    ChangeDetectionStrategy
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Store } from '@ngrx/store';
 import { UpdateAttributeState } from '../../state';
@@ -66,6 +75,7 @@ import { selectEvaluationContextError } from '../../state/evaluation-context/eva
         NifiTooltipDirective
     ],
     templateUrl: './rule-listing.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './rule-listing.component.scss'
 })
 export class RuleListing {

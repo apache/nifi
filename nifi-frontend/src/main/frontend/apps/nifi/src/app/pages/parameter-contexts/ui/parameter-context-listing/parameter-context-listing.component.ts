@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { Router } from '@angular/router';
 import { ParameterContextListingState } from '../../state/parameter-context-listing';
@@ -49,6 +49,7 @@ import { ParameterContextTable } from './parameter-context-table/parameter-conte
     selector: 'parameter-context-listing',
     templateUrl: './parameter-context-listing.component.html',
     imports: [AsyncPipe, NgxSkeletonLoaderComponent, MatIconButton, ParameterContextTable],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./parameter-context-listing.component.scss']
 })
 export class ParameterContextListing implements OnInit {

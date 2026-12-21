@@ -7,7 +7,6 @@
         "noPropertyAccessFromIndexSignature": true,
         "noImplicitReturns": true,
         "noFallthroughCasesInSwitch": true,
-        "downlevelIteration": true,
         "useDefineForClassFields": false,
         "module": "preserve",
         "moduleResolution": "bundler"

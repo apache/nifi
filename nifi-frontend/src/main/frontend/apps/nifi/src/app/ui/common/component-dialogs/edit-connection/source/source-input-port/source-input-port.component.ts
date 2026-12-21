@@ -15,12 +15,13 @@
  * limitations under the License.
  */
 
-import { Component, Input } from '@angular/core';
+import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 
 @Component({
     selector: 'source-input-port',
     standalone: true,
     templateUrl: './source-input-port.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./source-input-port.component.scss']
 })
 export class SourceInputPort {

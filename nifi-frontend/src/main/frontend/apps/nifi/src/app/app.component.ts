@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, OnDestroy, inject } from '@angular/core';
+import { Component, OnDestroy, inject, ChangeDetectionStrategy } from '@angular/core';
 import {
     GuardsCheckEnd,
     GuardsCheckStart,
@@ -42,6 +42,7 @@ import { DocumentVisibility } from './state/document-visibility';
     selector: 'nifi',
     templateUrl: './app.component.html',
     styleUrls: ['./app.component.scss'],
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class AppComponent implements OnDestroy {

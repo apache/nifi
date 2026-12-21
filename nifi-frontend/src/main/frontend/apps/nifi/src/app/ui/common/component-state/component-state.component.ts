@@ -15,7 +15,16 @@
  * limitations under the License.
  */
 
-import { AfterViewInit, Component, DestroyRef, effect, inject, Input, Signal } from '@angular/core';
+import {
+    AfterViewInit,
+    Component,
+    DestroyRef,
+    effect,
+    inject,
+    Input,
+    Signal,
+    ChangeDetectionStrategy
+} from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule } from '@angular/material/dialog';
 import { MatSortModule, Sort } from '@angular/material/sort';
@@ -68,6 +77,7 @@ import { MatTableModule } from '@angular/material/table';
         MatTableModule
     ],
     templateUrl: './component-state.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./component-state.component.scss']
 })
 export class ComponentStateDialog extends CloseOnEscapeDialog implements AfterViewInit {

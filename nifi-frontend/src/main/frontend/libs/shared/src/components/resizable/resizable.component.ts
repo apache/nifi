@@ -15,7 +15,16 @@
  * limitations under the License.
  */
 
-import { Component, ElementRef, EventEmitter, Input, OnDestroy, Output, inject } from '@angular/core';
+import {
+    Component,
+    ElementRef,
+    EventEmitter,
+    Input,
+    OnDestroy,
+    Output,
+    inject,
+    ChangeDetectionStrategy
+} from '@angular/core';
 import { MatDialogModule } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { CdkDrag, CdkDragEnd, CdkDragMove } from '@angular/cdk/drag-drop';
@@ -28,6 +37,7 @@ import { AsyncPipe } from '@angular/common';
     selector: '[resizable]',
     imports: [MatDialogModule, MatButtonModule, CdkDrag, AsyncPipe],
     templateUrl: './resizable.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./resizable.component.scss']
 })
 export class Resizable implements OnDestroy {

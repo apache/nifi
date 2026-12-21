@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, Input } from '@angular/core';
+import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 import { PropertyHintTip } from '../tooltips/property-hint-tip/property-hint-tip.component';
 import { NgTemplateOutlet } from '@angular/common';
 import { NifiTooltipDirective } from '../../directives/nifi-tooltip.directive';
@@ -25,6 +25,7 @@ import { PropertyHintTipInput } from '../../types';
     selector: 'property-hint',
     imports: [NgTemplateOutlet, NifiTooltipDirective],
     templateUrl: './property-hint.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './property-hint.component.scss'
 })
 export class PropertyHint {

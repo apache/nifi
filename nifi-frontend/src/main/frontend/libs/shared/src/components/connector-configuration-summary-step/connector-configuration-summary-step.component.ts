@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, computed, input, output } from '@angular/core';
+import { Component, computed, input, output, ChangeDetectionStrategy } from '@angular/core';
 
 import { MatButton } from '@angular/material/button';
 import { MatCard } from '@angular/material/card';
@@ -44,6 +44,7 @@ import {
         ErrorBanner
     ],
     templateUrl: './connector-configuration-summary-step.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './connector-configuration-summary-step.component.scss'
 })
 export class ConnectorConfigurationSummaryStep {

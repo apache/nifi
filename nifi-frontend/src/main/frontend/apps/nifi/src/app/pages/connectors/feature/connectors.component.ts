@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, OnDestroy, inject } from '@angular/core';
+import { Component, OnDestroy, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { resetConnectorsListingState } from '../state/connectors-listing/connectors-listing.actions';
 
@@ -23,6 +23,7 @@ import { resetConnectorsListingState } from '../state/connectors-listing/connect
     selector: 'connectors',
     templateUrl: './connectors.component.html',
     styleUrls: ['./connectors.component.scss'],
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class Connectors implements OnDestroy {

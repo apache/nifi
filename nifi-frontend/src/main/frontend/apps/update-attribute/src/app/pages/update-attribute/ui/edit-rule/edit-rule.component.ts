@@ -17,7 +17,7 @@
  * under the License.
  */
 
-import { AfterViewInit, Component, EventEmitter, Input, Output, inject } from '@angular/core';
+import { AfterViewInit, Component, EventEmitter, Input, Output, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import {
@@ -54,6 +54,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
         ActionTable
     ],
     templateUrl: './edit-rule.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './edit-rule.component.scss'
 })
 export class EditRule implements AfterViewInit {

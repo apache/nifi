@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, inject, Input, Output, Type } from '@angular/core';
+import { Component, EventEmitter, inject, Input, Output, Type, ChangeDetectionStrategy } from '@angular/core';
 import { AsyncPipe } from '@angular/common';
 import { MatDialogModule } from '@angular/material/dialog';
 import { MatButton } from '@angular/material/button';
@@ -54,6 +54,7 @@ function isDrained(drainRequest: ProcessGroupDrainRequest): boolean {
         StatusBannerDescriptionDirective
     ],
     templateUrl: './drain-process-group-dialog.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './drain-process-group-dialog.scss'
 })
 export class DrainProcessGroupDialog {

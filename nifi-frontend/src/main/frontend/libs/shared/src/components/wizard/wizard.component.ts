@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, Output, ViewEncapsulation } from '@angular/core';
+import { Component, EventEmitter, Output, ViewEncapsulation, ChangeDetectionStrategy } from '@angular/core';
 import { STEPPER_GLOBAL_OPTIONS } from '@angular/cdk/stepper';
 import { MatStep, MatStepHeader, MatStepper } from '@angular/material/stepper';
 import { StepState } from '@angular/cdk/stepper';
@@ -36,6 +36,7 @@ export interface BeforeStepChangeEvent {
         { provide: CdkStepper, useExisting: Wizard },
         { provide: STEPPER_GLOBAL_OPTIONS, useValue: { showError: true, displayDefaultIndicatorType: true } }
     ],
+    changeDetection: ChangeDetectionStrategy.Eager,
     encapsulation: ViewEncapsulation.None
 })
 export class Wizard extends MatStepper {

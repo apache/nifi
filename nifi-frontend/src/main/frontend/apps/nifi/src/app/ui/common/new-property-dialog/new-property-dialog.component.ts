@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Output, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { NewPropertyDialogRequest, NewPropertyDialogResponse } from '../../../state/shared';
 import { MatButtonModule } from '@angular/material/button';
@@ -47,6 +47,7 @@ import { CloseOnEscapeDialog } from '@nifi/shared';
         MatRadioModule
     ],
     templateUrl: './new-property-dialog.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./new-property-dialog.component.scss']
 })
 export class NewPropertyDialog extends CloseOnEscapeDialog {

@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, Input, inject } from '@angular/core';
+import { Component, Input, inject, ChangeDetectionStrategy } from '@angular/core';
 import { ComponentType, NiFiCommon, TextTip } from '@nifi/shared';
 import { Observable } from 'rxjs';
 import { AsyncPipe } from '@angular/common';
@@ -31,6 +31,7 @@ import { DocumentedType } from '../../../../../state/shared';
     selector: 'see-also',
     templateUrl: './see-also.component.html',
     imports: [RouterLink, AsyncPipe],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './see-also.component.scss'
 })
 export class SeeAlsoComponent {

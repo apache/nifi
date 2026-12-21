@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, Input, viewChild, inject } from '@angular/core';
+import { Component, Input, viewChild, inject, ChangeDetectionStrategy } from '@angular/core';
 import { ConfigurableExtensionDefinition, PropertyDescriptor } from '../../../state';
 import { MatAccordion, MatExpansionModule } from '@angular/material/expansion';
 import { MatButtonModule } from '@angular/material/button';
@@ -26,6 +26,7 @@ import { PropertyDefinitionComponent } from '../property-definition/property-def
     selector: 'properties-definition',
     imports: [MatAccordion, MatExpansionModule, MatButtonModule, PropertyDefinitionComponent],
     templateUrl: './properties-definition.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './properties-definition.component.scss'
 })
 export class PropertiesDefinitionComponent {

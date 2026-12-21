@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Output, inject, ChangeDetectionStrategy } from '@angular/core';
 
 import {
     MAT_DIALOG_DATA,
@@ -47,6 +47,7 @@ import { MatCheckbox } from '@angular/material/checkbox';
         MatCheckbox
     ],
     templateUrl: './change-color-dialog.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './change-color-dialog.component.scss'
 })
 export class ChangeColorDialog extends CloseOnEscapeDialog {

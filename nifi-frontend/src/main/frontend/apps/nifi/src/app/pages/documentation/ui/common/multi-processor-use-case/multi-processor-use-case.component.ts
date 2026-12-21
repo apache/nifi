@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, Input, viewChild, inject } from '@angular/core';
+import { Component, Input, viewChild, inject, ChangeDetectionStrategy } from '@angular/core';
 import { ComponentType, NiFiCommon } from '@nifi/shared';
 import { DocumentedType } from '../../../../../state/shared';
 import { Observable } from 'rxjs';
@@ -32,6 +32,7 @@ import { MatIconButton } from '@angular/material/button';
     selector: 'multi-processor-use-case',
     templateUrl: './multi-processor-use-case.component.html',
     imports: [MatAccordion, MatExpansionModule, MatIconButton, AsyncPipe, RouterLink],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './multi-processor-use-case.component.scss'
 })
 export class MultiProcessorUseCaseComponent {

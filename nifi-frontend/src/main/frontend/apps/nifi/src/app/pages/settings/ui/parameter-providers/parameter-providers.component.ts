@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { NiFiState } from '../../../../state';
 import { ParameterProviderEntity, ParameterProvidersState } from '../../state/parameter-providers';
@@ -43,6 +43,7 @@ import { ParameterProvidersTable } from './parameter-providers-table/parameter-p
     selector: 'parameter-providers',
     templateUrl: './parameter-providers.component.html',
     imports: [AsyncPipe, NgxSkeletonLoaderComponent, MatIconButton, ParameterProvidersTable],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./parameter-providers.component.scss']
 })
 export class ParameterProviders implements OnInit, OnDestroy {

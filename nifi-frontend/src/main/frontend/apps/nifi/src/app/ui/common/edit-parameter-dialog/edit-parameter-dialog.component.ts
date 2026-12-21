@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Input, Output, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { EditParameterRequest, EditParameterResponse } from '../../../state/shared';
 import { MatButtonModule } from '@angular/material/button';
@@ -54,6 +54,7 @@ import { NifiTooltipDirective, TextTip, CloseOnEscapeDialog, Parameter, NifiSpin
         NifiTooltipDirective
     ],
     templateUrl: './edit-parameter-dialog.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./edit-parameter-dialog.component.scss']
 })
 export class EditParameterDialog extends CloseOnEscapeDialog {

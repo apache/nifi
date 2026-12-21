@@ -15,7 +15,16 @@
  * limitations under the License.
  */
 
-import { AfterViewInit, Component, DestroyRef, EventEmitter, inject, Input, Output } from '@angular/core';
+import {
+    AfterViewInit,
+    Component,
+    DestroyRef,
+    EventEmitter,
+    inject,
+    Input,
+    Output,
+    ChangeDetectionStrategy
+} from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
@@ -44,6 +53,7 @@ export interface DropletTableFilterContext extends DropletTableFilterArgs {
     selector: 'droplet-table-filter',
     imports: [ReactiveFormsModule, MatFormFieldModule, MatSelectModule, MatInputModule, MatButtonModule],
     templateUrl: './droplet-table-filter.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './droplet-table-filter.component.scss'
 })
 export class DropletTableFilterComponent implements AfterViewInit {

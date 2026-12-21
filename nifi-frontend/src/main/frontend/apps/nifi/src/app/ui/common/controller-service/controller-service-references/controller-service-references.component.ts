@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, Input, inject } from '@angular/core';
+import { Component, Input, inject, ChangeDetectionStrategy } from '@angular/core';
 import { BulletinsTipInput, ValidationErrorsTipInput } from '../../../../state/shared';
 import { MatTreeModule } from '@angular/material/tree';
 import { MatIconModule } from '@angular/material/icon';
@@ -43,6 +43,7 @@ import { MatDialogModule } from '@angular/material/dialog';
         NifiTooltipDirective,
         MatDialogModule
     ],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./controller-service-references.component.scss']
 })
 export class ControllerServiceReferences {

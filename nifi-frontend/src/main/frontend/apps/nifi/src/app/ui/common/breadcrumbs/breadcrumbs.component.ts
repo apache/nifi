@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, ElementRef, Input, ViewChild, inject } from '@angular/core';
+import { Component, ElementRef, Input, ViewChild, inject, ChangeDetectionStrategy } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { BreadcrumbEntity } from '../../../state/shared';
 import { Title } from '@angular/platform-browser';
@@ -28,6 +28,7 @@ const defaultRouteGenerator: BreadcrumbRouteGenerator = (processGroupId: string)
     selector: 'breadcrumbs',
     templateUrl: './breadcrumbs.component.html',
     imports: [RouterLink],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./breadcrumbs.component.scss']
 })
 export class Breadcrumbs {

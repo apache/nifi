@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, Input } from '@angular/core';
+import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { PropertyHintTipInput } from '../../../types';
 
@@ -23,6 +23,7 @@ import { PropertyHintTipInput } from '../../../types';
     selector: 'property-hint-tip',
     templateUrl: './property-hint-tip.component.html',
     imports: [NgTemplateOutlet],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./property-hint-tip.component.scss']
 })
 export class PropertyHintTip {

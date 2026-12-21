@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { CounterEntity, CounterListingState } from '../../state/counter-listing';
 import { Store } from '@ngrx/store';
 import {
@@ -35,6 +35,7 @@ import { CounterTable } from './counter-table/counter-table.component';
     selector: 'counter-listing',
     templateUrl: './counter-listing.component.html',
     imports: [CounterTable, AsyncPipe, NgxSkeletonLoaderComponent, MatIconButton],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./counter-listing.component.scss']
 })
 export class CounterListing implements OnInit {

@@ -15,12 +15,13 @@
  * limitations under the License.
  */
 
-import { Component, Input } from '@angular/core';
+import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 
 @Component({
     selector: 'destination-processor',
     standalone: true,
     templateUrl: './destination-processor.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./destination-processor.component.scss']
 })
 export class DestinationProcessor {

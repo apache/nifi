@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Input, Output, inject, ChangeDetectionStrategy } from '@angular/core';
 import {
     MAT_DIALOG_DATA,
     MatDialogActions,
@@ -46,6 +46,7 @@ export interface ReferencedAttributesDialogData {
         MatIconButton
     ],
     templateUrl: './referenced-attributes-dialog.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './referenced-attributes-dialog.component.scss'
 })
 export class ReferencedAttributesDialog extends CloseOnEscapeDialog {

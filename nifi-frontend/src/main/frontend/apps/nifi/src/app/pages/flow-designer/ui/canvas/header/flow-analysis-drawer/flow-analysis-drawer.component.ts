@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, model, inject } from '@angular/core';
+import { Component, model, inject, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Store } from '@ngrx/store';
@@ -53,6 +53,7 @@ import { BreadcrumbEntity } from '../../../../../../state/shared';
         ComponentContext
     ],
     templateUrl: './flow-analysis-drawer.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './flow-analysis-drawer.component.scss'
 })
 export class FlowAnalysisDrawerComponent {

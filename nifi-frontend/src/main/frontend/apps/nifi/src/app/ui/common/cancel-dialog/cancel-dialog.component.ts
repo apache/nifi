@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Output, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { CancelDialogRequest } from '../../../state/shared';
@@ -24,6 +24,7 @@ import { CancelDialogRequest } from '../../../state/shared';
     selector: 'cancel-dialog',
     imports: [MatDialogModule, MatButtonModule],
     templateUrl: './cancel-dialog.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./cancel-dialog.component.scss']
 })
 export class CancelDialog {

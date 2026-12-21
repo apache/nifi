@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, ChangeDetectionStrategy } from '@angular/core';
 import { AsyncPipe } from '@angular/common';
 import { NgxSkeletonLoaderModule } from 'ngx-skeleton-loader';
 import { RepositoryStorageTable } from '../common/repository-storage-table/repository-storage-table.component';
@@ -46,6 +46,7 @@ import { initialSystemDiagnosticsState } from '../../../../state/system-diagnost
     selector: 'cluster-content-storage-listing',
     imports: [AsyncPipe, NgxSkeletonLoaderModule, RepositoryStorageTable],
     templateUrl: './cluster-content-storage-listing.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './cluster-content-storage-listing.component.scss'
 })
 export class ClusterContentStorageListing {

@@ -28,7 +28,7 @@
                         <div>Name</div>
                         <div
                             class="text-ellipsis overflow-hidden whitespace-nowrap tertiary-color font-medium"
-                            [title]="portsState.rpg?.id">
+                            [title]="$safeNavigationMigration(portsState.rpg?.id)">
                             {{ portsState.rpg?.id }}
                         </div>
                     </div>
@@ -38,7 +38,7 @@
                         <div>Urls</div>
                         <div
                             class="text-ellipsis overflow-hidden whitespace-nowrap tertiary-color font-medium"
-                            [title]="portsState.rpg?.component?.targetUri">
+                            [title]="$safeNavigationMigration(portsState.rpg?.component?.targetUri)">
                             {{ portsState.rpg?.component?.targetUri }}
                         </div>
                     </div>

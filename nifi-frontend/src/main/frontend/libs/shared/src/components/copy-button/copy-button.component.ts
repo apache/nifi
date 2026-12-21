@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { MatIconButton } from '@angular/material/button';
 
 @Component({
@@ -23,6 +23,7 @@ import { MatIconButton } from '@angular/material/button';
     template: ` <button mat-icon-button class="primary-icon-button hover:cursor-pointer">
         <i class="fa fa-copy"></i>
     </button>`,
+    changeDetection: ChangeDetectionStrategy.Eager,
     imports: [MatIconButton]
 })
 export class CopyButtonComponent {}

@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { ComponentClusterTable } from '../component-cluster-table/component-cluster-table.component';
 import { NodeConnectionStatusSnapshot } from '../../../../state';
 import { MatSortModule, Sort } from '@angular/material/sort';
@@ -26,6 +26,7 @@ import { NgClass } from '@angular/common';
     selector: 'connection-cluster-table',
     imports: [MatTableModule, MatSortModule, NgClass],
     templateUrl: './connection-cluster-table.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './connection-cluster-table.component.scss'
 })
 export class ConnectionClusterTable extends ComponentClusterTable<NodeConnectionStatusSnapshot> {

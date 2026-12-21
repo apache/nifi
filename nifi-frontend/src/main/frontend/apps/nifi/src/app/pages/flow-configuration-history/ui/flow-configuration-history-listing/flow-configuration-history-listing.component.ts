@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, DestroyRef, inject, OnDestroy, OnInit } from '@angular/core';
+import { Component, DestroyRef, inject, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import * as HistoryActions from '../../state/flow-configuration-history-listing/flow-configuration-history-listing.actions';
 import { loadHistory } from '../../state/flow-configuration-history-listing/flow-configuration-history-listing.actions';
@@ -69,6 +69,7 @@ interface FilterableColumn {
         MatButtonModule
     ],
     templateUrl: './flow-configuration-history-listing.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./flow-configuration-history-listing.component.scss']
 })
 export class FlowConfigurationHistoryListing implements OnInit, OnDestroy {

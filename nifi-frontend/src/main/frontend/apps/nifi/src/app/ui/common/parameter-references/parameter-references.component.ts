@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, Input, inject } from '@angular/core';
+import { Component, Input, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MatTreeModule } from '@angular/material/tree';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
@@ -46,6 +46,7 @@ import { BulletinsTip } from '../tooltips/bulletins-tip/bulletins-tip.component'
         RouterLink,
         MatDialogModule
     ],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./parameter-references.component.scss']
 })
 export class ParameterReferences {

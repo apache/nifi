@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, OnDestroy, inject } from '@angular/core';
+import { Component, OnDestroy, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { filter, switchMap, take, tap } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -54,6 +54,7 @@ import { selectAbout } from '../../../../state/about/about.selectors';
 @Component({
     templateUrl: './manage-remote-ports.component.html',
     styleUrls: ['./manage-remote-ports.component.scss'],
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class ManageRemotePorts implements OnDestroy {

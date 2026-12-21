@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Input, Output, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MatSortModule, Sort } from '@angular/material/sort';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { ParameterGroupConfiguration } from '../../../../state/parameter-providers';
@@ -25,6 +25,7 @@ import { EllipsisTooltipDirective, NiFiCommon } from '@nifi/shared';
     selector: 'parameter-groups-table',
     imports: [MatSortModule, MatTableModule, EllipsisTooltipDirective],
     templateUrl: './parameter-groups-table.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./parameter-groups-table.component.scss']
 })
 export class ParameterGroupsTable {

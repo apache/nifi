@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, Input } from '@angular/core';
+import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 import { BulletinsTipInput } from '../../../../state/shared';
 import { BulletinEntity, CopyDirective } from '@nifi/shared';
 
@@ -23,6 +23,7 @@ import { BulletinEntity, CopyDirective } from '@nifi/shared';
     selector: 'bulletins-tip',
     templateUrl: './bulletins-tip.component.html',
     imports: [CopyDirective],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./bulletins-tip.component.scss']
 })
 export class BulletinsTip {

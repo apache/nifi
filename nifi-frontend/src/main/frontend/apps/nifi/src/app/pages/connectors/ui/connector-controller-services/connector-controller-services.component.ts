@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, OnDestroy, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { combineLatest, distinctUntilChanged, filter } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -72,6 +72,7 @@ import { DeleteControllerServiceRequest } from '../../../../state/flow-shared';
     selector: 'connector-controller-services',
     templateUrl: './connector-controller-services.component.html',
     styleUrls: ['./connector-controller-services.component.scss'],
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class ConnectorControllerServicesComponent implements OnDestroy {

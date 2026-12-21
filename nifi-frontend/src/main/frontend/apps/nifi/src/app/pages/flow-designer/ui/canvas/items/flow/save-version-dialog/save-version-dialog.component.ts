@@ -15,7 +15,17 @@
  * limitations under the License.
  */
 
-import { Component, DestroyRef, EventEmitter, inject, Input, OnInit, Output, Signal } from '@angular/core';
+import {
+    Component,
+    DestroyRef,
+    EventEmitter,
+    inject,
+    Input,
+    OnInit,
+    Output,
+    Signal,
+    ChangeDetectionStrategy
+} from '@angular/core';
 import {
     MAT_DIALOG_DATA,
     MatDialogActions,
@@ -70,6 +80,7 @@ interface LoadBucketsRequest {
         ContextErrorBanner
     ],
     templateUrl: './save-version-dialog.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './save-version-dialog.component.scss'
 })
 export class SaveVersionDialog extends CloseOnEscapeDialog implements OnInit {

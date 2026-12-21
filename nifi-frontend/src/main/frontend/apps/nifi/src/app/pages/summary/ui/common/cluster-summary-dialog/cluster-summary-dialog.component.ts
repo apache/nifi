@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import {
     MAT_DIALOG_DATA,
     MatDialogActions,
@@ -68,6 +68,7 @@ interface Helper {
         MatButtonModule
     ],
     templateUrl: './cluster-summary-dialog.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './cluster-summary-dialog.component.scss'
 })
 export class ClusterSummaryDialog extends CloseOnEscapeDialog {

@@ -15,7 +15,17 @@
  * limitations under the License.
  */
 
-import { Component, DestroyRef, inject, Input, OnDestroy, OnInit, TemplateRef, ViewChild } from '@angular/core';
+import {
+    Component,
+    DestroyRef,
+    inject,
+    Input,
+    OnDestroy,
+    OnInit,
+    TemplateRef,
+    ViewChild,
+    ChangeDetectionStrategy
+} from '@angular/core';
 import { Observable, Subject } from 'rxjs';
 import { AsyncPipe } from '@angular/common';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
@@ -55,6 +65,7 @@ export interface ContextMenuDefinition {
     selector: 'fd-context-menu',
     templateUrl: './context-menu.component.html',
     imports: [AsyncPipe, CdkMenu, CdkMenuItem, CdkMenuTrigger],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./context-menu.component.scss']
 })
 export class ContextMenu implements OnInit, OnDestroy {

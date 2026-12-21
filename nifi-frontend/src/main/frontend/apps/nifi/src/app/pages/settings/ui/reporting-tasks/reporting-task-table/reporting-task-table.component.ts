@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Input, Output, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { MatSortModule, Sort } from '@angular/material/sort';
 import { ReportingTaskEntity } from '../../../state/reporting-tasks';
@@ -33,6 +33,7 @@ import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
     selector: 'reporting-task-table',
     templateUrl: './reporting-task-table.component.html',
     styleUrls: ['./reporting-task-table.component.scss'],
+    changeDetection: ChangeDetectionStrategy.Eager,
     imports: [
         MatTableModule,
         MatSortModule,

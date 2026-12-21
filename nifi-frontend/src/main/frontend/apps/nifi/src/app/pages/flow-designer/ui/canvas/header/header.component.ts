@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { CdkDragEnd } from '@angular/cdk/drag-drop';
 import { ComponentType } from '@nifi/shared';
 import { Store } from '@ngrx/store';
@@ -47,6 +47,7 @@ import { selectFlowAnalysisState } from '../../../state/flow-analysis/flow-analy
     selector: 'fd-header',
     templateUrl: './header.component.html',
     imports: [NewCanvasItem, MatButtonModule, MatMenuModule, AsyncPipe, MatDividerModule, FlowStatus, Navigation],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./header.component.scss']
 })
 export class HeaderComponent {

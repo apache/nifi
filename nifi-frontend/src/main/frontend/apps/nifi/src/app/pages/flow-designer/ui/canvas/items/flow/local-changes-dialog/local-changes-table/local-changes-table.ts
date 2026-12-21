@@ -15,7 +15,16 @@
  * limitations under the License.
  */
 
-import { AfterViewInit, Component, DestroyRef, EventEmitter, inject, Input, Output } from '@angular/core';
+import {
+    AfterViewInit,
+    Component,
+    DestroyRef,
+    EventEmitter,
+    inject,
+    Input,
+    Output,
+    ChangeDetectionStrategy
+} from '@angular/core';
 import { MatFormField, MatLabel } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
@@ -56,6 +65,7 @@ interface LocalChange {
         MatCheckbox
     ],
     templateUrl: './local-changes-table.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './local-changes-table.scss'
 })
 export class LocalChangesTable implements AfterViewInit {

@@ -15,7 +15,15 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, HostListener, Input, Output, ViewEncapsulation } from '@angular/core';
+import {
+    Component,
+    EventEmitter,
+    HostListener,
+    Input,
+    Output,
+    ViewEncapsulation,
+    ChangeDetectionStrategy
+} from '@angular/core';
 import { StatusVariant } from '../../types';
 import { StatusBanner } from '../status-banner/status-banner.component';
 
@@ -24,6 +32,7 @@ import { StatusBanner } from '../status-banner/status-banner.component';
     imports: [StatusBanner],
     templateUrl: './banner.component.html',
     styleUrl: './banner.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
     encapsulation: ViewEncapsulation.None
 })
 export class Banner {

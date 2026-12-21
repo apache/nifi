@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Store } from '@ngrx/store';
@@ -48,6 +48,7 @@ import { ContextErrorBanner } from '../../../../../ui/common/context-error-banne
         NifiTooltipDirective,
         ContextErrorBanner
     ],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./edit-remote-port.component.scss']
 })
 export class EditRemotePortComponent extends CloseOnEscapeDialog {

@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, Input } from '@angular/core';
+import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 import { BoundProcessGroup } from '../../../../state/shared';
 import { ProcessGroupReferences } from '../../process-group-references/process-group-references.component';
 
@@ -23,6 +23,7 @@ import { ProcessGroupReferences } from '../../process-group-references/process-g
     selector: 'process-group-tip',
     templateUrl: './process-group-tip.component.html',
     imports: [ProcessGroupReferences],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./process-group-tip.component.scss']
 })
 export class ProcessGroupTip {

@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { initialState } from '../../state/summary-listing/summary-listing.reducer';
 import * as SummaryListingActions from '../../state/summary-listing/summary-listing.actions';
 import { SummaryListingState } from '../../state/summary-listing';
@@ -51,6 +51,7 @@ import { ProcessGroupStatusTable } from './process-group-status-table/process-gr
     selector: 'process-group-status-listing',
     templateUrl: './process-group-status-listing.component.html',
     imports: [AsyncPipe, NgxSkeletonLoaderComponent, ProcessGroupStatusTable],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./process-group-status-listing.component.scss']
 })
 export class ProcessGroupStatusListing {

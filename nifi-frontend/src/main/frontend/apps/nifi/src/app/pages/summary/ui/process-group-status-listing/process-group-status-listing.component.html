@@ -24,7 +24,9 @@
         <process-group-status-table
             [components]="(processGroupStatusSnapshots$ | async)!"
             [selectedId]="selectedProcessGroupId$ | async"
-            [rootProcessGroup]="(processGroupStatus$ | async)?.processGroupStatus?.aggregateSnapshot!"
+            [rootProcessGroup]="
+                $safeNavigationMigration((processGroupStatus$ | async)?.processGroupStatus?.aggregateSnapshot)!
+            "
             [loadedTimestamp]="loadedTimestamp$ | async"
             [summaryListingStatus]="summaryListingStatus$ | async"
             [connectedToCluster]="(connectedToCluster$ | async) || false"

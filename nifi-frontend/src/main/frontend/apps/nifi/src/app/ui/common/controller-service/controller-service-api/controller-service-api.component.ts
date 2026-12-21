@@ -15,13 +15,14 @@
  * limitations under the License.
  */
 
-import { Component, Input, inject } from '@angular/core';
+import { Component, Input, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Bundle, NiFiCommon } from '@nifi/shared';
 
 @Component({
     selector: 'controller-service-api',
     standalone: true,
     templateUrl: './controller-service-api.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./controller-service-api.component.scss']
 })
 export class ControllerServiceApi {

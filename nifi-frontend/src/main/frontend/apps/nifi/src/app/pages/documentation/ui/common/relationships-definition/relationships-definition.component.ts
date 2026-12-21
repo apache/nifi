@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, Input, inject } from '@angular/core';
+import { Component, Input, inject, ChangeDetectionStrategy } from '@angular/core';
 import { NiFiCommon } from '@nifi/shared';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { Relationship } from '../../../state/processor-definition';
@@ -24,6 +24,7 @@ import { Relationship } from '../../../state/processor-definition';
     selector: 'relationships-definition',
     imports: [MatTableModule],
     templateUrl: './relationships-definition.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './relationships-definition.component.scss'
 })
 export class RelationshipsDefinitionComponent {

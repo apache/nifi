@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Input, Output, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { GroupComponentsDialogRequest, GroupComponentsRequest } from '../../../../state/flow-shared';
 import { AsyncPipe } from '@angular/common';
@@ -46,6 +46,7 @@ import { Observable, of } from 'rxjs';
         MatIconModule
     ],
     templateUrl: './group-components.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./group-components.component.scss']
 })
 export class GroupComponents {

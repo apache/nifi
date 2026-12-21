@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Input, Output, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { FormBuilder, FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatInputModule } from '@angular/material/input';
@@ -49,6 +49,7 @@ import { remoteProcessGroupSupportsModification } from '../../utils/component-st
         ContextErrorBanner,
         CopyDirective
     ],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./edit-remote-process-group.component.scss']
 })
 export class EditRemoteProcessGroup extends CloseOnEscapeDialog {

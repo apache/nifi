@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Output, inject, ChangeDetectionStrategy } from '@angular/core';
 import {
     AbstractControl,
     FormBuilder,
@@ -54,6 +54,7 @@ import { MapTableEntryData } from '../../types';
         ReactiveFormsModule
     ],
     templateUrl: './new-map-table-entry-dialog.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './new-map-table-entry-dialog.component.scss'
 })
 export class NewMapTableEntryDialog extends CloseOnEscapeDialog {

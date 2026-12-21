@@ -24,7 +24,8 @@ import {
     inject,
     Input,
     QueryList,
-    ViewChildren
+    ViewChildren,
+    ChangeDetectionStrategy
 } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -82,6 +83,7 @@ import { PARAM_REF_REGEX } from '../utils/parameter.utils';
         MatMenuTrigger
     ],
     styleUrls: ['./property-table.component.scss'],
+    changeDetection: ChangeDetectionStrategy.Eager,
     providers: [
         {
             provide: NG_VALUE_ACCESSOR,

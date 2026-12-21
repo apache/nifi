@@ -20,6 +20,7 @@
                 "polyfills": ["zone.js"],
                 "tsConfig": "apps/nifi/tsconfig.app.json",
                 "inlineStyleLanguage": "scss",
+                "externalDependencies": ["marked-katex-extension"],
                 "assets": [
                     {
                         "glob": "**/*.svg",
@@ -85,10 +86,13 @@
             "defaultConfiguration": "production"
         },
         "serve": {
-            "executor": "@nx/angular:dev-server",
+            "executor": "@angular/build:dev-server",
             "options": {
                 "proxyConfig": "apps/nifi/proxy.config.mjs",
-                "buildTarget": "nifi:build"
+                "buildTarget": "nifi:build",
+                "prebundle": {
+                    "exclude": ["ngx-markdown"]
+                }
             },
             "configurations": {
                 "production": {
@@ -103,7 +107,7 @@
             "continuous": true
         },
         "extract-i18n": {
-            "executor": "@angular-devkit/build-angular:extract-i18n",
+            "executor": "@angular/build:extract-i18n",
             "options": {
                 "buildTarget": "nifi:build"
             }

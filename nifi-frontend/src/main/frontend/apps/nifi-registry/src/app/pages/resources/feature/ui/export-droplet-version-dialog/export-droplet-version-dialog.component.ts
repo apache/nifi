@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MatFormField } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
 import { MatInputModule } from '@angular/material/input';
@@ -36,6 +36,7 @@ export interface ExportFlowVersionDialogData {
     selector: 'app-export-flow-version-dialog',
     imports: [MatFormField, MatSelectModule, MatInputModule, MatDialogModule, MatButtonModule, ContextErrorBanner],
     templateUrl: './export-droplet-version-dialog.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './export-droplet-version-dialog.component.scss'
 })
 export class ExportDropletVersionDialogComponent extends CloseOnEscapeDialog {

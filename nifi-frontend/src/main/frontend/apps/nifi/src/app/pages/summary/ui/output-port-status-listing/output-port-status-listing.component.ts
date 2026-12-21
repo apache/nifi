@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import {
     selectOutputPortIdFromRoute,
     selectOutputPortStatusSnapshots,
@@ -46,6 +46,7 @@ import { PortStatusTable } from '../common/port-status-table/port-status-table.c
     selector: 'output-port-status-listing',
     templateUrl: './output-port-status-listing.component.html',
     imports: [AsyncPipe, NgxSkeletonLoaderComponent, PortStatusTable],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./output-port-status-listing.component.scss']
 })
 export class OutputPortStatusListing {

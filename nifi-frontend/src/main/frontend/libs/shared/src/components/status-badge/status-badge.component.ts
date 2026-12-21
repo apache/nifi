@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, Input } from '@angular/core';
+import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 import { StatusVariant } from '../../types';
 import { MatTooltip } from '@angular/material/tooltip';
 
@@ -23,6 +23,7 @@ import { MatTooltip } from '@angular/material/tooltip';
     selector: 'status-badge',
     imports: [MatTooltip],
     templateUrl: './status-badge.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./status-badge.component.scss']
 })
 export class StatusBadge {
