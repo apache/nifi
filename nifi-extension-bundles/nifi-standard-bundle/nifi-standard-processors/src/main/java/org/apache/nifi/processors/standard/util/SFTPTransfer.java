@@ -16,6 +16,7 @@
  */
 package org.apache.nifi.processors.standard.util;
 
+import org.apache.commons.lang3.math.NumberUtils;
 import org.apache.nifi.components.DescribedValue;
 import org.apache.nifi.components.PropertyDescriptor;
 import org.apache.nifi.components.PropertyValue;
@@ -809,7 +810,11 @@ public class SFTPTransfer implements FileTransfer {
         if (attributesRequested.isConfigured()) {
             try {
                 final SftpClient.Attributes attributes = sftpClient.stat(remotePath);
-                attributesRequested.setAttributes(attributes, sftpClient.getVersion());
+                final List<String> invalidProperties = attributesRequested.setAttributes(attributes);
+                for (final String property : invalidProperties) {
+                    logger.warn("{} must be a valid non-negative integer when using SFTP version 3", property);
+                }
+
                 sftpClient.setStat(remotePath, attributes);
             } catch (final IOException e) {
                 logger.warn("Failed to set attributes on Remote File [{}] for {}", remotePath, flowFile, e);
@@ -912,7 +917,9 @@ public class SFTPTransfer implements FileTransfer {
             return configured;
         }
 
-        void setAttributes(final SftpClient.Attributes attributes, final int sftpVersion) {
+        List<String> setAttributes(final SftpClient.Attributes attributes) {
+            final List<String> invalidProperties = new ArrayList<>();
+
             if (permissions != null) {
                 attributes.setPermissions(permissions);
             }
@@ -922,11 +929,22 @@ public class SFTPTransfer implements FileTransfer {
 
             final boolean ownerNotBlank = StringUtils.isNotBlank(owner);
             final boolean groupNotBlank = StringUtils.isNotBlank(group);
-            if (sftpVersion < SftpConstants.SFTP_V4) {
-                if (ownerNotBlank || groupNotBlank) {
-                    final int userId = ownerNotBlank ? Integer.parseInt(owner) : attributes.getUserId();
-                    final int groupId = groupNotBlank ? Integer.parseInt(group) : attributes.getGroupId();
-                    attributes.owner(userId, groupId);
+
+            if (attributes.getOwner() == null && attributes.getGroup() == null) {
+                if (ownerNotBlank && groupNotBlank) {
+                    final int userId = NumberUtils.toInt(owner, -1);
+                    final int groupId = NumberUtils.toInt(group, -1);
+
+                    if (userId >= 0 && groupId >= 0) {
+                        attributes.owner(userId, groupId);
+                    } else {
+                        if (userId < 0) {
+                            invalidProperties.add(REMOTE_OWNER.getName());
+                        }
+                        if (groupId < 0) {
+                            invalidProperties.add(REMOTE_GROUP.getName());
+                        }
+                    }
                 }
             } else {
                 if (ownerNotBlank) {
@@ -936,6 +954,8 @@ public class SFTPTransfer implements FileTransfer {
                     attributes.setGroup(group);
                 }
             }
+
+            return invalidProperties;
         }
     }
 }
