@@ -149,23 +149,23 @@ public class FlowConfigurationArchiveManager {
         final long now = System.currentTimeMillis();
         final AtomicLong totalArchiveSize = new AtomicLong(0);
         final List<Path> archives;
-    try (final Stream<Path> walkStream = Files.walk(archiveDir, 1)) {
-        archives = walkStream.filter(p -> {
-            final String filename = p.getFileName().toString();
-            if (Files.isRegularFile(p) && filename.endsWith("_" + originalFlowConfigFileName)) {
-                final Matcher matcher = archiveFilenamePattern.matcher(filename);
-                if (matcher.matches() && filename.equals(matcher.group(1) + "_" + originalFlowConfigFileName)) {
-                    try {
-                        totalArchiveSize.getAndAdd(Files.size(p));
-                    } catch (IOException e) {
-                        logger.warn("Failed to get file size of {}", p, e);
+        try (final Stream<Path> walkStream = Files.walk(archiveDir, 1)) {
+            archives = walkStream.filter(p -> {
+                final String filename = p.getFileName().toString();
+                if (Files.isRegularFile(p) && filename.endsWith("_" + originalFlowConfigFileName)) {
+                    final Matcher matcher = archiveFilenamePattern.matcher(filename);
+                    if (matcher.matches() && filename.equals(matcher.group(1) + "_" + originalFlowConfigFileName)) {
+                        try {
+                            totalArchiveSize.getAndAdd(Files.size(p));
+                        } catch (IOException e) {
+                            logger.warn("Failed to get file size of {}", p, e);
+                        }
+                        return true;
                     }
-                    return true;
                 }
-            }
-            return false;
-        }).collect(Collectors.toList());
-    }
+                return false;
+            }).collect(Collectors.toList());
+        }
 
         // Sort by timestamp.
         archives.sort(Comparator.comparingLong(path -> path.toFile().lastModified()));
