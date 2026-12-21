@@ -294,7 +294,7 @@ public class SplitExcel extends AbstractProcessor {
     }
 
     private void handleHSSF(ProcessSession session, FlowFile originalFlowFile, InputStream inputStream, String password, List<WorkbookSplit> workbookSplits) {
-        final char[] passwordChars = password != null ? password.toCharArray() : null;
+        final char[] passwordChars = password == null ? null : password.toCharArray();
 
         try {
             final HSSFWorkbook originalWorkbook = new HSSFWorkbook(inputStream, passwordChars);

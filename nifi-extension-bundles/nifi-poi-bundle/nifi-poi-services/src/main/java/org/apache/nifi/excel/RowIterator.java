@@ -52,7 +52,7 @@ class RowIterator implements Iterator<Row>, Closeable {
                     .setReadSharedFormulas(true) // NOTE: If not set to true, then data with shared formulas fail.
                     .open(in);
         } else {
-            final char[] password = configuration.getPassword() != null ? configuration.getPassword().toCharArray() : null;
+            final char[] password = configuration.getPassword() == null ? null : configuration.getPassword().toCharArray();
             try {
                 this.workbook = new HSSFWorkbook(in, password);
             } catch (final IOException e) {
