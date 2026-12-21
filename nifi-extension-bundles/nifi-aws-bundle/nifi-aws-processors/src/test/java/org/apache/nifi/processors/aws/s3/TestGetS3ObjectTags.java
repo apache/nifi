@@ -139,7 +139,7 @@ class TestGetS3ObjectTags {
         runner.assertTransferCount(GetS3ObjectTags.REL_FAILURE, 1);
     }
 
-    @DisplayName("Validate fetch tags to attribute routes to not-found when when the file doesn't exist")
+    @DisplayName("Validate fetch tags to attribute routes to not-found when the file doesn't exist")
     @Test
     void testFetchTagsToAttributeNotExist() {
         final AwsServiceException exception = S3Exception.builder().message("test").statusCode(404).build();
@@ -161,7 +161,7 @@ class TestGetS3ObjectTags {
         runner.assertTransferCount(GetS3ObjectTags.REL_FOUND, 1);
     }
 
-    @DisplayName("Validate fetch tags to FlowFile body routes to not-found when when the file doesn't exist")
+    @DisplayName("Validate fetch tags to FlowFile body routes to not-found when the file doesn't exist")
     @Test
     void testFetchTagsToBodyNotExist() {
         final AwsServiceException exception = S3Exception.builder().message("test").statusCode(404).build();

@@ -1472,7 +1472,7 @@ public class TestMergeContent {
         // '1' should get values 0, 1
         // Then, '2' should get value 2
         // Then, FlowFile with content '3' should be the start of a new bin
-        // Then, FlowFile with content '4' should be teh start of another new bin
+        // Then, FlowFile with content '4' should be the start of another new bin
         // Then, we add 10 additional FlowFiles to bin 2 in order to fill it without a termination signal
         // This should leave the FlowFile with content '4' in the bin, but not transferred out.
         final Map<String, String> terminationAttributes = Map.of("termination", "true", "correlation", "1");

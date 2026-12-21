@@ -119,7 +119,7 @@ public class SpawnedStandaloneNiFiInstanceFactory implements NiFiInstanceFactory
             try (final InputStream fis = new FileInputStream(bootstrapConfigFile)) {
                 bootstrapProperties.load(fis);
             } catch (final IOException e) {
-                throw new RuntimeException("Could not load boostrap config file " + bootstrapConfigFile, e);
+                throw new RuntimeException("Could not load bootstrap config file " + bootstrapConfigFile, e);
             }
 
             final String confDirName = bootstrapProperties.getProperty("conf.dir");

@@ -518,7 +518,7 @@ public class TestLengthDelimitedJournal {
         };
 
         // Create a ByteArrayDataOutputStream such that when attempting to write the data to another OutputStream via its ByteArrayOutputStream,
-        // the BADOS will sleep for 1 second before writing. This allwos other threads to trigger corruption in the repo in the meantime.
+        // the BADOS will sleep for 1 second before writing. This allows other threads to trigger corruption in the repo in the meantime.
         final ByteArrayDataOutputStream pausingBados = new ByteArrayDataOutputStream(4096) {
             private final ByteArrayOutputStream baos = new ByteArrayOutputStream();
             private final AtomicInteger count = new AtomicInteger(0);

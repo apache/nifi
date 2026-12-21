@@ -51,7 +51,7 @@ public class TestInvokeGroovy extends BaseScriptTest {
     }
 
     /**
-     * Tests a script that has a Groovy Processor that that reads the first line of text from the FlowFiles content and stores the value in an attribute of the outgoing flowfile.
+     * Tests a script that has a Groovy Processor that reads the first line of text from the FlowFiles content and stores the value in an attribute of the outgoing flowfile.
      *
      */
     @Test
@@ -70,7 +70,7 @@ public class TestInvokeGroovy extends BaseScriptTest {
     }
 
     /**
-     * Tests a script that has a Groovy Processor that that reads the first line of text from the FlowFiles content and
+     * Tests a script that has a Groovy Processor that reads the first line of text from the FlowFiles content and
      * stores the value in an attribute of the outgoing flowfile.
      *
      */
@@ -85,7 +85,7 @@ public class TestInvokeGroovy extends BaseScriptTest {
         context.setProperty(scriptingComponent.getScriptingComponentHelper().scriptEngine, "Groovy");
         context.setProperty(ScriptingComponentUtils.SCRIPT_FILE, "target/test/resources/groovy/test_reader.groovy");
         context.setProperty(ScriptingComponentUtils.MODULES, "target/test/resources/groovy");
-        // State Manger is unused, and a null reference is specified
+        // State Manager is unused, and a null reference is specified
         processor.customValidate(new MockValidationContext(context));
         processor.setup(context);
 
@@ -103,7 +103,7 @@ public class TestInvokeGroovy extends BaseScriptTest {
     }
 
     /**
-     * Tests a script that has a Groovy Processor that that reads the first line of text from the FlowFiles content and
+     * Tests a script that has a Groovy Processor that reads the first line of text from the FlowFiles content and
      * stores the value in an attribute of the outgoing flowfile.
      *
      */
@@ -117,7 +117,7 @@ public class TestInvokeGroovy extends BaseScriptTest {
 
         context.setProperty(scriptingComponent.getScriptingComponentHelper().scriptEngine, "Groovy");
         context.setProperty(ScriptingComponentUtils.SCRIPT_FILE, "target/test/resources/groovy/test_reader.groovy");
-        // State Manger is unused, and a null reference is specified
+        // State Manager is unused, and a null reference is specified
         processor.customValidate(new MockValidationContext(context));
         processor.setup(context);
 
