@@ -123,6 +123,51 @@ public class TestSegmentContent {
     }
 
     @Test
+    public void testZeroSegmentSizeNotValid() {
+        final TestRunner testRunner = TestRunners.newTestRunner(new SegmentContent());
+
+        testRunner.setProperty(SegmentContent.SIZE, "0 B");
+        testRunner.assertNotValid();
+
+        testRunner.setProperty(SegmentContent.SIZE, "0 KB");
+        testRunner.assertNotValid();
+    }
+
+    @Test
+    public void testExpressionLanguageZeroSegmentSize() {
+        final TestRunner testRunner = TestRunners.newTestRunner(new SegmentContent());
+        testRunner.setProperty(SegmentContent.SIZE, "${segmentSize}");
+        testRunner.assertValid();
+
+        testRunner.enqueue(new byte[]{1, 2, 3, 4, 5, 6, 7, 8, 9}, Map.of("segmentSize", "0 B"));
+        testRunner.run();
+
+        assertFlowFilePenalized(testRunner);
+    }
+
+    @Test
+    public void testExpressionLanguageMissingAttribute() {
+        final TestRunner testRunner = TestRunners.newTestRunner(new SegmentContent());
+        testRunner.setProperty(SegmentContent.SIZE, "${segmentSize}");
+
+        testRunner.enqueue(new byte[]{1, 2, 3, 4, 5, 6, 7, 8, 9});
+        testRunner.run();
+
+        assertFlowFilePenalized(testRunner);
+    }
+
+    @Test
+    public void testExpressionLanguageInvalidDataSize() {
+        final TestRunner testRunner = TestRunners.newTestRunner(new SegmentContent());
+        testRunner.setProperty(SegmentContent.SIZE, "${segmentSize}");
+
+        testRunner.enqueue(new byte[]{1, 2, 3, 4, 5, 6, 7, 8, 9}, Map.of("segmentSize", "abc"));
+        testRunner.run();
+
+        assertFlowFilePenalized(testRunner);
+    }
+
+    @Test
     public void testWritesAttributesDocumentActualFilenameBehavior() {
         final WritesAttribute[] documented = SegmentContent.class.getAnnotation(WritesAttributes.class).value();
         final List<String> names = Arrays.stream(documented).map(WritesAttribute::attribute).toList();
@@ -134,6 +179,13 @@ public class TestSegmentContent {
                 .map(WritesAttribute::description)
                 .forEach(description -> assertFalse(description.contains("will be updated"),
                         "Documentation still claims filename is rewritten: " + description));
+    }
+
+    private static void assertFlowFilePenalized(final TestRunner testRunner) {
+        testRunner.assertTransferCount(SegmentContent.REL_ORIGINAL, 0);
+        testRunner.assertTransferCount(SegmentContent.REL_SEGMENTS, 0);
+        testRunner.assertQueueNotEmpty();
+        assertEquals(1, testRunner.getPenalizedFlowFiles().size());
     }
 
     private static void assertSegmentKeepsOriginalFilename(final MockFlowFile segment, final String originalFilename) {

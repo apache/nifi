@@ -26,6 +26,7 @@ import org.apache.nifi.annotation.documentation.CapabilityDescription;
 import org.apache.nifi.annotation.documentation.SeeAlso;
 import org.apache.nifi.annotation.documentation.Tags;
 import org.apache.nifi.components.PropertyDescriptor;
+import org.apache.nifi.components.PropertyValue;
 import org.apache.nifi.expression.ExpressionLanguageScope;
 import org.apache.nifi.flowfile.FlowFile;
 import org.apache.nifi.flowfile.attributes.CoreAttributes;
@@ -70,7 +71,7 @@ public class SegmentContent extends AbstractProcessor {
     public static final PropertyDescriptor SIZE = new PropertyDescriptor.Builder()
             .name("Segment Size")
             .description("The maximum data size in bytes for each segment")
-            .addValidator(StandardValidators.DATA_SIZE_VALIDATOR)
+            .addValidator(StandardValidators.createDataSizeBoundsValidator(1, Long.MAX_VALUE))
             .required(true)
             .expressionLanguageSupported(ExpressionLanguageScope.FLOWFILE_ATTRIBUTES)
             .build();
@@ -112,7 +113,20 @@ public class SegmentContent extends AbstractProcessor {
         }
 
         final String segmentId = UUID.randomUUID().toString();
-        final long segmentSize = context.getProperty(SIZE).evaluateAttributeExpressions(flowFile).asDataSize(DataUnit.B).longValue();
+        final PropertyValue segmentSizeProperty = context.getProperty(SIZE).evaluateAttributeExpressions(flowFile);
+        final long segmentSize;
+        try {
+            segmentSize = segmentSizeProperty.asDataSize(DataUnit.B).longValue();
+        } catch (final IllegalArgumentException e) {
+            getLogger().error("Segment Size [{}] is not a valid data size for {}; penalizing FlowFile", segmentSizeProperty.getValue(), flowFile, e);
+            session.transfer(session.penalize(flowFile));
+            return;
+        }
+        if (segmentSize <= 0) {
+            getLogger().error("Segment Size must be greater than 0 bytes but evaluated to {} bytes for {}; penalizing FlowFile", segmentSize, flowFile);
+            session.transfer(session.penalize(flowFile));
+            return;
+        }
 
         final String originalFileName = flowFile.getAttribute(CoreAttributes.FILENAME.key());
 
