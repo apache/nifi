@@ -212,7 +212,7 @@ public class RegistryClientIT extends NiFiSystemIT {
         // Save the flow as v1
         final VersionControlInformationEntity vci = util.startVersionControl(group, clientEntity, TEST_FLOWS_BUCKET, "Parent");
 
-        // Change the value of of the Controller Service's start value to 2000, and change the text of the GenerateFlowFile just to make it run each time the version is changed
+        // Change the value of the Controller Service's start value to 2000, and change the text of the GenerateFlowFile just to make it run each time the version is changed
         util.updateControllerServiceProperties(service, Collections.singletonMap("Start Value", "2000"));
         util.updateProcessorProperties(generate, Collections.singletonMap("Text", "Hello World"));
 

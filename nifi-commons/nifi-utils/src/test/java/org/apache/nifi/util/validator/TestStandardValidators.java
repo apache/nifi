@@ -164,7 +164,7 @@ public class TestStandardValidators {
 
     @Test
     public void testListValidator() {
-        // use the TestMockValidator to be sure the item validator get's called when we think it should
+        // use the TestMockValidator to be sure the item validator gets called when we think it should
         // note that it will reset the count after every get call.
         // note that we fail fast, so if there are 3 items, and the second fails validation, the call
         // count will be 2
@@ -230,7 +230,7 @@ public class TestStandardValidators {
 
         // Try without trim and use a non-blank validator instead of a non-empty one
         //
-        // use the TestMockValidator to be sure the item validator get's called when we think it should
+        // use the TestMockValidator to be sure the item validator gets called when we think it should
         // note that it will reset the count after every get call.
         // note that we fail fast, so if there are 3 items, and the second fails validation, the call
         // count will be 2
@@ -260,7 +260,7 @@ public class TestStandardValidators {
         assertEquals(2, mockValidator.getValidateCallCount());
 
         // Try without trim and use a non-empty validator
-        // use the TestMockValidator to be sure the item validator get's called when we think it should
+        // use the TestMockValidator to be sure the item validator gets called when we think it should
         // note that it will reset the count after every get call.
         // note that we fail fast, so if there are 3 items, and the second fails validation, the call
         // count will be 2
@@ -285,7 +285,7 @@ public class TestStandardValidators {
         assertEquals(4, mockValidator.getValidateCallCount());
 
         // Try with trim and use a boolean validator // Try without trim and use a non-empty validator
-        // use the TestMockValidator to be sure the item validator get's called when we think it should
+        // use the TestMockValidator to be sure the item validator gets called when we think it should
         // note that it will reset the count after every get call.
         // note that we fail fast, so if there are 3 items, and the second fails validation, the call
         //  count will be 2
@@ -314,7 +314,7 @@ public class TestStandardValidators {
 
     @Test
     public void testListValidatorEnsuringElementValidation() {
-        // use the TestMockValidator to be sure the item validator get's called when we think it should
+        // use the TestMockValidator to be sure the item validator gets called when we think it should
         // note that it will reset the count after every get call.
         // note that we fail fast, so if there are 3 items, and the second fails validation, the call
         // count will be 2
@@ -380,7 +380,7 @@ public class TestStandardValidators {
 
         // Try without trim and use a non-blank validator instead of a non-empty one
         //
-        // use the TestMockValidator to be sure the item validator get's called when we think it should
+        // use the TestMockValidator to be sure the item validator gets called when we think it should
         // note that it will reset the count after every get call.
         // note that we fail fast, so if there are 3 items, and the second fails validation, the call
         // count will be 2
@@ -410,7 +410,7 @@ public class TestStandardValidators {
         assertEquals(2, mockValidator.getValidateCallCount());
 
         // Try without trim and use a non-empty validator
-        // use the TestMockValidator to be sure the item validator get's called when we think it should
+        // use the TestMockValidator to be sure the item validator gets called when we think it should
         // note that it will reset the count after every get call.
         // note that we fail fast, so if there are 3 items, and the second fails validation, the call
         // count will be 2
@@ -435,7 +435,7 @@ public class TestStandardValidators {
         assertEquals(4, mockValidator.getValidateCallCount());
 
         // Try with trim and use a boolean validator // Try without trim and use a non-empty validator
-        // use the TestMockValidator to be sure the item validator get's called when we think it should
+        // use the TestMockValidator to be sure the item validator gets called when we think it should
         // note that it will reset the count after every get call.
         // note that we fail fast, so if there are 3 items, and the second fails validation, the call
         //  count will be 2

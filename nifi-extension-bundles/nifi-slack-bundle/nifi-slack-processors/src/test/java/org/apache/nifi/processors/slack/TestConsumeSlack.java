@@ -286,7 +286,7 @@ public class TestConsumeSlack {
         testRunner.assertAllFlowFilesTransferred(ConsumeSlack.REL_SUCCESS, 1);
         assertTrue(testRunner.isYieldCalled());
 
-        // Add the the second and third message back so that they will be retrieved again.
+        // Add the second and third message back so that they will be retrieved again.
         final ConversationsHistoryResponse secondResponse = createSuccessfulHistoryResponse(message2, message3);
         client.addHistoryResponse(secondResponse);
 
@@ -395,7 +395,7 @@ public class TestConsumeSlack {
             .count();
         assertEquals(1, errorMessageCount);
 
-        // Add the the second and third message back so that they will be retrieved again.
+        // Add the second and third message back so that they will be retrieved again.
         final ConversationsHistoryResponse secondResponse = createSuccessfulHistoryResponse(message2, message3);
         client.addHistoryResponse(secondResponse);
 

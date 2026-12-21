@@ -35,7 +35,7 @@ public class CurrentTestStandardProcessorTestRunner {
         StandardProcessorTestRunner runner = new StandardProcessorTestRunner(processor);
         final int iterations = 5;
         runner.run(iterations);
-        // if the counter is not equal to iterations, the the processor must have been unscheduled
+        // if the counter is not equal to iterations, the processor must have been unscheduled
         // before all the run calls were made, that would be bad.
         assertEquals(iterations, processor.getCounter());
     }

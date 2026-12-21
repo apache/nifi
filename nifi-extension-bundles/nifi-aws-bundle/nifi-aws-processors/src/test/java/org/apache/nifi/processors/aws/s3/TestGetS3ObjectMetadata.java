@@ -149,7 +149,7 @@ class TestGetS3ObjectMetadata {
         runner.assertTransferCount(GetS3ObjectMetadata.REL_FAILURE, 1);
     }
 
-    @DisplayName("Validate fetch metadata to attribute routes to not-found when when the file doesn't exist")
+    @DisplayName("Validate fetch metadata to attribute routes to not-found when the file doesn't exist")
     @Test
     void testFetchMetadataToAttributeNotExist() {
         AwsServiceException exception = S3Exception.builder().message("test").statusCode(404).build();
@@ -169,7 +169,7 @@ class TestGetS3ObjectMetadata {
         runner.assertTransferCount(GetS3ObjectMetadata.REL_FOUND, 1);
     }
 
-    @DisplayName("Validate fetch metadata to FlowFile body routes to not-found when when the file doesn't exist")
+    @DisplayName("Validate fetch metadata to FlowFile body routes to not-found when the file doesn't exist")
     @Test
     void testFetchMetadataToBodyNotExist() {
         AwsServiceException exception = S3Exception.builder().message("test").statusCode(404).build();

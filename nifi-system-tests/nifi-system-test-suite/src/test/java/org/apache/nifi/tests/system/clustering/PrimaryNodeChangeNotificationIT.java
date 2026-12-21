@@ -99,7 +99,7 @@ public class PrimaryNodeChangeNotificationIT extends NiFiSystemIT {
         getClientUtil().connectNode(primaryNode.getNodeId());
         waitForAllNodesConnected();
 
-        // Wait until the "called" counter is incremented but hte ChangeCompleted counter is not
+        // Wait until the "called" counter is incremented but the ChangeCompleted counter is not
         waitFor(() -> {
             final Map<String, Long> counterMap = getClientUtil().getCountersAsMap(processor.getId());
             final Long notificationCalledNode1 = counterMap.get("PrimaryNodeChangeCalled-1");

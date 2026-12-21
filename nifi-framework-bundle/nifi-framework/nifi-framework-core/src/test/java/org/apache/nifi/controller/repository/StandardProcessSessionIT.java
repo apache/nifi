@@ -778,7 +778,7 @@ public class StandardProcessSessionIT {
         assertThrows(ProcessException.class, () -> session.commit(),
                 "Expected session commit to fail");
 
-        // Ensure that if we fail to update teh flowfile repo, that the claimant count of the 'original' flowfile, which was removed, does not get decremented.
+        // Ensure that if we fail to update the flowfile repo, that the claimant count of the 'original' flowfile, which was removed, does not get decremented.
         assertEquals(1, contentRepo.getClaimantCount(contentClaim));
         assertEquals(0, contentRepo.getClaimantCount(updatedContentClaim)); // temporary claim should be cleaned up.
         assertEquals(0, contentRepo.getClaimantCount(childContentClaim)); // temporary claim should be cleaned up.

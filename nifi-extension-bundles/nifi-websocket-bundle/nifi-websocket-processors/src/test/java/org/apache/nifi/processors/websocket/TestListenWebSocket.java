@@ -180,7 +180,7 @@ public class TestListenWebSocket {
         createdSessions.clear();
         assertEquals(0, createdSessions.size());
 
-        // Simulate that the processor has started, and it get's triggered again
+        // Simulate that the processor has started, and it gets triggered again
         processor.onTrigger(runner.getProcessContext(), sessionFactory);
         assertEquals(0, createdSessions.size(), "No session should be created");
 

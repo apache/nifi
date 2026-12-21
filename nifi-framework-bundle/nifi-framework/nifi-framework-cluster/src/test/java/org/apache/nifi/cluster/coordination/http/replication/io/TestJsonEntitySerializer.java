@@ -76,7 +76,7 @@ public class TestJsonEntitySerializer {
         final TimeAdapter adapter = new TimeAdapter();
         final String formattedTimestamp = adapter.marshal(timestamp);
 
-        // Test that we can properly serialize a Bulletin because it contains a timestmap,
+        // Test that we can properly serialize a Bulletin because it contains a timestamp,
         // which uses a JAXB annotation to specify how to marshal it.
         final JsonEntitySerializer serializer = new JsonEntitySerializer(jsonCodec);
 

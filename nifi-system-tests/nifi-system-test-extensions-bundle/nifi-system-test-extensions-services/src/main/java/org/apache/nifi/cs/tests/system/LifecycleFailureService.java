@@ -39,7 +39,7 @@ public class LifecycleFailureService extends AbstractControllerService {
     static final PropertyDescriptor FAIL_ON_DISABLE = new PropertyDescriptor.Builder()
         .name("Fail on Disable")
         .displayName("Fail on Disable")
-        .description("Whether or not hte Controller Service should fail when disabled")
+        .description("Whether or not the Controller Service should fail when disabled")
         .required(true)
         .allowableValues("true", "false")
         .defaultValue("false")
