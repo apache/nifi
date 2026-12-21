@@ -29,18 +29,19 @@ import static org.apache.nifi.kafka.shared.util.SaslExtensionUtil.SASL_EXTENSION
 
 /**
  * Validator for dynamic Kafka properties
+ * <p>
+ * Kafka client property names are resolved on the first validation instead of construction because reading static fields
+ * of Kafka client configuration classes runs static initializers that can depend on the Thread Context ClassLoader
  */
 public class DynamicPropertyValidator implements Validator {
     private static final String PARTITIONS_PROPERTY_PREFIX = "partitions";
 
-    private final Set<String> clientPropertyNames;
+    private final Class<?>[] kafkaClientClasses;
+
+    private volatile Set<String> clientPropertyNames;
 
     public DynamicPropertyValidator(final Class<?>... kafkaClientClasses) {
-        clientPropertyNames = new HashSet<>();
-        for (Class<?> kafkaClientClass : kafkaClientClasses) {
-            final KafkaPropertyNameProvider provider = new StandardKafkaPropertyNameProvider(kafkaClientClass);
-            clientPropertyNames.addAll(provider.getPropertyNames());
-        }
+        this.kafkaClientClasses = kafkaClientClasses.clone();
     }
 
     @Override
@@ -53,11 +54,25 @@ public class DynamicPropertyValidator implements Validator {
         } else if (subject.startsWith(SASL_EXTENSION_PROPERTY_PREFIX)) {
             builder.valid(true);
         } else {
-            final boolean valid = clientPropertyNames.contains(subject);
+            final boolean valid = getClientPropertyNames().contains(subject);
             builder.valid(valid);
             builder.explanation("must be a known Kafka client configuration property or a SASL extension property");
         }
 
         return builder.build();
+    }
+
+    private Set<String> getClientPropertyNames() {
+        Set<String> propertyNames = clientPropertyNames;
+        if (propertyNames == null) {
+            final Set<String> resolvedPropertyNames = new HashSet<>();
+            for (final Class<?> kafkaClientClass : kafkaClientClasses) {
+                final KafkaPropertyNameProvider provider = new StandardKafkaPropertyNameProvider(kafkaClientClass);
+                resolvedPropertyNames.addAll(provider.getPropertyNames());
+            }
+            propertyNames = Set.copyOf(resolvedPropertyNames);
+            clientPropertyNames = propertyNames;
+        }
+        return propertyNames;
     }
 }
