@@ -24,6 +24,7 @@ import org.apache.nifi.serialization.record.Record;
 import org.apache.nifi.serialization.record.RecordField;
 import org.apache.nifi.serialization.record.RecordFieldType;
 import org.apache.nifi.serialization.record.RecordSchema;
+import org.apache.poi.hpsf.Property;
 import org.apache.poi.hssf.usermodel.HSSFWorkbook;
 import org.apache.poi.openxml4j.opc.OPCPackage;
 import org.apache.poi.poifs.crypt.EncryptionInfo;
@@ -412,12 +413,17 @@ public class TestExcelRecordReader {
     }
 
     private static void createPasswordProtectedOlderExcelWorkbook() throws Exception {
-        try (HSSFWorkbook workbook = new HSSFWorkbook()) {
+        try (InputStream inputStream = createWorkbook(DATA, () -> {
+            final HSSFWorkbook workbook = new HSSFWorkbook();
             workbook.setOutputPassword(PASSWORD.toCharArray());
-
-            try (final InputStream inputStream = createWorkbook(DATA, () -> workbook)) {
-                inputStream.transferTo(PASSWORD_PROTECTED_OLDER_EXCEL);
-            }
+            workbook.createInformationProperties();
+            workbook.getSummaryInformation().getFirstSection()
+                    .setCodepage(Property.DEFAULT_CODEPAGE);
+            workbook.getDocumentSummaryInformation().getFirstSection()
+                    .setCodepage(Property.DEFAULT_CODEPAGE);
+            return workbook;
+        })) {
+            inputStream.transferTo(PASSWORD_PROTECTED_OLDER_EXCEL);
         }
     }
 
