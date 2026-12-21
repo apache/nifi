@@ -186,9 +186,10 @@ public class ScriptedPartitionRecord extends ScriptedRecordProcessor {
                     // Sending outgoing FlowFiles
                     int fragmentIndex = 0;
 
-                    for (final Object partition : outgoingFlowFiles.keySet()) {
+                    for (final Map.Entry<Object, FlowFile> entry : outgoingFlowFiles.entrySet()) {
+                        final Object partition = entry.getKey();
                         final RecordSetWriter writer = recordSetWriters.get(partition);
-                        final FlowFile outgoingFlowFile = outgoingFlowFiles.get(partition);
+                        final FlowFile outgoingFlowFile = entry.getValue();
 
                         final Map<String, String> attributes = new HashMap<>(incomingFlowFile.getAttributes());
                         attributes.put("mime.type", writer.getMimeType());

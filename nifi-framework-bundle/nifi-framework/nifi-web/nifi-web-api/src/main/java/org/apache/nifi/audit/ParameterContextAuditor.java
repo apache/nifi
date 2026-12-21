@@ -143,8 +143,9 @@ public class ParameterContextAuditor extends NiFiAuditor {
                                    final Date actionTimestamp, final Map<String, String> updatedValues, final Map<String, String> values) {
 
         // go through each updated value
-        for (String key : updatedValues.keySet()) {
-            String newValue = updatedValues.get(key);
+        for (Map.Entry<String, String> entry : updatedValues.entrySet()) {
+            String key = entry.getKey();
+            String newValue = entry.getValue();
             String oldValue = values.get(key);
             Operation operation = null;
 

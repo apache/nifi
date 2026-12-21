@@ -132,8 +132,9 @@ public class ControllerServiceAuditor extends NiFiAuditor {
             Collection<Action> actions = new ArrayList<>();
 
             // go through each updated value
-            for (String property : updatedValues.keySet()) {
-                String newValue = updatedValues.get(property);
+            for (Map.Entry<String, String> entry : updatedValues.entrySet()) {
+                String property = entry.getKey();
+                String newValue = entry.getValue();
                 String oldValue = values.get(property);
                 Operation operation = null;
 

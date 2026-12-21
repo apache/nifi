@@ -865,9 +865,9 @@ public class AvroTypeUtil {
                 } else if (rawValue instanceof Map) {
                     final Map<String, Object> objectMap = (Map<String, Object>) rawValue;
                     final Map<String, Object> map = new HashMap<>(objectMap.size());
-                    for (final String s : objectMap.keySet()) {
-                        final Object converted = convertToAvroObject(objectMap.get(s), fieldSchema.getValueType(), fieldName + "[" + s + "]", charset);
-                        map.put(s, converted);
+                    for (final Map.Entry<String, Object> entry : objectMap.entrySet()) {
+                        final Object converted = convertToAvroObject(entry.getValue(), fieldSchema.getValueType(), fieldName + "[" + entry.getKey() + "]", charset);
+                        map.put(entry.getKey(), converted);
                     }
                     return map;
                 } else {

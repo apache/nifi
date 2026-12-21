@@ -136,7 +136,8 @@ public class PropertiesFileFlowDefinitionParser implements DataflowDefinitionPar
     private List<ReportingTaskDefinition> getReportingTasks(final Map<String, String> properties) {
         final Map<String, ReportingTaskDefinition> reportingTaskDefinitions = new LinkedHashMap<>();
 
-        for (final String propertyName : properties.keySet()) {
+        for (final Map.Entry<String, String> entry : properties.entrySet()) {
+            final String propertyName = entry.getKey();
             final Matcher matcher = REPORTING_TASK_PATTERN.matcher(propertyName);
             if (!matcher.matches()) {
                 continue;
@@ -148,7 +149,7 @@ public class PropertiesFileFlowDefinitionParser implements DataflowDefinitionPar
             final String reportingTaskKey = matcher.group(1);
             final ReportingTaskDefinition definition = reportingTaskDefinitions.computeIfAbsent(reportingTaskKey, key -> new ReportingTaskDefinition());
             final String relativePropertyName = matcher.group(2);
-            final String propertyValue = properties.get(propertyName);
+            final String propertyValue = entry.getValue();
 
             if (relativePropertyName.startsWith("properties.")) {
                 if (relativePropertyName.length() < 12) {
@@ -188,7 +189,8 @@ public class PropertiesFileFlowDefinitionParser implements DataflowDefinitionPar
         parameterValueProviderDefinitions.put("Default Parameter Override Provider", createParameterOverrideProvider(parameterOverrides));
         parameterValueProviderDefinitions.put("Default Environment Variable Provider", createEnvironmentVariableProvider());
 
-        for (final String propertyName : properties.keySet()) {
+        for (final Map.Entry<String, String> entry : properties.entrySet()) {
+            final String propertyName = entry.getKey();
             final Matcher matcher = PARAMETER_PROVIDER_PATTERN.matcher(propertyName);
             if (!matcher.matches()) {
                 continue;
@@ -201,7 +203,7 @@ public class PropertiesFileFlowDefinitionParser implements DataflowDefinitionPar
             final ParameterValueProviderDefinition definition = parameterValueProviderDefinitions.computeIfAbsent(parameterValueProviderKey, key -> new ParameterValueProviderDefinition());
             definition.setName(parameterValueProviderKey);
             final String relativePropertyName = matcher.group(2);
-            final String propertyValue = properties.get(propertyName);
+            final String propertyValue = entry.getValue();
 
             if (relativePropertyName.startsWith(PROPERTIES_PREFIX)) {
                 if (relativePropertyName.length() <= PROPERTIES_PREFIX.length()) {
@@ -276,7 +278,8 @@ public class PropertiesFileFlowDefinitionParser implements DataflowDefinitionPar
     private List<ParameterContextDefinition> getParameterContexts(final Map<String, String> properties) {
         final Map<String, ParameterContextDefinition> contextDefinitions = new LinkedHashMap<>();
 
-        for (final String propertyName : properties.keySet()) {
+        for (final Map.Entry<String, String> entry : properties.entrySet()) {
+            final String propertyName = entry.getKey();
             final Matcher matcher = PARAMETER_CONTEXT_PATTERN.matcher(propertyName);
             if (!matcher.matches()) {
                 continue;
@@ -286,11 +289,10 @@ public class PropertiesFileFlowDefinitionParser implements DataflowDefinitionPar
             final ParameterContextDefinition paramContext = contextDefinitions.computeIfAbsent(parameterContextKey, key -> new ParameterContextDefinition());
 
             String parameterName = matcher.group(2);
-            final String value = properties.get(propertyName);
 
             if (parameterName == null) {
                 // If no parameter name is given, then the value is the name of the Parameter context itself.
-                paramContext.setName(value);
+                paramContext.setName(entry.getValue());
                 continue;
             }
 
@@ -314,7 +316,7 @@ public class PropertiesFileFlowDefinitionParser implements DataflowDefinitionPar
 
             final ParameterDefinition parameter = new ParameterDefinition();
             parameter.setName(parameterName);
-            parameter.setValue(value);
+            parameter.setValue(entry.getValue());
             parameterDefinitions.add(parameter);
 
             paramContext.setParameters(parameterDefinitions);

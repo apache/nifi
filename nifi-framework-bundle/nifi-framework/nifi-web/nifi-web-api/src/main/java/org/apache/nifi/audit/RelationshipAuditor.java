@@ -168,8 +168,9 @@ public class RelationshipAuditor extends NiFiAuditor {
 
             // go through each updated value
             Date actionTimestamp = new Date();
-            for (String property : updatedValues.keySet()) {
-                String newValue = updatedValues.get(property);
+            for (Map.Entry<String, String> entry : updatedValues.entrySet()) {
+                String property = entry.getKey();
+                String newValue = entry.getValue();
                 String oldValue = values.get(property);
 
                 // ensure the value is changing
