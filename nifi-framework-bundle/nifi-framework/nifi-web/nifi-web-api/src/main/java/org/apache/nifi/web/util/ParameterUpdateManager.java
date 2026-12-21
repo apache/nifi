@@ -223,14 +223,15 @@ public class ParameterUpdateManager {
             headers.put("content-type", MediaType.APPLICATION_JSON);
 
             final NiFiUser user = asyncRequest.getUser();
-            final NodeResponse clusterResponse = parameterResource.updateParameterContext(updatedContext, updateUri, headers, user);
-
-            final int updateFlowStatus = clusterResponse.getStatus();
-            if (updateFlowStatus != Response.Status.OK.getStatusCode()) {
-                final String explanation = getResponseEntity(clusterResponse, String.class);
-                logger.error("Failed to update flow across cluster when replicating PUT request to {} for user {}. Received {} response with explanation: {}",
-                        updateUri, user, updateFlowStatus, explanation);
-                throw new LifecycleManagementException("Failed to update Flow on all nodes in cluster due to " + explanation);
+            // The response body is not read on success, so close it to release the underlying HTTP stream
+            try (final NodeResponse clusterResponse = parameterResource.updateParameterContext(updatedContext, updateUri, headers, user)) {
+                final int updateFlowStatus = clusterResponse.getStatus();
+                if (updateFlowStatus != Response.Status.OK.getStatusCode()) {
+                    final String explanation = getResponseEntity(clusterResponse, String.class);
+                    logger.error("Failed to update flow across cluster when replicating PUT request to {} for user {}. Received {} response with explanation: {}",
+                            updateUri, user, updateFlowStatus, explanation);
+                    throw new LifecycleManagementException("Failed to update Flow on all nodes in cluster due to " + explanation);
+                }
             }
 
             return serviceFacade.getParameterContext(updatedContext.getId(), false, user);
