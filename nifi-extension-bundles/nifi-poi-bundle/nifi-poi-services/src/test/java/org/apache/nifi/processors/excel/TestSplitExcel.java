@@ -20,6 +20,7 @@ import org.apache.nifi.excel.InputFileType;
 import org.apache.nifi.util.MockFlowFile;
 import org.apache.nifi.util.TestRunner;
 import org.apache.nifi.util.TestRunners;
+import org.apache.poi.hpsf.Property;
 import org.apache.poi.hssf.usermodel.HSSFWorkbook;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
@@ -214,8 +215,21 @@ public class TestSplitExcel {
                 {78, localDateTime, nonValidExcelDate.plusHours(9).plusMinutes(55).plusSeconds(16).toLocalTime()}
         };
 
+        Workbook workbook;
+        if (InputFileType.XLSX == inputFileType) {
+            workbook = new XSSFWorkbook();
+        } else {
+            final HSSFWorkbook hssfWorkbook = new HSSFWorkbook();
+            hssfWorkbook.createInformationProperties();
+            hssfWorkbook.getSummaryInformation().getFirstSection()
+                    .setCodepage(Property.DEFAULT_CODEPAGE);
+            hssfWorkbook.getDocumentSummaryInformation().getFirstSection()
+                    .setCodepage(Property.DEFAULT_CODEPAGE);
+            workbook = hssfWorkbook;
+        }
+
         final ByteArrayOutputStream workbookOutputStream = new ByteArrayOutputStream();
-        try (Workbook workbook = InputFileType.XLSX == inputFileType ? new XSSFWorkbook() : new HSSFWorkbook()) {
+        try (workbook) {
             final Sheet sheet = workbook.createSheet("SomeSheetName");
             populateSheet(sheet, data);
             setCellStyles(sheet, workbook);
@@ -232,8 +246,8 @@ public class TestSplitExcel {
         runner.assertTransferCount(SplitExcel.REL_FAILURE, 0);
 
         final MockFlowFile flowFile = runner.getFlowFilesForRelationship(SplitExcel.REL_SPLIT).getFirst();
-        try (Workbook workbook = InputFileType.XLSX == inputFileType ? new XSSFWorkbook(flowFile.getContentStream()) : new HSSFWorkbook(flowFile.getContentStream())) {
-            final Sheet firstSheet = workbook.sheetIterator().next();
+        try (Workbook outputtedWorkbook = InputFileType.XLSX == inputFileType ? new XSSFWorkbook(flowFile.getContentStream()) : new HSSFWorkbook(flowFile.getContentStream())) {
+            final Sheet firstSheet = outputtedWorkbook.sheetIterator().next();
 
             List<List<Cell>> dateCells = Stream.iterate(firstSheet.getFirstRowNum() + 1, rowIndex -> rowIndex + 1)
                     .limit(firstSheet.getLastRowNum())

@@ -37,6 +37,7 @@ import org.apache.nifi.processor.ProcessSession;
 import org.apache.nifi.processor.Relationship;
 import org.apache.nifi.processor.exception.ProcessException;
 import org.apache.nifi.processor.util.StandardValidators;
+import org.apache.poi.hpsf.Property;
 import org.apache.poi.hssf.usermodel.HSSFRow;
 import org.apache.poi.hssf.usermodel.HSSFSheet;
 import org.apache.poi.hssf.usermodel.HSSFWorkbook;
@@ -311,6 +312,11 @@ public class SplitExcel extends AbstractProcessor {
                 final Iterator<Row> originalRowsIterator = originalSheet.rowIterator();
 
                 try (HSSFWorkbook newWorkbook = new HSSFWorkbook()) {
+                    newWorkbook.createInformationProperties();
+                    newWorkbook.getSummaryInformation().getFirstSection()
+                            .setCodepage(Property.DEFAULT_CODEPAGE);
+                    newWorkbook.getDocumentSummaryInformation().getFirstSection()
+                            .setCodepage(Property.DEFAULT_CODEPAGE);
                     final HSSFSheet newSheet = newWorkbook.createSheet(originalSheetName);
                     while (originalRowsIterator.hasNext()) {
                         HSSFRow originalRow = (HSSFRow) originalRowsIterator.next();
