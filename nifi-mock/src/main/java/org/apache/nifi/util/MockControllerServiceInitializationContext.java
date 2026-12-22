@@ -64,11 +64,6 @@ public class MockControllerServiceInitializationContext extends MockControllerSe
     }
 
     @Override
-    public String getControllerServiceName(final String serviceIdentifier) {
-        return null;
-    }
-
-    @Override
     public ControllerServiceLookup getControllerServiceLookup() {
         return this;
     }
