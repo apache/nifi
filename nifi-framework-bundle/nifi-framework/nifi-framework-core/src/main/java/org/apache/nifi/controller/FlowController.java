@@ -724,7 +724,7 @@ public class FlowController implements ReportingTaskProvider, FlowAnalysisRulePr
         final ProcessGroup rootGroup = flowManager.createProcessGroup(ComponentIdGenerator.generateId().toString());
         rootGroup.setName(FlowManager.DEFAULT_ROOT_GROUP_NAME);
         setRootGroup(rootGroup);
-        instanceId = ComponentIdGenerator.generateId().toString();
+        instanceId = resolveInstanceId(nifiProperties, configuredForClustering);
 
         this.validationThreadPool = new FlowEngine(5, "Validate Components", true);
         this.validationTrigger = new StandardValidationTrigger(validationThreadPool, this::isInitialized);
@@ -908,6 +908,16 @@ public class FlowController implements ReportingTaskProvider, FlowAnalysisRulePr
         longRunningTaskMonitorThreadPool = isLongRunningTaskMonitorEnabled()
                 ? Optional.of(new FlowEngine(1, "Long Running Task Monitor", true))
                 : Optional.empty();
+    }
+
+    private static String resolveInstanceId(final NiFiProperties nifiProperties, final boolean configuredForClustering) {
+        if (!configuredForClustering) {
+            final String configuredInstanceId = nifiProperties.getInstanceId();
+            if (StringUtils.isNotBlank(configuredInstanceId)) {
+                return configuredInstanceId.trim();
+            }
+        }
+        return ComponentIdGenerator.generateId().toString();
     }
 
     private static boolean isVirtualThreadSchedulingEnabled(final String schedulingStrategy, final int javaFeatureVersion) {

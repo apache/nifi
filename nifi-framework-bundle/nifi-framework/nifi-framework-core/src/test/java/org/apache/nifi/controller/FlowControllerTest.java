@@ -77,6 +77,8 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 import static org.mockito.Mockito.mock;
@@ -266,12 +268,45 @@ class FlowControllerTest {
     }
 
     private FlowController createStandaloneFlowController() {
-        final NiFiProperties nifiProperties = createNiFiProperties(false);
+        return createStandaloneFlowController(Map.of());
+    }
+
+    @Test
+    void testStandaloneInstanceUsesConfiguredInstanceId() {
+        final String expectedInstanceId = "standalone-nifi-01";
+        final FlowController flowController = createStandaloneFlowController(
+                Map.of(NiFiProperties.FLOW_CONTROLLER_INSTANCE_ID, "  " + expectedInstanceId + "  ")
+        );
+
+        assertEquals(expectedInstanceId, flowController.getInstanceId());
+    }
+
+    @Test
+    void testStandaloneInstanceGeneratesIdWhenBlank() {
+        final FlowController flowController = createStandaloneFlowController(
+                Map.of(NiFiProperties.FLOW_CONTROLLER_INSTANCE_ID, "   ")
+        );
+
+        assertNotNull(flowController.getInstanceId());
+        assertFalse(flowController.getInstanceId().isBlank());
+    }
+
+    @Test
+    void testClusteredInstanceIgnoresConfiguredInstanceId() {
+        final String configuredInstanceId = "standalone-nifi-01";
+        final FlowController flowController = createClusteredFlowController(
+                Map.of(NiFiProperties.FLOW_CONTROLLER_INSTANCE_ID, configuredInstanceId)
+        );
+
+        assertNotEquals(configuredInstanceId, flowController.getInstanceId());
+    }
+
+    private FlowController createStandaloneFlowController(final Map<String, String> overrides) {
+        final NiFiProperties nifiProperties = createNiFiProperties(false, overrides);
         final FlowFileEventRepository flowFileEventRepository = new RingBufferEventRepository(5);
         final ExtensionDiscoveringManager extensionManager = createExtensionManager(nifiProperties);
         final StateManagerProvider stateManagerProvider = new MockStateManagerProvider();
         final PropertyEncryptionProvider propertyEncryptionProvider = new InternalPassThroughPropertyEncryptionProvider();
-
         final FlowController flowController = FlowController.createStandaloneInstance(
                 flowFileEventRepository,
                 null,
@@ -287,13 +322,16 @@ class FlowControllerTest {
                 stateManagerProvider,
                 connectorRequestReplicator
         );
-
         flowControllers.add(flowController);
         return flowController;
     }
 
     private FlowController createClusteredFlowController() {
-        final NiFiProperties nifiProperties = createNiFiProperties(true);
+        return createClusteredFlowController(Map.of());
+    }
+
+    private FlowController createClusteredFlowController(final Map<String, String> overrides) {
+        final NiFiProperties nifiProperties = createNiFiProperties(true, overrides);
         final FlowFileEventRepository flowFileEventRepository = new RingBufferEventRepository(5);
         final ExtensionDiscoveringManager extensionManager = createExtensionManager(nifiProperties);
         final StateManagerProvider stateManagerProvider = new MockStateManagerProvider();
@@ -358,6 +396,10 @@ class FlowControllerTest {
     }
 
     private NiFiProperties createNiFiProperties(final boolean clustered) {
+        return createNiFiProperties(clustered, Map.of());
+    }
+
+    private NiFiProperties createNiFiProperties(final boolean clustered, final Map<String, String> overrides) {
         final Path controllerDirectory = tempDir.resolve("controller-" + controllerCounter.incrementAndGet());
         final Map<String, String> properties = new HashMap<>(Map.ofEntries(
                 Map.entry(NiFiProperties.CONTENT_ARCHIVE_ENABLED, "false"),
@@ -383,6 +425,8 @@ class FlowControllerTest {
             properties.put(NiFiProperties.LOAD_BALANCE_PORT, "6342");
         }
 
+        properties.putAll(overrides);
         return NiFiProperties.createBasicNiFiProperties(null, properties);
     }
+
 }

@@ -66,6 +66,7 @@ public class NiFiProperties extends ApplicationProperties {
     public static final String WRITE_DELAY_INTERVAL = "nifi.flowservice.writedelay.interval";
     public static final String AUTO_RESUME_STATE = "nifi.flowcontroller.autoResumeState";
     public static final String FLOW_CONTROLLER_GRACEFUL_SHUTDOWN_PERIOD = "nifi.flowcontroller.graceful.shutdown.period";
+    public static final String FLOW_CONTROLLER_INSTANCE_ID = "nifi.flowcontroller.instance.id";
     public static final String NAR_LIBRARY_DIRECTORY = "nifi.nar.library.directory";
     public static final String NAR_LIBRARY_DIRECTORY_PREFIX = "nifi.nar.library.directory.";
     public static final String NAR_LIBRARY_AUTOLOAD_DIRECTORY = "nifi.nar.library.autoload.directory";
@@ -625,6 +626,17 @@ public class NiFiProperties extends ApplicationProperties {
         final String rawAutoResumeState = getProperty(AUTO_RESUME_STATE,
                 DEFAULT_AUTO_RESUME_STATE.toString());
         return Boolean.parseBoolean(rawAutoResumeState);
+    }
+
+    /**
+     * Returns the configured instance identifier for a standalone FlowController,
+     * or {@code null} when not configured.
+     *
+     * @return Configured instance identifier, or {@code null} if unset
+     */
+
+    public String getInstanceId() {
+        return getProperty(FLOW_CONTROLLER_INSTANCE_ID);
     }
 
     /**
