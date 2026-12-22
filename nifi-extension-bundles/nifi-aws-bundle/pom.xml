@@ -28,7 +28,7 @@
 
     <properties>
         <guava.version>33.8.0-jre</guava.version>
-        <protobuf.version>4.37.0</protobuf.version>
+        <protobuf.version>4.37.1</protobuf.version>
     </properties>
 
     <modules>
