@@ -25,26 +25,44 @@ import org.apache.nifi.reporting.InitializationException;
 import org.apache.nifi.serialization.MalformedRecordException;
 import org.apache.nifi.serialization.RecordReader;
 import org.apache.nifi.serialization.record.Record;
+import org.apache.nifi.serialization.record.RecordFieldType;
 import org.apache.nifi.util.MockComponentLog;
 import org.apache.nifi.util.MockConfigurationContext;
 import org.apache.nifi.util.TestRunner;
 import org.apache.nifi.util.TestRunners;
+import org.apache.parquet.example.data.Group;
+import org.apache.parquet.example.data.simple.SimpleGroupFactory;
+import org.apache.parquet.hadoop.ParquetWriter;
+import org.apache.parquet.hadoop.example.ExampleParquetWriter;
+import org.apache.parquet.io.LocalOutputFile;
+import org.apache.parquet.schema.LogicalTypeAnnotation;
+import org.apache.parquet.schema.LogicalTypeAnnotation.TimeUnit;
+import org.apache.parquet.schema.MessageType;
+import org.apache.parquet.schema.PrimitiveType.PrimitiveTypeName;
+import org.apache.parquet.schema.Types;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Paths;
+import java.sql.Timestamp;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import static java.util.Collections.emptyMap;
 import static java.util.stream.Collectors.toMap;
@@ -56,6 +74,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 public class TestParquetReader {
 
     private static final String PARQUET_PATH = "src/test/resources/TestParquetReader.parquet";
+    private static final String LOCAL_TIMESTAMP_FIELD = "local_timestamp";
 
     @TempDir
     private File tempDir;
@@ -248,6 +267,29 @@ public class TestParquetReader {
             assertNotNull(record.getValue("timestamp_micros_field"), "Timestamp-micros value should not be null for record " + i);
             assertNotNull(record.getValue("nullable_timestamp_field"), "Nullable timestamp value should not be null for record " + i);
         }
+    }
+
+    @ParameterizedTest
+    @MethodSource("localTimestampValues")
+    public void testReadParquetWithLocalTimestamps(final TimeUnit unit, final long wireValue, final LocalDateTime wallTime) throws IOException, MalformedRecordException {
+        final File parquetFile = new File(tempDir, "local-timestamp-" + unit + ".parquet");
+        final MessageType schema = Types.buildMessage()
+                .optional(PrimitiveTypeName.INT64).as(LogicalTypeAnnotation.timestampType(false, unit)).named(LOCAL_TIMESTAMP_FIELD)
+                .named("LocalTimestamp");
+        try (final ParquetWriter<Group> writer = ExampleParquetWriter.builder(new LocalOutputFile(parquetFile.toPath())).withType(schema).build()) {
+            writer.write(new SimpleGroupFactory(schema).newGroup().append(LOCAL_TIMESTAMP_FIELD, wireValue));
+        }
+
+        final Record record = getRecords(parquetFile, emptyMap()).getFirst();
+        assertEquals(RecordFieldType.TIMESTAMP.getDataType(), record.getSchema().getDataType(LOCAL_TIMESTAMP_FIELD).orElseThrow());
+        assertEquals(Timestamp.from(wallTime.atZone(ZoneId.systemDefault()).toInstant()), record.getValue(LOCAL_TIMESTAMP_FIELD));
+    }
+
+    private static Stream<Arguments> localTimestampValues() {
+        return Stream.of(
+                Arguments.of(TimeUnit.MILLIS, 1_790_861_484_987L, LocalDateTime.parse("2026-10-01T13:31:24.987")),
+                Arguments.of(TimeUnit.MICROS, 1_790_861_484_987_654L, LocalDateTime.parse("2026-10-01T13:31:24.987654"))
+        );
     }
 
     private List<Record> getRecords(File parquetFile, Map<String, String> variables)
