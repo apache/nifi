@@ -62,6 +62,11 @@ public class ClusterDecommissionTask implements DecommissionTask {
             throw new IllegalStateException("Node has not yet connected to the cluster");
         }
 
+        final NodeConnectionStatus connectionStatus = clusterCoordinator.getConnectionStatus(nodeIdentifier);
+        if (connectionStatus != null && connectionStatus.getState() == NodeConnectionState.DISCONNECTED && connectionStatus.getDisconnectCode() == DisconnectionCode.NOT_YET_CONNECTED) {
+            throw new IllegalStateException("Cannot decommission Node because it has not yet connected to the cluster since it was started");
+        }
+
         final Set<NodeIdentifier> connectedNodeIds = clusterCoordinator.getNodeIdentifiers(NodeConnectionState.CONNECTED);
         if (connectedNodeIds.size() == 1 && connectedNodeIds.contains(nodeIdentifier)) {
             throw new IllegalStateException("Cannot decommission Node because it is the only Node currently connected to the cluster");

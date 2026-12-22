@@ -22,6 +22,8 @@ import org.apache.nifi.cluster.ConnectionState;
 import org.apache.nifi.controller.DecommissionTask;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -33,6 +35,8 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.EnumSet;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
@@ -63,6 +67,8 @@ class StandardManagementServerTest {
     private static final Duration TIMEOUT = Duration.ofSeconds(15);
 
     private static final String DECOMMISSION_FAILURE = "Cannot decommission Node";
+
+    private static final Set<ConnectionState> DECOMMISSION_START_STATES = EnumSet.of(ConnectionState.CONNECTED, ConnectionState.DISCONNECTED, ConnectionState.OFFLOADED);
 
     private static final String PRECONDITION_FAILURE = "Cannot decommission Node because it is the only Node currently connected to the cluster";
 
@@ -157,7 +163,7 @@ class StandardManagementServerTest {
         doAnswer(invocation -> {
             decommissionLatch.await();
             throw new IllegalStateException(DECOMMISSION_FAILURE);
-        }).when(decommissionTask).decommission();
+        }).doNothing().when(decommissionTask).decommission();
 
         try {
             standardManagementServer.start();
@@ -165,19 +171,14 @@ class StandardManagementServerTest {
             final InetSocketAddress serverAddress = standardManagementServer.getServerAddress();
 
             final String noTaskResponseBody = assertResponseStatusCode(HEALTH_CLUSTER_URI, serverAddress, DELETE_METHOD, HttpURLConnection.HTTP_UNAVAILABLE);
-            assertEquals("Decommission is not available because the application server has not finished starting\n", noTaskResponseBody);
+            assertEquals("Decommission is not available\n", noTaskResponseBody);
 
             when(server.getDecommissionTask()).thenReturn(decommissionTask);
 
             final String noClusterDetailsResponseBody = assertResponseStatusCode(HEALTH_CLUSTER_URI, serverAddress, DELETE_METHOD, HttpURLConnection.HTTP_UNAVAILABLE);
-            assertEquals("Decommission is not available because the cluster status is not yet known\n", noClusterDetailsResponseBody);
+            assertEquals("Decommission cannot start while the Cluster Status is UNKNOWN\n", noClusterDetailsResponseBody);
 
             when(server.getClusterDetailsFactory()).thenReturn(clusterDetailsFactory);
-            when(clusterDetailsFactory.getConnectionState()).thenReturn(ConnectionState.UNKNOWN);
-
-            final String unknownStateResponseBody = assertResponseStatusCode(HEALTH_CLUSTER_URI, serverAddress, DELETE_METHOD, HttpURLConnection.HTTP_UNAVAILABLE);
-            assertEquals("Decommission cannot start while the Cluster Status is UNKNOWN\n", unknownStateResponseBody);
-
             when(clusterDetailsFactory.getConnectionState()).thenReturn(ConnectionState.CONNECTED);
             doThrow(new IllegalStateException(PRECONDITION_FAILURE)).when(decommissionTask).verifyCanDecommission();
 
@@ -205,17 +206,46 @@ class StandardManagementServerTest {
             decommissionLatch.countDown();
 
             final String failedResponseBody = "Cluster Status: CONNECTED\nDecommission Status: FAILED: " + DECOMMISSION_FAILURE + "\n";
-            final long timeoutNanos = System.nanoTime() + TIMEOUT.toNanos();
-            String responseBody = assertResponseStatusCode(HEALTH_CLUSTER_URI, serverAddress, GET_METHOD, HttpURLConnection.HTTP_OK);
-            while (!failedResponseBody.equals(responseBody) && System.nanoTime() < timeoutNanos) {
-                TimeUnit.MILLISECONDS.sleep(100);
-                responseBody = assertResponseStatusCode(HEALTH_CLUSTER_URI, serverAddress, GET_METHOD, HttpURLConnection.HTTP_OK);
-            }
+            assertEventualResponseBody(serverAddress, failedResponseBody);
+            assertRejectedStatusRetained(serverAddress, failedResponseBody);
 
-            assertEquals(failedResponseBody, responseBody);
-            verify(decommissionTask, times(1)).decommission();
+            doNothing().when(decommissionTask).verifyCanDecommission();
+            assertResponseStatusCode(HEALTH_CLUSTER_URI, serverAddress, DELETE_METHOD, HttpURLConnection.HTTP_ACCEPTED);
+            final String completedResponseBody = "Cluster Status: CONNECTED\nDecommission Status: COMPLETED\n";
+            assertEventualResponseBody(serverAddress, completedResponseBody);
+            assertRejectedStatusRetained(serverAddress, completedResponseBody);
+
+            verify(decommissionTask, times(2)).decommission();
         } finally {
             decommissionLatch.countDown();
+            standardManagementServer.stop();
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(ConnectionState.class)
+    void testDeleteHealthClusterConnectionState(final ConnectionState connectionState) throws Exception {
+        final InetSocketAddress initialBindAddress = new InetSocketAddress(LOCALHOST, 0);
+        final StandardManagementServer standardManagementServer = new StandardManagementServer(initialBindAddress, server);
+
+        when(server.getClusterDetailsFactory()).thenReturn(clusterDetailsFactory);
+        when(clusterDetailsFactory.getConnectionState()).thenReturn(connectionState);
+        when(server.getDecommissionTask()).thenReturn(decommissionTask);
+
+        try {
+            standardManagementServer.start();
+
+            final InetSocketAddress serverAddress = standardManagementServer.getServerAddress();
+
+            if (DECOMMISSION_START_STATES.contains(connectionState)) {
+                assertResponseStatusCode(HEALTH_CLUSTER_URI, serverAddress, DELETE_METHOD, HttpURLConnection.HTTP_ACCEPTED);
+                verify(decommissionTask, timeout(TIMEOUT.toMillis())).decommission();
+            } else {
+                final String responseBody = assertResponseStatusCode(HEALTH_CLUSTER_URI, serverAddress, DELETE_METHOD, HttpURLConnection.HTTP_UNAVAILABLE);
+                assertEquals("Decommission cannot start while the Cluster Status is " + connectionState + "\n", responseBody);
+                verify(decommissionTask, never()).decommission();
+            }
+        } finally {
             standardManagementServer.stop();
         }
     }
@@ -236,6 +266,25 @@ class StandardManagementServerTest {
         } finally {
             standardManagementServer.stop();
         }
+    }
+
+    private void assertEventualResponseBody(final InetSocketAddress serverAddress, final String expectedResponseBody) throws IOException, InterruptedException {
+        final long timeoutNanos = System.nanoTime() + TIMEOUT.toNanos();
+        String responseBody = assertResponseStatusCode(HEALTH_CLUSTER_URI, serverAddress, GET_METHOD, HttpURLConnection.HTTP_OK);
+        while (!expectedResponseBody.equals(responseBody) && System.nanoTime() < timeoutNanos) {
+            TimeUnit.MILLISECONDS.sleep(100);
+            responseBody = assertResponseStatusCode(HEALTH_CLUSTER_URI, serverAddress, GET_METHOD, HttpURLConnection.HTTP_OK);
+        }
+
+        assertEquals(expectedResponseBody, responseBody);
+    }
+
+    private void assertRejectedStatusRetained(final InetSocketAddress serverAddress, final String expectedResponseBody) throws IOException, InterruptedException {
+        doThrow(new IllegalStateException(PRECONDITION_FAILURE)).when(decommissionTask).verifyCanDecommission();
+        assertResponseStatusCode(HEALTH_CLUSTER_URI, serverAddress, DELETE_METHOD, HttpURLConnection.HTTP_UNAVAILABLE);
+
+        final String responseBody = assertResponseStatusCode(HEALTH_CLUSTER_URI, serverAddress, GET_METHOD, HttpURLConnection.HTTP_OK);
+        assertEquals(expectedResponseBody, responseBody);
     }
 
     private String assertResponseStatusCode(final String uri, final InetSocketAddress serverAddress, final String method, final int responseStatusCode) throws IOException, InterruptedException {
