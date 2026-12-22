@@ -155,8 +155,8 @@ public class StandardDataValve implements DataValve {
         }
 
         logger.debug("Closed valve so that data can no longer flow into {}", destinationGroup);
-        storeState();
         groupsWithDataFlowingIn.remove(destinationGroup.getIdentifier());
+        storeState();
     }
 
     @Override
