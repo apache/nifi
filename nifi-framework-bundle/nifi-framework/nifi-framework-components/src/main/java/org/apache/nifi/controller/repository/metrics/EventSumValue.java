@@ -20,7 +20,6 @@ package org.apache.nifi.controller.repository.metrics;
 import org.apache.nifi.controller.metrics.ComponentMetricContext;
 import org.apache.nifi.controller.metrics.ProcessSessionEvent;
 
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -121,7 +120,7 @@ public class EventSumValue {
                 .sessionCommitNanoseconds(sessionCommitNanos)
                 .garbageCollectionMillis(gcMillis)
                 .aggregateLineageMillis(aggregateLineageMillis)
-                .counters(this.counters == null ? Collections.emptyMap() : Collections.unmodifiableMap(this.counters))
+                .counters(this.counters == null ? Map.of() : Map.copyOf(this.counters))
                 .build();
     }
 

@@ -29,6 +29,9 @@ public class TestSecondPrecisionEventContainer {
     private static final String COMPONENT_ID = "component-1";
     private static final ComponentMetricContext COMPONENT_CONTEXT = new ComponentMetricContext(
             COMPONENT_ID, COMPONENT_ID, "Processor", Map.of());
+    private static final String FIRST_COUNTER = "first";
+    private static final String SECOND_COUNTER = "second";
+    private static final String THIRD_COUNTER = "third";
 
     @Test
     public void testUpdateOncePerSecond() {
@@ -142,4 +145,34 @@ public class TestSecondPrecisionEventContainer {
         assertEquals(0, resultsAt5MinsPlus600seconds.getBytesWritten());
     }
 
+    @Test
+    public void testReportCountersUnaffectedByLaterUpdates() {
+        final SecondPrecisionEventContainer container = new SecondPrecisionEventContainer(5);
+        final long startTime = System.currentTimeMillis();
+
+        final Map<String, Long> initialCounters = Map.of(FIRST_COUNTER, 1L, SECOND_COUNTER, 2L);
+        container.addEvent(createCounterEvent(initialCounters), startTime);
+        final ProcessSessionEvent initialReport = container.generateReport(startTime + 1000);
+        assertEquals(initialCounters, initialReport.getCounters());
+
+        // Update an existing counter and add a new counter
+        container.addEvent(createCounterEvent(Map.of(FIRST_COUNTER, 10L, THIRD_COUNTER, 3L)), startTime + 2000);
+        assertEquals(initialCounters, initialReport.getCounters());
+
+        final Map<String, Long> updatedCounters = Map.of(FIRST_COUNTER, 11L, SECOND_COUNTER, 2L, THIRD_COUNTER, 3L);
+        final ProcessSessionEvent updatedReport = container.generateReport(startTime + 3000);
+        assertEquals(updatedCounters, updatedReport.getCounters());
+
+        // Expire the first event so that its counters are subtracted from the aggregate
+        final ProcessSessionEvent expiredReport = container.generateReport(startTime + 301_000);
+        assertEquals(10L, expiredReport.getCounters().get(FIRST_COUNTER));
+        assertEquals(3L, expiredReport.getCounters().get(THIRD_COUNTER));
+        assertEquals(updatedCounters, updatedReport.getCounters());
+    }
+
+    private ProcessSessionEvent createCounterEvent(final Map<String, Long> counters) {
+        return ProcessSessionEventBuilder.forComponent(COMPONENT_CONTEXT)
+                .counters(counters)
+                .build();
+    }
 }
