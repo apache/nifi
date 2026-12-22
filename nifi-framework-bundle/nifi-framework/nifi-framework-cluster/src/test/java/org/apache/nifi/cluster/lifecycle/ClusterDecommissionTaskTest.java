@@ -65,6 +65,7 @@ class ClusterDecommissionTaskTest {
     void testDecommissionOnlyConnectedNode() {
         when(clusterCoordinator.getNodeIdentifiers(NodeConnectionState.CONNECTED)).thenReturn(Set.of(LOCAL_NODE_ID));
 
+        assertThrows(IllegalStateException.class, decommissionTask::verifyCanDecommission);
         assertThrows(IllegalStateException.class, decommissionTask::decommission);
 
         verify(flowController, never()).stopHeartbeating();

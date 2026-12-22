@@ -40,6 +40,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -60,6 +63,8 @@ class StandardManagementServerTest {
     private static final Duration TIMEOUT = Duration.ofSeconds(15);
 
     private static final String DECOMMISSION_FAILURE = "Cannot decommission Node";
+
+    private static final String PRECONDITION_FAILURE = "Cannot decommission Node because it is the only Node currently connected to the cluster";
 
     @Mock
     private NiFiServer server;
@@ -148,10 +153,6 @@ class StandardManagementServerTest {
         final InetSocketAddress initialBindAddress = new InetSocketAddress(LOCALHOST, 0);
         final StandardManagementServer standardManagementServer = new StandardManagementServer(initialBindAddress, server);
 
-        when(server.getClusterDetailsFactory()).thenReturn(clusterDetailsFactory);
-        when(clusterDetailsFactory.getConnectionState()).thenReturn(ConnectionState.CONNECTED);
-        when(server.getDecommissionTask()).thenReturn(decommissionTask);
-
         final CountDownLatch decommissionLatch = new CountDownLatch(1);
         doAnswer(invocation -> {
             decommissionLatch.await();
@@ -163,8 +164,35 @@ class StandardManagementServerTest {
 
             final InetSocketAddress serverAddress = standardManagementServer.getServerAddress();
 
+            final String noTaskResponseBody = assertResponseStatusCode(HEALTH_CLUSTER_URI, serverAddress, DELETE_METHOD, HttpURLConnection.HTTP_UNAVAILABLE);
+            assertEquals("Decommission is not available because the application server has not finished starting\n", noTaskResponseBody);
+
+            when(server.getDecommissionTask()).thenReturn(decommissionTask);
+
+            final String noClusterDetailsResponseBody = assertResponseStatusCode(HEALTH_CLUSTER_URI, serverAddress, DELETE_METHOD, HttpURLConnection.HTTP_UNAVAILABLE);
+            assertEquals("Decommission is not available because the cluster status is not yet known\n", noClusterDetailsResponseBody);
+
+            when(server.getClusterDetailsFactory()).thenReturn(clusterDetailsFactory);
+            when(clusterDetailsFactory.getConnectionState()).thenReturn(ConnectionState.UNKNOWN);
+
+            final String unknownStateResponseBody = assertResponseStatusCode(HEALTH_CLUSTER_URI, serverAddress, DELETE_METHOD, HttpURLConnection.HTTP_UNAVAILABLE);
+            assertEquals("Decommission cannot start while the Cluster Status is UNKNOWN\n", unknownStateResponseBody);
+
+            when(clusterDetailsFactory.getConnectionState()).thenReturn(ConnectionState.CONNECTED);
+            doThrow(new IllegalStateException(PRECONDITION_FAILURE)).when(decommissionTask).verifyCanDecommission();
+
+            final String preconditionResponseBody = assertResponseStatusCode(HEALTH_CLUSTER_URI, serverAddress, DELETE_METHOD, HttpURLConnection.HTTP_UNAVAILABLE);
+            assertEquals(PRECONDITION_FAILURE + "\n", preconditionResponseBody);
+
+            // Rejected requests do not start a decommission or change the Decommission Status
+            verify(decommissionTask, never()).decommission();
+            final String rejectedStatusResponseBody = assertResponseStatusCode(HEALTH_CLUSTER_URI, serverAddress, GET_METHOD, HttpURLConnection.HTTP_OK);
+            assertEquals("Cluster Status: CONNECTED\n", rejectedStatusResponseBody);
+
+            doNothing().when(decommissionTask).verifyCanDecommission();
+
             final String deleteResponseBody = assertResponseStatusCode(HEALTH_CLUSTER_URI, serverAddress, DELETE_METHOD, HttpURLConnection.HTTP_ACCEPTED);
-            assertEquals("Cluster Status: OFFLOADING\nDecommission Status: IN_PROGRESS\n", deleteResponseBody);
+            assertEquals("Cluster Status: CONNECTED\nDecommission Status: IN_PROGRESS\n", deleteResponseBody);
             verify(decommissionTask, timeout(TIMEOUT.toMillis())).decommission();
 
             final String inProgressResponseBody = assertResponseStatusCode(HEALTH_CLUSTER_URI, serverAddress, GET_METHOD, HttpURLConnection.HTTP_OK);
@@ -172,7 +200,7 @@ class StandardManagementServerTest {
 
             // A request while a decommission is in progress is accepted without starting another decommission
             final String duplicateDeleteResponseBody = assertResponseStatusCode(HEALTH_CLUSTER_URI, serverAddress, DELETE_METHOD, HttpURLConnection.HTTP_ACCEPTED);
-            assertEquals("Cluster Status: OFFLOADING\nDecommission Status: IN_PROGRESS\n", duplicateDeleteResponseBody);
+            assertEquals("Cluster Status: CONNECTED\nDecommission Status: IN_PROGRESS\n", duplicateDeleteResponseBody);
 
             decommissionLatch.countDown();
 

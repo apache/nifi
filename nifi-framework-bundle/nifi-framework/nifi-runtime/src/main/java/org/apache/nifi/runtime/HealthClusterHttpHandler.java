@@ -84,27 +84,57 @@ class HealthClusterHttpHandler implements HttpHandler {
                 exchange.sendResponseHeaders(responseCode, response.length);
                 responseBody.write(response);
             } else if (DELETE_METHOD.contentEquals(requestMethod)) {
-                startDecommission();
+                final String rejectionReason = startDecommission();
 
                 exchange.getResponseHeaders().set(CONTENT_TYPE_HEADER, TEXT_PLAIN);
-                final String status = getStatus(ConnectionState.OFFLOADING);
-                final byte[] response = status.getBytes(StandardCharsets.UTF_8);
-                exchange.sendResponseHeaders(HTTP_ACCEPTED, response.length);
-                responseBody.write(response);
+                if (rejectionReason == null) {
+                    final byte[] response = getStatus(getConnectionState()).getBytes(StandardCharsets.UTF_8);
+                    exchange.sendResponseHeaders(HTTP_ACCEPTED, response.length);
+                    responseBody.write(response);
+                } else {
+                    final byte[] response = (rejectionReason + "\n").getBytes(StandardCharsets.UTF_8);
+                    exchange.sendResponseHeaders(HTTP_UNAVAILABLE, response.length);
+                    responseBody.write(response);
+                }
             } else {
                 exchange.sendResponseHeaders(HTTP_BAD_METHOD, NO_RESPONSE_BODY);
             }
         }
     }
 
-    private synchronized void startDecommission() {
+    /**
+     * Start a Decommission when the Node is able to decommission without changing the current Decommission Status otherwise
+     *
+     * @return Reason the request was rejected or null when the Decommission was started or is already in progress
+     */
+    private synchronized String startDecommission() {
         final DecommissionStatus currentDecommissionStatus = decommissionStatus;
         if (currentDecommissionStatus != null && currentDecommissionStatus.state() == DecommissionState.IN_PROGRESS) {
             logger.info("Decommission requested but a Decommission is already in progress");
-            return;
+            return null;
         }
 
         final DecommissionTask decommissionTask = server.getDecommissionTask();
+        if (decommissionTask == null) {
+            return "Decommission is not available because the application server has not finished starting";
+        }
+
+        final ClusterDetailsFactory clusterDetailsFactory = server.getClusterDetailsFactory();
+        if (clusterDetailsFactory == null) {
+            return "Decommission is not available because the cluster status is not yet known";
+        }
+
+        final ConnectionState connectionState = clusterDetailsFactory.getConnectionState();
+        if (ConnectionState.CONNECTED != connectionState && ConnectionState.DISCONNECTED != connectionState) {
+            return "Decommission cannot start while the Cluster Status is " + connectionState;
+        }
+
+        try {
+            decommissionTask.verifyCanDecommission();
+        } catch (final IllegalStateException e) {
+            return getFailureMessage(e);
+        }
+
         decommissionStatus = IN_PROGRESS;
         Thread.ofVirtual().name(DecommissionTask.class.getSimpleName()).start(() -> {
             try {
@@ -118,6 +148,8 @@ class HealthClusterHttpHandler implements HttpHandler {
                 decommissionStatus = DecommissionStatus.failed(e);
             }
         });
+
+        return null;
     }
 
     private String getStatus(final ConnectionState connectionState) {
@@ -156,6 +188,11 @@ class HealthClusterHttpHandler implements HttpHandler {
         return connectionState;
     }
 
+    private static String getFailureMessage(final Throwable throwable) {
+        final String message = throwable.getMessage();
+        return message == null ? throwable.getClass().getSimpleName() : message.replaceAll("\\R", " ");
+    }
+
     private enum DecommissionState {
         IN_PROGRESS,
         COMPLETED,
@@ -165,9 +202,7 @@ class HealthClusterHttpHandler implements HttpHandler {
     private record DecommissionStatus(DecommissionState state, String failureMessage) {
 
         private static DecommissionStatus failed(final Throwable throwable) {
-            final String message = throwable.getMessage();
-            final String failureMessage = message == null ? throwable.getClass().getSimpleName() : message.replaceAll("\\R", " ");
-            return new DecommissionStatus(DecommissionState.FAILED, failureMessage);
+            return new DecommissionStatus(DecommissionState.FAILED, getFailureMessage(throwable));
         }
 
         @Override
