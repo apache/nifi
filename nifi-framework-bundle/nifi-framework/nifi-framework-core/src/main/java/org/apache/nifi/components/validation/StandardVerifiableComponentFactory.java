@@ -74,7 +74,7 @@ public class StandardVerifiableComponentFactory implements VerifiableComponentFa
             final ControllerServiceInitializationContext tempInitializationContext = new StandardControllerServiceInitializationContext(identifier,
                     serviceNode.getLogger(),
                     flowController.getControllerServiceProvider(), flowController.getStateManagerProvider().getStateManager(identifier),
-                    flowController.createKerberosConfig(nifiProperties), flowController);
+                    flowController.createKerberosConfig(nifiProperties), flowController, serviceNode::getProcessGroup);
             if (verifiableControllerService instanceof final ControllerService controllerService) {
                 controllerService.initialize(tempInitializationContext);
             }
