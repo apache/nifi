@@ -191,8 +191,10 @@ public abstract class AbstractConnectorVersionedFlowMigrationIT extends NiFiSyst
      * heartbeat. That reconnect can be requested after the migration request has already reported completion, so a
      * later flow-mutating request (configuration verification, starting the connector, or the next test's setup) can
      * race the reconnect and be rejected while a node is connecting. Requiring sustained full connectivity here
-     * ensures any such reconnect has been observed and completed before the test proceeds. This is a no-op on a
-     * single-node instance.
+     * ensures that no reconnect is in progress for the duration of the window. It cannot show that a reconnect is not
+     * yet pending: the coordinator requests a reconnect only after a node has been ahead at two consecutive heartbeat
+     * checks, which can take longer than the window. A test that expects a reconnect must first wait for it to be
+     * requested. This is a no-op on a single-node instance.
      */
     protected void waitForClusterToStabilizeAfterMigration() {
         if (!getNiFiInstance().isClustered()) {
