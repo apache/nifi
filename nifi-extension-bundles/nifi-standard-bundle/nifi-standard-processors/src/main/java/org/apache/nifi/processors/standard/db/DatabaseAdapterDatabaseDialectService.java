@@ -122,7 +122,9 @@ class DatabaseAdapterDatabaseDialectService extends AbstractControllerService im
             if (derivedTableFound.isPresent()) {
                 final String derivedTable = derivedTableFound.get();
                 final String tableAlias = databaseAdapter.getTableAliasClause(qualifiedTableName);
-                selectTableSql = "SELECT * FROM (%s) %s".formatted(derivedTable, tableAlias);
+                final String derivedTableSql = "SELECT * FROM (%s) %s".formatted(derivedTable, tableAlias);
+                final Optional<String> whereClauseFound = queryStatementRequest.whereClause();
+                selectTableSql = whereClauseFound.map(whereClause -> "%s WHERE %s".formatted(derivedTableSql, whereClause)).orElse(derivedTableSql);
             } else {
                 final String tableColumns = getSelectTableColumns(tableDefinition.columns());
 
