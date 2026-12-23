@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Input, Output, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { AsyncPipe } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
@@ -48,6 +48,7 @@ import { Observable, of } from 'rxjs';
         ContextErrorBanner
     ],
     templateUrl: './create-remote-process-group.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./create-remote-process-group.component.scss']
 })
 export class CreateRemoteProcessGroup extends CloseOnEscapeDialog {

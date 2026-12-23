@@ -29,7 +29,8 @@ import {
     computed,
     signal,
     effect,
-    untracked
+    untracked,
+    ChangeDetectionStrategy
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Store } from '@ngrx/store';
@@ -178,6 +179,7 @@ interface ComponentDragStateCarrier {
         ContextMenu
     ],
     templateUrl: './canvas.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./canvas.component.scss']
 })
 export class CanvasComponent implements OnInit, AfterViewInit, OnDestroy, CopySessionViewport {

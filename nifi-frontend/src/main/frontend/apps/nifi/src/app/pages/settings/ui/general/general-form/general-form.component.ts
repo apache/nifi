@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, Input, inject } from '@angular/core';
+import { Component, Input, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ControllerEntity, GeneralState, UpdateControllerConfigRequest } from '../../../state/general';
 import { Store } from '@ngrx/store';
@@ -44,6 +44,7 @@ import { MatButton } from '@angular/material/button';
         MatButton,
         NifiSpinnerDirective
     ],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./general-form.component.scss']
 })
 export class GeneralForm {

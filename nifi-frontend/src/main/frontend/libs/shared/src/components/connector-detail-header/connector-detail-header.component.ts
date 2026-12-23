@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, input, ChangeDetectionStrategy } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { ConnectorEntity } from '../../types';
 import { StatusBadge } from '../status-badge/status-badge.component';
@@ -26,6 +26,7 @@ import { getConnectorStateVariant } from '../../utils/connector-permissions.util
     standalone: true,
     imports: [NgTemplateOutlet, StatusBadge],
     templateUrl: './connector-detail-header.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./connector-detail-header.component.scss']
 })
 export class ConnectorDetailHeader {

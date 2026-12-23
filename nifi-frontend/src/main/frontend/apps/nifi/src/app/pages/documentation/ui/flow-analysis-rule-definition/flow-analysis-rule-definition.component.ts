@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, OnDestroy, inject } from '@angular/core';
+import { Component, OnDestroy, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { NiFiState } from '../../../../state';
 import { NgxSkeletonLoaderModule } from 'ngx-skeleton-loader';
@@ -35,6 +35,7 @@ import { selectFlowAnalysisRuleDefinitionState } from '../../state/flow-analysis
     selector: 'flow-analysis-rule-definition',
     imports: [NgxSkeletonLoaderModule, ConfigurableExtensionDefinitionComponent],
     templateUrl: './flow-analysis-rule-definition.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './flow-analysis-rule-definition.component.scss'
 })
 export class FlowAnalysisRuleDefinition implements OnDestroy {

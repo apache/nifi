@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, Input, inject } from '@angular/core';
+import { Component, Input, inject, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatSortModule, Sort } from '@angular/material/sort';
 import { MatTableModule } from '@angular/material/table';
@@ -45,6 +45,7 @@ export type SupportedColumns = 'name' | 'runStatus' | 'in' | 'out';
         MatMenuTrigger
     ],
     templateUrl: './port-status-table.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./port-status-table.component.scss']
 })
 export class PortStatusTable extends ComponentStatusTable<PortStatusSnapshotEntity> {

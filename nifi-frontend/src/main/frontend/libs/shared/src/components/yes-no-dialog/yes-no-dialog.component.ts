@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Output, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { CloseOnEscapeDialog } from '../close-on-escape-dialog/close-on-escape-dialog.component';
@@ -25,6 +25,7 @@ import { YesNoDialogRequest } from '../../types';
     selector: 'yes-no-dialog',
     imports: [MatDialogModule, MatButtonModule],
     templateUrl: './yes-no-dialog.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./yes-no-dialog.component.scss']
 })
 export class YesNoDialog extends CloseOnEscapeDialog {

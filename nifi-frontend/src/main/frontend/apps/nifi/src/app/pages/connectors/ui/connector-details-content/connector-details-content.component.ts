@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, input, ChangeDetectionStrategy } from '@angular/core';
 
 import {
     PropertyGroupCard,
@@ -30,6 +30,7 @@ import {
     selector: 'connector-details-content',
     imports: [PropertyGroupCard, ConnectorDetailHeader],
     templateUrl: './connector-details-content.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./connector-details-content.component.scss']
 })
 export class ConnectorDetailsContent {

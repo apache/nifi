@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, OnDestroy, inject } from '@angular/core';
+import { Component, OnDestroy, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { NiFiState } from '../../../../state';
 import { NgxSkeletonLoaderModule } from 'ngx-skeleton-loader';
@@ -35,6 +35,7 @@ import { selectReportingTaskDefinitionState } from '../../state/reporting-task-d
     selector: 'reporting-task-definition',
     imports: [NgxSkeletonLoaderModule, ConfigurableExtensionDefinitionComponent],
     templateUrl: './reporting-task-definition.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './reporting-task-definition.component.scss'
 })
 export class ReportingTaskDefinition implements OnDestroy {

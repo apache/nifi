@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, OnDestroy, inject } from '@angular/core';
+import { Component, OnDestroy, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { NiFiState } from '../../../../state';
 import { NgxSkeletonLoaderModule } from 'ngx-skeleton-loader';
@@ -35,6 +35,7 @@ import { selectFlowRegistryClientDefinitionState } from '../../state/flow-regist
     selector: 'flow-registry-client-definition',
     imports: [NgxSkeletonLoaderModule, ConfigurableExtensionDefinitionComponent],
     templateUrl: './flow-registry-client-definition.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './flow-registry-client-definition.component.scss'
 })
 export class FlowRegistryClientDefinition implements OnDestroy {

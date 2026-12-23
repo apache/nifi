@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, Input } from '@angular/core';
+import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 import { ComponentClusterTable } from '../component-cluster-table/component-cluster-table.component';
 import { NodePortStatusSnapshot, NodeProcessorStatusSnapshot } from '../../../../state';
 import { MatSortModule, Sort } from '@angular/material/sort';
@@ -26,6 +26,7 @@ import { NgClass } from '@angular/common';
     selector: 'port-cluster-table',
     imports: [MatSortModule, MatTableModule, NgClass],
     templateUrl: './port-cluster-table.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './port-cluster-table.component.scss'
 })
 export class PortClusterTable extends ComponentClusterTable<NodePortStatusSnapshot> {

@@ -9,5 +9,13 @@
         "moduleResolution": "bundler"
     },
     "exclude": ["src/**/*.spec.ts", "src/test-setup.ts", "vitest.config.mts", "src/**/*.test.ts"],
-    "include": ["src/**/*.ts"]
+    "include": ["src/**/*.ts"],
+    "angularCompilerOptions": {
+        "extendedDiagnostics": {
+            "checks": {
+                "nullishCoalescingNotNullable": "suppress",
+                "optionalChainNotNullable": "suppress"
+            }
+        }
+    }
 }

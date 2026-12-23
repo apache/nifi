@@ -23,7 +23,8 @@ import {
     inject,
     Input,
     Output,
-    ViewChild
+    ViewChild,
+    ChangeDetectionStrategy
 } from '@angular/core';
 
 import { ControlValueAccessor, NgControl } from '@angular/forms';
@@ -52,6 +53,7 @@ import { AssetInfo, UploadProgressInfo } from '../../types';
     standalone: true,
     imports: [MatButton, MatCard, MatProgressBar, MatTooltip, DragAndDropDirective, EllipsisTooltipDirective],
     templateUrl: './asset-upload.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./asset-upload.component.scss']
 })
 export class AssetUpload implements ControlValueAccessor {

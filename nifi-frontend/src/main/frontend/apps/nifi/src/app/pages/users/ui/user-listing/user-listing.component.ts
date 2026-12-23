@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { selectCurrentUser } from '../../../../state/current-user/current-user.selectors';
 import { UserListingState } from '../../state/user-listing';
@@ -52,6 +52,7 @@ import { MatIconButton } from '@angular/material/button';
     selector: 'user-listing',
     templateUrl: './user-listing.component.html',
     imports: [AsyncPipe, NgxSkeletonLoaderComponent, UserTable, MatIconButton],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./user-listing.component.scss']
 })
 export class UserListing implements OnInit {

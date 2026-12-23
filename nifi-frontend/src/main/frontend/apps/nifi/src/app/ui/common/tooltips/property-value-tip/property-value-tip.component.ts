@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, Input } from '@angular/core';
+import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 import { PropertyValueTipInput } from '../../../../state/shared';
 import { Parameter } from '@nifi/shared';
 
@@ -23,6 +23,7 @@ import { Parameter } from '@nifi/shared';
     selector: 'property-value-tip',
     standalone: true,
     templateUrl: './property-value-tip.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './property-value-tip.component.scss'
 })
 export class PropertyValueTip {

@@ -45,7 +45,11 @@ export class UploadService {
             'Content-Type': 'application/octet-stream',
             'ngsw-bypass': ''
         });
-        return this.httpClient.post(request.url, request.file, { headers, observe: 'events', reportProgress: true });
+        return this.httpClient.post(request.url, request.file, {
+            headers,
+            observe: 'events',
+            reportUploadProgress: true
+        });
     }
 
     private isIso8859(text: string): Iso8859ValidationResponse {

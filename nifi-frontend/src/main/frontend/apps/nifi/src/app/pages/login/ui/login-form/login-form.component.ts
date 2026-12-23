@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Store } from '@ngrx/store';
 import { login } from '../../state/access/access.actions';
@@ -35,6 +35,7 @@ import { MatButtonModule } from '@angular/material/button';
     selector: 'login-form',
     templateUrl: './login-form.component.html',
     imports: [RouterLink, ReactiveFormsModule, MatFormField, MatInput, MatLabel, MatButtonModule],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./login-form.component.scss']
 })
 export class LoginForm {

@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, Input, OnInit, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Input, OnInit, Output, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { Bucket } from '../../../../../state/buckets';
 import { MatSortModule, Sort } from '@angular/material/sort';
@@ -35,6 +35,7 @@ import { MatIconModule } from '@angular/material/icon';
     standalone: true,
     imports: [MatTableModule, MatSortModule, MatMenuModule, MatButtonModule, MatIconModule],
     templateUrl: './bucket-table.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './bucket-table.component.scss'
 })
 export class BucketTableComponent implements OnInit {

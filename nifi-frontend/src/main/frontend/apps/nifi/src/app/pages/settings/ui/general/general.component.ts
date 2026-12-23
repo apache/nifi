@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { GeneralState } from '../../state/general';
 import { Store } from '@ngrx/store';
 import { loadControllerConfig, resetGeneralState } from '../../state/general/general.actions';
@@ -28,6 +28,7 @@ import { GeneralForm } from './general-form/general-form.component';
     selector: 'general',
     templateUrl: './general.component.html',
     imports: [AsyncPipe, NgxSkeletonLoaderComponent, GeneralForm],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./general.component.scss']
 })
 export class General implements OnInit, OnDestroy {

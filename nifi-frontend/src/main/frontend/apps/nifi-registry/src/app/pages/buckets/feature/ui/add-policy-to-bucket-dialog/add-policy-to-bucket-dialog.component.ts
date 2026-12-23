@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MatDialogModule, MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -52,6 +52,7 @@ export interface AddPolicyResult {
     templateUrl: './add-policy-to-bucket-dialog.component.html',
     styleUrl: './add-policy-to-bucket-dialog.component.scss',
     standalone: true,
+    changeDetection: ChangeDetectionStrategy.Eager,
     imports: [MatDialogModule, MatButtonModule, MatCheckboxModule, MatTableModule, MatSortModule, FormsModule]
 })
 export class AddPolicyToBucketDialogComponent implements OnInit {

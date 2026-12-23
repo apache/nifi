@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, Input, inject } from '@angular/core';
+import { Component, Input, inject, ChangeDetectionStrategy } from '@angular/core';
 import { ClusterTable } from '../cluster-table/cluster-table.component';
 import { ClusterNodeRepositoryStorageUsage } from '../../../../../state/system-diagnostics';
 import { MatSortModule, Sort } from '@angular/material/sort';
@@ -27,6 +27,7 @@ import { MatTableModule } from '@angular/material/table';
     selector: 'repository-storage-table',
     imports: [ClusterTableFilter, MatTableModule, MatSortModule],
     templateUrl: './repository-storage-table.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './repository-storage-table.component.scss'
 })
 export class RepositoryStorageTable extends ClusterTable<ClusterNodeRepositoryStorageUsage> {

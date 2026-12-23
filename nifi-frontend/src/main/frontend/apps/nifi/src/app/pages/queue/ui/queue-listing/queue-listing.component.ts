@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { distinctUntilChanged, filter } from 'rxjs';
 import {
@@ -51,6 +51,7 @@ import { MatIconButton } from '@angular/material/button';
     selector: 'queue-listing',
     templateUrl: './queue-listing.component.html',
     imports: [AsyncPipe, FlowFileTable, NgxSkeletonLoaderComponent, MatIconButton],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./queue-listing.component.scss']
 })
 export class QueueListing implements OnInit, OnDestroy {

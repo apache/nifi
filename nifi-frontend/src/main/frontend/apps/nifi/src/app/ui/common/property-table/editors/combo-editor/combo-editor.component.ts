@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Input, Output, inject, ChangeDetectionStrategy } from '@angular/core';
 import { PropertyItem } from '../../property-item';
 import { CdkDrag } from '@angular/cdk/drag-drop';
 import { AbstractControl, FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -52,6 +52,7 @@ export interface AllowableValueItem extends AllowableValue {
         A11yModule,
         NgxSkeletonLoaderModule
     ],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./combo-editor.component.scss']
 })
 export class ComboEditor {

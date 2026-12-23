@@ -23,7 +23,8 @@ import {
     inject,
     OnInit,
     signal,
-    WritableSignal
+    WritableSignal,
+    ChangeDetectionStrategy
 } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { StatusHistoryService } from '../../../service/status-history.service';
@@ -76,6 +77,7 @@ import { ContextErrorBanner } from '../context-error-banner/context-error-banner
         NgStyle,
         ContextErrorBanner
     ],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./status-history.component.scss']
 })
 export class StatusHistory extends CloseOnEscapeDialog implements OnInit, AfterViewInit {

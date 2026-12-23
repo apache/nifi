@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { NiFiState } from '../../../../state';
 import { Store } from '@ngrx/store';
 import { selectRef } from '../../state/content/content.selectors';
@@ -26,6 +26,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
     selector: 'image-viewer',
     templateUrl: './image-viewer.component.html',
     imports: [],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./image-viewer.component.scss']
 })
 export class ImageViewer {

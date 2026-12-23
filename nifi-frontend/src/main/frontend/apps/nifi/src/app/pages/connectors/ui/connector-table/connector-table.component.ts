@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Input, Output, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { MatSortModule, Sort } from '@angular/material/sort';
@@ -52,6 +52,7 @@ import { ValidationErrorsTip } from '../../../../ui/common/tooltips/validation-e
         NifiTooltipDirective,
         StatusBadge
     ],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./connector-table.component.scss']
 })
 export class ConnectorTable {

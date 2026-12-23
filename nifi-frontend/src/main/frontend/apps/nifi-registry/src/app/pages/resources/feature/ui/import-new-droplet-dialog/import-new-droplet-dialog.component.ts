@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, ElementRef, OnInit, ViewChild, inject } from '@angular/core';
+import { Component, ElementRef, OnInit, ViewChild, inject, ChangeDetectionStrategy } from '@angular/core';
 import { CloseOnEscapeDialog, NiFiCommon } from '@nifi/shared';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { FormBuilder, FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -46,6 +46,7 @@ export interface ImportNewFlowDialogData {
         ContextErrorBanner
     ],
     templateUrl: './import-new-droplet-dialog.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './import-new-droplet-dialog.component.scss'
 })
 export class ImportNewDropletDialogComponent extends CloseOnEscapeDialog implements OnInit {

@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, Input } from '@angular/core';
+import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 import { MatTreeModule } from '@angular/material/tree';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
@@ -28,6 +28,7 @@ import { BoundProcessGroup } from '../../../state/shared';
     selector: 'process-group-references',
     templateUrl: './process-group-references.component.html',
     imports: [MatTreeModule, MatIconModule, MatButtonModule, NgTemplateOutlet, RouterLink, MatDialogModule],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./process-group-references.component.scss']
 })
 export class ProcessGroupReferences {

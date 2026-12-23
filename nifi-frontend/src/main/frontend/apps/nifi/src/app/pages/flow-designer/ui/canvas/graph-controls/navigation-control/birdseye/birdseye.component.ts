@@ -15,13 +15,14 @@
  * limitations under the License.
  */
 
-import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { BirdseyeView } from '../../../../../service/birdseye-view.service';
 
 @Component({
     selector: 'birdseye',
     standalone: true,
     templateUrl: './birdseye.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./birdseye.component.scss']
 })
 export class Birdseye implements OnInit, OnDestroy {

@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, Input } from '@angular/core';
+import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 import { GarbageCollectionTipInput } from '../../../../state/shared';
 import { GarbageCollection } from '../../../../state/system-diagnostics';
 
@@ -23,6 +23,7 @@ import { GarbageCollection } from '../../../../state/system-diagnostics';
     selector: 'garbage-collection-tip',
     imports: [],
     templateUrl: './garbage-collection-tip.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './garbage-collection-tip.component.scss'
 })
 export class GarbageCollectionTip {

@@ -30,7 +30,7 @@
                         (selectionChange)="allowableValueChanged($event.value)">
                         <mat-select-trigger>
                             <div class="truncate" ellipsisTooltip>
-                                {{ getDisplayName(comboEditorForm.get('value')?.value) }}
+                                {{ getDisplayName($safeNavigationMigration(comboEditorForm.get('value')?.value)) }}
                             </div>
                         </mat-select-trigger>
                         @for (allowableValue of allowableValues; track allowableValue.id) {
@@ -88,7 +88,11 @@
                             (mousedown)="preventDrag($event)">
                             <mat-select-trigger>
                                 <div class="truncate" ellipsisTooltip>
-                                    {{ getDisplayName(comboEditorForm.get('parameterReference')?.value) }}
+                                    {{
+                                        getDisplayName(
+                                            $safeNavigationMigration(comboEditorForm.get('parameterReference')?.value)
+                                        )
+                                    }}
                                 </div>
                             </mat-select-trigger>
                             @for (

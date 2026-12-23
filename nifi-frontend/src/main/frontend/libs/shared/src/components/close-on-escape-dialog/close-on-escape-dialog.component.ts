@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 
 import { filter } from 'rxjs';
 import { MatDialogRef } from '@angular/material/dialog';
@@ -24,6 +24,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 @Component({
     selector: 'close-on-escape-dialog',
     imports: [],
+    changeDetection: ChangeDetectionStrategy.Eager,
     template: ''
 })
 export abstract class CloseOnEscapeDialog {

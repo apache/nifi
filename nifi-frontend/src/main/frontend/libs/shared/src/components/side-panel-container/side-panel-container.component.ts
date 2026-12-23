@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, ElementRef, input, viewChild } from '@angular/core';
+import { Component, ElementRef, input, viewChild, ChangeDetectionStrategy } from '@angular/core';
 
 /**
  * Layout container with a scrollable main content area and an optional collapsible side panel.
@@ -52,6 +52,7 @@ import { Component, ElementRef, input, viewChild } from '@angular/core';
             }
         `
     ],
+    changeDetection: ChangeDetectionStrategy.Eager,
     host: {
         class: 'block h-full'
     }

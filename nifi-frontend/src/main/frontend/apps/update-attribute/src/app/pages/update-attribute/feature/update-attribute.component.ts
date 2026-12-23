@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, OnDestroy, inject } from '@angular/core';
+import { Component, OnDestroy, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { UpdateAttributeApplicationState } from '../../../state';
 import { isDefinedAndNotNull } from '@nifi/shared';
@@ -40,6 +40,7 @@ import { selectEvaluationContextState } from '../state/evaluation-context/evalua
     selector: 'update-attribute',
     templateUrl: './update-attribute.component.html',
     styleUrls: ['./update-attribute.component.scss'],
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class UpdateAttribute implements OnDestroy {

@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { MatButton } from '@angular/material/button';
 import { ClusterNode } from '../../../state/cluster-listing';
@@ -25,6 +25,7 @@ import { CloseOnEscapeDialog, CopyDirective } from '@nifi/shared';
     selector: 'cluster-node-detail-dialog',
     imports: [MatDialogModule, MatButton, CopyDirective],
     templateUrl: './cluster-node-detail-dialog.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './cluster-node-detail-dialog.component.scss'
 })
 export class ClusterNodeDetailDialog extends CloseOnEscapeDialog {

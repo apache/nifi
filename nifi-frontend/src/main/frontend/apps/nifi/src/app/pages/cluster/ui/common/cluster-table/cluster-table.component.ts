@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from '@angular/core';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { MatSortModule, Sort, SortDirection } from '@angular/material/sort';
 import { MultiSort } from '../../../../summary/ui/common';
@@ -24,6 +24,7 @@ import { ClusterTableFilterContext } from '../cluster-table-filter/cluster-table
 @Component({
     selector: 'cluster-table',
     imports: [MatTableModule, MatSortModule],
+    changeDetection: ChangeDetectionStrategy.Eager,
     template: ''
 })
 export abstract class ClusterTable<T> {

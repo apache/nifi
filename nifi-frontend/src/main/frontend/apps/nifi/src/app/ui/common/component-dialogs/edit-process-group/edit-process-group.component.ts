@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Input, Output, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import {
     AbstractControl,
@@ -70,6 +70,7 @@ import {
         SortObjectByPropertyPipe
     ],
     styleUrls: ['./edit-process-group.component.scss'],
+    changeDetection: ChangeDetectionStrategy.Eager,
     providers: [
         {
             provide: TABBED_DIALOG_ID,

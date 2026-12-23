@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule } from '@angular/material/dialog';
 import { MatTableModule } from '@angular/material/table';
@@ -43,6 +43,7 @@ import { selectAbout } from '../../../state/about/about.selectors';
         MatInputModule,
         NgOptimizedImage
     ],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./about-dialog.component.scss']
 })
 export class AboutDialog extends CloseOnEscapeDialog {

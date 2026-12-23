@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import {
@@ -35,6 +35,7 @@ import { MatButtonModule } from '@angular/material/button';
     selector: 'action-details',
     imports: [CommonModule, MatDialogModule, MatButtonModule, CopyDirective],
     templateUrl: './action-details.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./action-details.component.scss']
 })
 export class ActionDetails extends CloseOnEscapeDialog {

@@ -15,7 +15,15 @@
  * limitations under the License.
  */
 
-import { AfterViewInit, Component, EventEmitter, Input, Output, ViewChild } from '@angular/core';
+import {
+    AfterViewInit,
+    Component,
+    EventEmitter,
+    Input,
+    Output,
+    ViewChild,
+    ChangeDetectionStrategy
+} from '@angular/core';
 import { BaseSnapshotEntity } from '../../../state';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { MatSortModule, Sort, SortDirection } from '@angular/material/sort';
@@ -27,6 +35,7 @@ import { NodeSearchResult } from '../../../../../state/cluster-summary';
 @Component({
     selector: 'component-status-table',
     imports: [MatTableModule, MatSortModule],
+    changeDetection: ChangeDetectionStrategy.Eager,
     template: ''
 })
 export abstract class ComponentStatusTable<T extends BaseSnapshotEntity> implements AfterViewInit {

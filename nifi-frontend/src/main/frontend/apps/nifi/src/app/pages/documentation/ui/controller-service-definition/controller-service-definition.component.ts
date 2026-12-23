@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, OnDestroy, inject } from '@angular/core';
+import { Component, OnDestroy, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { NiFiState } from '../../../../state';
 import { NgxSkeletonLoaderModule } from 'ngx-skeleton-loader';
@@ -36,6 +36,7 @@ import { SeeAlsoComponent } from '../common/see-also/see-also.component';
     selector: 'controller-service-definition',
     imports: [NgxSkeletonLoaderModule, ConfigurableExtensionDefinitionComponent, SeeAlsoComponent],
     templateUrl: './controller-service-definition.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './controller-service-definition.component.scss'
 })
 export class ControllerServiceDefinition implements OnDestroy {

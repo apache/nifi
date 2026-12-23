@@ -15,12 +15,13 @@
  * limitations under the License.
  */
 
-import { Component, Input } from '@angular/core';
+import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 
 @Component({
     selector: 'destination-output-port',
     standalone: true,
     templateUrl: './destination-output-port.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./destination-output-port.component.scss']
 })
 export class DestinationOutputPort {

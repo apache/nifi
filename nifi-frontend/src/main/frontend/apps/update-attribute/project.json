@@ -20,6 +20,7 @@
                 "polyfills": ["zone.js"],
                 "tsConfig": "apps/update-attribute/tsconfig.app.json",
                 "inlineStyleLanguage": "scss",
+                "externalDependencies": ["marked-katex-extension"],
                 "assets": [
                     {
                         "glob": "**/*.svg",
@@ -76,11 +77,14 @@
             "defaultConfiguration": "production"
         },
         "serve": {
-            "executor": "@nx/angular:dev-server",
+            "executor": "@angular/build:dev-server",
             "options": {
                 "port": 4203,
                 "proxyConfig": "apps/update-attribute/proxy.config.mjs",
-                "buildTarget": "update-attribute:build"
+                "buildTarget": "update-attribute:build",
+                "prebundle": {
+                    "exclude": ["ngx-markdown"]
+                }
             },
             "configurations": {
                 "production": {

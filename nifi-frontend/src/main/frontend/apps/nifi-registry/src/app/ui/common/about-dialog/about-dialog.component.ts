@@ -16,7 +16,7 @@
  */
 
 import { AsyncPipe, NgOptimizedImage } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule } from '@angular/material/dialog';
@@ -32,6 +32,7 @@ import { selectAbout } from '../../../state/about/about.selectors';
     templateUrl: './about-dialog.component.html',
     styleUrl: './about-dialog.component.scss',
     standalone: true,
+    changeDetection: ChangeDetectionStrategy.Eager,
     imports: [
         MatButtonModule,
         MatDialogModule,

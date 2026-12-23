@@ -45,7 +45,7 @@
                                 <div>URLs</div>
                                 <div
                                     class="text-ellipsis overflow-hidden whitespace-nowrap tertiary-color font-medium"
-                                    [title]="state.rpg?.component?.targetUris">
+                                    [title]="$safeNavigationMigration(state.rpg?.component?.targetUris)">
                                     {{ state.rpg?.component?.targetUris }}
                                 </div>
                             </div>

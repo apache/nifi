@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, Input, inject } from '@angular/core';
+import { Component, Input, inject, ChangeDetectionStrategy } from '@angular/core';
 import { NiFiCommon } from '@nifi/shared';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { SystemResourceConsideration } from '../../../state';
@@ -24,6 +24,7 @@ import { SystemResourceConsideration } from '../../../state';
     selector: 'resource-considerations',
     imports: [MatTableModule],
     templateUrl: './resource-considerations.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './resource-considerations.component.scss'
 })
 export class ResourceConsiderationsComponent {

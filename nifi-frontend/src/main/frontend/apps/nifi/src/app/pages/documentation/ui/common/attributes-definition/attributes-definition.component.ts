@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, Input, inject } from '@angular/core';
+import { Component, Input, inject, ChangeDetectionStrategy } from '@angular/core';
 import { NiFiCommon } from '@nifi/shared';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { Attribute } from '../../../state/processor-definition';
@@ -24,6 +24,7 @@ import { Attribute } from '../../../state/processor-definition';
     selector: 'attributes-definition',
     imports: [MatTableModule],
     templateUrl: './attributes-definition.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './attributes-definition.component.scss'
 })
 export class AttributesDefinitionComponent {

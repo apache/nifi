@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, inject, input } from '@angular/core';
+import { Component, inject, input, ChangeDetectionStrategy } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatExpansionPanel, MatExpansionPanelHeader, MatExpansionPanelTitle } from '@angular/material/expansion';
 import { MatTooltip } from '@angular/material/tooltip';
@@ -48,6 +48,7 @@ import {
         MatTooltip
     ],
     templateUrl: './connector-info-control.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./connector-info-control.component.scss']
 })
 export class ConnectorInfoControl {

@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, OnDestroy, inject } from '@angular/core';
+import { Component, OnDestroy, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { NiFiState } from '../../../../state';
 import { NgxSkeletonLoaderModule } from 'ngx-skeleton-loader';
@@ -35,6 +35,7 @@ import { selectParameterProviderDefinitionState } from '../../state/parameter-pr
     selector: 'parameter-provider-definition',
     imports: [NgxSkeletonLoaderModule, ConfigurableExtensionDefinitionComponent],
     templateUrl: './parameter-provider-definition.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './parameter-provider-definition.component.scss'
 })
 export class ParameterProviderDefinition implements OnDestroy {

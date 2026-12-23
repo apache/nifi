@@ -24,7 +24,8 @@ import {
     OnInit,
     Output,
     signal,
-    WritableSignal
+    WritableSignal,
+    ChangeDetectionStrategy
 } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import {
@@ -105,6 +106,7 @@ interface LoadVersionsRequest extends LoadFlowsRequest {
         NgxSkeletonLoaderComponent
     ],
     templateUrl: './import-from-registry.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./import-from-registry.component.scss']
 })
 export class ImportFromRegistry extends CloseOnEscapeDialog implements OnInit {

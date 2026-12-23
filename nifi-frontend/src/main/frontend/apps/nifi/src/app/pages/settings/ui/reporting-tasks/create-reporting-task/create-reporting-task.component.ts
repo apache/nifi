@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { ExtensionCreation } from '../../../../../ui/common/extension-creation/extension-creation.component';
 import { ReportingTasksState } from '../../../state/reporting-tasks';
@@ -34,6 +34,7 @@ import {
     selector: 'create-reporting-task',
     imports: [ExtensionCreation, AsyncPipe],
     templateUrl: './create-reporting-task.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./create-reporting-task.component.scss']
 })
 export class CreateReportingTask extends CloseOnEscapeDialog {

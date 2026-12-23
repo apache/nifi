@@ -24,7 +24,8 @@ import {
     inject,
     Input,
     QueryList,
-    ViewChildren
+    ViewChildren,
+    ChangeDetectionStrategy
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Observable, take } from 'rxjs';
@@ -83,6 +84,7 @@ import { MapTableEntry, MapTableItem } from '../../types';
     ],
     templateUrl: './map-table.component.html',
     styleUrl: './map-table.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
     providers: [
         {
             provide: NG_VALUE_ACCESSOR,

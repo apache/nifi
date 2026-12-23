@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { NiFiState } from '../../../../state';
 import { Store } from '@ngrx/store';
 import { ComponentType } from '@nifi/shared';
@@ -30,6 +30,7 @@ import { NgTemplateOutlet } from '@angular/common';
     selector: 'overview',
     imports: [MatCardModule, NgTemplateOutlet],
     templateUrl: './overview.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./overview.component.scss']
 })
 export class Overview {

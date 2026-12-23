@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, HostListener, OnDestroy, OnInit, inject } from '@angular/core';
+import { Component, HostListener, OnDestroy, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { CanvasState } from '../../state';
 import { Position } from '@nifi/shared';
 import { Store } from '@ngrx/store';
@@ -86,6 +86,7 @@ import { snackBarError } from '../../../../state/error/error.actions';
     selector: 'fd-canvas',
     templateUrl: './canvas.component.html',
     styleUrls: ['./canvas.component.scss'],
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class Canvas implements OnInit, OnDestroy {

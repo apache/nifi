@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, Input, inject } from '@angular/core';
+import { Component, Input, inject, ChangeDetectionStrategy } from '@angular/core';
 import { ControllerStatus } from '../../../../state/flow';
 import { initialState } from '../../../../state/flow/flow.reducer';
 import { BulletinsTip } from '../../../../../../ui/common/tooltips/bulletins-tip/bulletins-tip.component';
@@ -35,6 +35,7 @@ import { setFlowAnalysisOpen } from '../../../../state/flow/flow.actions';
     selector: 'flow-status',
     templateUrl: './flow-status.component.html',
     imports: [Search, NifiTooltipDirective, CommonModule],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./flow-status.component.scss']
 })
 export class FlowStatus {

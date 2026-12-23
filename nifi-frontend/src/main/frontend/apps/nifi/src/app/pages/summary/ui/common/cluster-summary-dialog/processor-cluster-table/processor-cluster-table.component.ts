@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { NodeProcessorStatusSnapshot } from '../../../../state';
 import { MatSortModule, Sort } from '@angular/material/sort';
 import { ComponentClusterTable } from '../component-cluster-table/component-cluster-table.component';
@@ -26,6 +26,7 @@ import { NgClass } from '@angular/common';
     selector: 'processor-cluster-table',
     imports: [MatTableModule, MatSortModule, NgClass],
     templateUrl: './processor-cluster-table.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './processor-cluster-table.component.scss'
 })
 export class ProcessorClusterTable extends ComponentClusterTable<NodeProcessorStatusSnapshot> {

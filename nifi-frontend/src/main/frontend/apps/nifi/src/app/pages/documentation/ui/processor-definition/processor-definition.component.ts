@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, OnDestroy, inject } from '@angular/core';
+import { Component, OnDestroy, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { NiFiState } from '../../../../state';
 import { NgxSkeletonLoaderModule } from 'ngx-skeleton-loader';
@@ -51,6 +51,7 @@ import { distinctUntilChanged } from 'rxjs';
         SeeAlsoComponent
     ],
     templateUrl: './processor-definition.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './processor-definition.component.scss'
 })
 export class ProcessorDefinition implements OnDestroy {

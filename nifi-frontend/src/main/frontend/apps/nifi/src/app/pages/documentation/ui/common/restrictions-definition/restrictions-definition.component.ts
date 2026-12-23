@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, Input, inject } from '@angular/core';
+import { Component, Input, inject, ChangeDetectionStrategy } from '@angular/core';
 import { NiFiCommon } from '@nifi/shared';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { Restriction } from '../../../state';
@@ -24,6 +24,7 @@ import { Restriction } from '../../../state';
     selector: 'restrictions-definition',
     imports: [MatTableModule],
     templateUrl: './restrictions-definition.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './restrictions-definition.component.scss'
 })
 export class RestrictionsDefinitionComponent {

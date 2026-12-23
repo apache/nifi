@@ -15,12 +15,13 @@
  * limitations under the License.
  */
 
-import { Component, Input } from '@angular/core';
+import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 
 @Component({
     selector: 'text-tip',
     standalone: true,
     templateUrl: './text-tip.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./text-tip.component.scss']
 })
 export class TextTip {

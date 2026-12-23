@@ -34,7 +34,8 @@ import {
     Signal,
     viewChild,
     ViewEncapsulation,
-    WritableSignal
+    WritableSignal,
+    ChangeDetectionStrategy
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import {
@@ -110,6 +111,7 @@ type VirtualItem<T> = FilteredSearchableSelectOption<T> | FooterItem | GroupHead
             multi: true
         }
     ],
+    changeDetection: ChangeDetectionStrategy.Eager,
     encapsulation: ViewEncapsulation.None
 })
 export class SearchableSelect<T = never> implements ControlValueAccessor, OnInit, OnDestroy, AfterViewInit {

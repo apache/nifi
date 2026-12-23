@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, input, output } from '@angular/core';
+import { Component, input, output, ChangeDetectionStrategy } from '@angular/core';
 import { ConnectorEntity, Permissions, Position, ProcessGroupDrainSummary, Revision } from '@nifi/shared';
 import { CanvasNavigationControl } from '../../../../../ui/common/navigation-control/canvas-navigation-control.component';
 import { BirdseyeComponentData, BirdseyeTransform } from '../../../../../ui/common/birdseye/birdseye.types';
@@ -31,6 +31,7 @@ import { SelectionTarget } from '../../../../../ui/common/canvas/utils/selection
     standalone: true,
     imports: [CanvasNavigationControl, ConnectorInfoControl, ProvenancePreview, CanvasOperationControl],
     templateUrl: './connector-graph-controls.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./connector-graph-controls.component.scss']
 })
 export class ConnectorGraphControls {

@@ -15,13 +15,14 @@
  * limitations under the License.
  */
 
-import { Component, Input } from '@angular/core';
+import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 import { InputRequirement } from '../../../state/processor-definition';
 
 @Component({
     selector: 'input-requirement',
     standalone: true,
     templateUrl: './input-requirement.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './input-requirement.component.scss'
 })
 export class InputRequirementComponent {

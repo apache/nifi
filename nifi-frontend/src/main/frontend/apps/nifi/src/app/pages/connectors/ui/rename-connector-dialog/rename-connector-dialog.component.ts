@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Input, Output, inject, ChangeDetectionStrategy } from '@angular/core';
 import { AsyncPipe } from '@angular/common';
 import {
     AbstractControl,
@@ -54,6 +54,7 @@ export interface RenameConnectorDialogData {
         ContextErrorBanner
     ],
     templateUrl: './rename-connector-dialog.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./rename-connector-dialog.component.scss']
 })
 export class RenameConnectorDialog extends CloseOnEscapeDialog {

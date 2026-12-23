@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Output, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { MatCell, MatCellDef, MatColumnDef, MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
@@ -41,6 +41,7 @@ import { NiFiCommon, CloseOnEscapeDialog, NifiTooltipDirective, TextTip } from '
         NifiTooltipDirective
     ],
     templateUrl: './change-version-dialog.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './change-version-dialog.scss'
 })
 export class ChangeVersionDialog extends CloseOnEscapeDialog {

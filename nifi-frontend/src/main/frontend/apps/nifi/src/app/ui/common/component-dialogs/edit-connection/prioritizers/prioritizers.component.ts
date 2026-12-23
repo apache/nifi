@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, forwardRef, Input, inject } from '@angular/core';
+import { Component, forwardRef, Input, inject, ChangeDetectionStrategy } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule } from '@angular/material/dialog';
@@ -52,6 +52,7 @@ import {
             multi: true
         }
     ],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./prioritizers.component.scss']
 })
 export class Prioritizers implements ControlValueAccessor {

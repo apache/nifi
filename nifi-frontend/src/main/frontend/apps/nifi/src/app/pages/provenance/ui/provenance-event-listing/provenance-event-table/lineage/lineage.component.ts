@@ -16,7 +16,16 @@
  * limitations under the License.
  */
 
-import { Component, DestroyRef, EventEmitter, inject, Input, OnInit, Output } from '@angular/core';
+import {
+    Component,
+    DestroyRef,
+    EventEmitter,
+    inject,
+    Input,
+    OnInit,
+    Output,
+    ChangeDetectionStrategy
+} from '@angular/core';
 import * as d3 from 'd3';
 import { Lineage, LineageLink, LineageNode, LineageRequest } from '../../../../state/lineage';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -34,6 +43,7 @@ import { ZoomBehavior } from 'd3';
     selector: 'lineage',
     templateUrl: './lineage.component.html',
     imports: [ContextMenu, CdkContextMenuTrigger],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./lineage.component.scss']
 })
 export class LineageComponent implements OnInit {

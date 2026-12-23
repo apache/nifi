@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, Input, inject } from '@angular/core';
+import { Component, Input, inject, ChangeDetectionStrategy } from '@angular/core';
 import { RestrictionsTipInput } from '../../../../state/shared';
 
 import { NiFiCommon } from '@nifi/shared';
@@ -24,6 +24,7 @@ import { NiFiCommon } from '@nifi/shared';
     selector: 'restrictions-tip',
     templateUrl: './restrictions-tip.component.html',
     imports: [],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./restrictions-tip.component.scss']
 })
 export class RestrictionsTip {

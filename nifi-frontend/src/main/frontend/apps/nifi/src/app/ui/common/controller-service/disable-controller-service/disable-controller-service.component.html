@@ -27,7 +27,7 @@
                                 <div>Service</div>
                                 <div
                                     class="tertiary-color font-medium text-ellipsis overflow-hidden whitespace-nowrap"
-                                    [title]="controllerService.component?.name">
+                                    [title]="$safeNavigationMigration(controllerService.component?.name)">
                                     {{ controllerService.component?.name }}
                                 </div>
                             </div>
@@ -76,7 +76,7 @@
                                 <div>Service</div>
                                 <div
                                     class="tertiary-color font-medium text-ellipsis overflow-hidden whitespace-nowrap"
-                                    [title]="controllerService.component?.name">
+                                    [title]="$safeNavigationMigration(controllerService.component?.name)">
                                     {{ controllerService.component?.name }}
                                 </div>
                             </div>

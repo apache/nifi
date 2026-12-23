@@ -26,7 +26,7 @@ import {
 } from '@angular/platform-browser/animations';
 import { StoreModule } from '@ngrx/store';
 import { StoreDevtoolsModule } from '@ngrx/store-devtools';
-import { provideHttpClient, withInterceptors, withXsrfConfiguration } from '@angular/common/http';
+import { provideHttpClient, withInterceptors, withXsrfConfiguration, withXhr } from '@angular/common/http';
 import { registryAuthInterceptor } from './service/interceptors/registry-auth.interceptor';
 import { NavigationActionTiming, RouterState, StoreRouterConnectingModule } from '@ngrx/router-store';
 import { EffectsModule } from '@ngrx/effects';
@@ -80,6 +80,7 @@ try {
         disableAnimations === 'true' ? provideNoopAnimations() : provideAnimations(),
         { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: { appearance: 'outline' } },
         provideHttpClient(
+            withXhr(),
             withInterceptors([registryAuthInterceptor]),
             withXsrfConfiguration({
                 cookieName: '__Secure-Request-Token',

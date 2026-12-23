@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Input, Output, inject, ChangeDetectionStrategy } from '@angular/core';
 import { AbstractControl, FormBuilder, FormControl, FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { CdkDrag } from '@angular/cdk/drag-drop';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
@@ -52,6 +52,7 @@ import { MapTableItem } from '../../../../types';
         Codemirror
     ],
     templateUrl: './text-editor.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './text-editor.component.scss'
 })
 export class TextEditor {

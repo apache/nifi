@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from '@angular/core';
 import { MatDialogModule, MatDialogTitle } from '@angular/material/dialog';
 import { MatButton } from '@angular/material/button';
 import { FlowUpdateRequestEntity } from '../../../../../../../state/flow-shared';
@@ -28,6 +28,7 @@ import { ErrorBanner } from '@nifi/shared';
     selector: 'change-version-progress-dialog',
     imports: [MatDialogTitle, MatDialogModule, MatButton, AsyncPipe, MatProgressBar, ErrorBanner],
     templateUrl: './change-version-progress-dialog.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './change-version-progress-dialog.scss'
 })
 export class ChangeVersionProgressDialog {

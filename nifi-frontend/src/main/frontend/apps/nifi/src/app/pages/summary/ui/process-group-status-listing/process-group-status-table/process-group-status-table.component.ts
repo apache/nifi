@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, Input, inject } from '@angular/core';
+import { Component, Input, inject, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatSortModule, Sort } from '@angular/material/sort';
 import { MatTableModule } from '@angular/material/table';
@@ -58,6 +58,7 @@ export type SupportedColumns =
         MatMenuTrigger
     ],
     templateUrl: './process-group-status-table.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./process-group-status-table.component.scss']
 })
 export class ProcessGroupStatusTable extends ComponentStatusTable<ProcessGroupStatusSnapshotEntity> {

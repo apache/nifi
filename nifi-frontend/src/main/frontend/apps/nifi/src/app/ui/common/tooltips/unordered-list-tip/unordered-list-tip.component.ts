@@ -15,13 +15,14 @@
  * limitations under the License.
  */
 
-import { Component, Input } from '@angular/core';
+import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 import { UnorderedListTipInput } from '../../../../state/shared';
 
 @Component({
     selector: 'unordered-list-tip',
     templateUrl: './unordered-list-tip.component.html',
     imports: [],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./unordered-list-tip.component.scss']
 })
 export class UnorderedListTip {

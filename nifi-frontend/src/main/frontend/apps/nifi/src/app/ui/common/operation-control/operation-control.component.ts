@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, computed, inject, input, OnInit, output } from '@angular/core';
+import { Component, computed, inject, input, OnInit, output, ChangeDetectionStrategy } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatExpansionModule } from '@angular/material/expansion';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -44,6 +44,7 @@ import {
     selector: 'canvas-operation-control',
     templateUrl: './operation-control.component.html',
     styleUrl: './operation-control.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
     imports: [MatButtonModule, MatExpansionModule, MatTooltipModule, ComponentContext, StatusBadge]
 })
 export class CanvasOperationControl implements OnInit {

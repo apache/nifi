@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { ManagementControllerServicesState } from '../../state/management-controller-services';
 import {
@@ -59,6 +59,7 @@ import { ControllerServiceTable } from '../../../../ui/common/controller-service
     selector: 'management-controller-services',
     templateUrl: './management-controller-services.component.html',
     imports: [AsyncPipe, NgxSkeletonLoaderComponent, MatIconButton, ControllerServiceTable],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./management-controller-services.component.scss']
 })
 export class ManagementControllerServices implements OnInit, OnDestroy {

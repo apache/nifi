@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Output, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { LocalChangesDialogRequest, NavigateToComponentRequest } from '../../../../../state/flow';
 import { FlowComparisonEntity, VersionControlInformationEntity } from '../../../../../../../state/flow-shared';
@@ -29,6 +29,7 @@ import { CloseOnEscapeDialog } from '@nifi/shared';
     selector: 'local-changes-dialog',
     imports: [MatDialogModule, MatButton, MatFormFieldModule, ReactiveFormsModule, LocalChangesTable],
     templateUrl: './local-changes-dialog.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './local-changes-dialog.scss'
 })
 export class LocalChangesDialog extends CloseOnEscapeDialog {

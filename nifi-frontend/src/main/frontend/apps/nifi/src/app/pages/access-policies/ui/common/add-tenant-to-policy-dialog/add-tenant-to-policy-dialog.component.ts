@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, DestroyRef, EventEmitter, inject, Input, Output } from '@angular/core';
+import { Component, DestroyRef, EventEmitter, inject, Input, Output, ChangeDetectionStrategy } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { AccessPolicy } from '../../../state/shared';
 import { MatButtonModule } from '@angular/material/button';
@@ -48,6 +48,7 @@ import { CloseOnEscapeDialog, NifiSpinnerDirective } from '@nifi/shared';
         NifiSpinnerDirective
     ],
     templateUrl: './add-tenant-to-policy-dialog.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./add-tenant-to-policy-dialog.component.scss']
 })
 export class AddTenantToPolicyDialog extends CloseOnEscapeDialog {

@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Output, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { MatButton } from '@angular/material/button';
 import { DocumentedType, OpenChangeComponentVersionDialogRequest } from '../../../state/shared';
@@ -37,6 +37,7 @@ import { ControllerServiceApi } from '../controller-service/controller-service-a
         ControllerServiceApi
     ],
     templateUrl: './change-component-version-dialog.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './change-component-version-dialog.scss'
 })
 export class ChangeComponentVersionDialog extends CloseOnEscapeDialog {

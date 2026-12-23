@@ -27,7 +27,7 @@ import {
 import { StoreModule } from '@ngrx/store';
 import { StoreDevtoolsModule } from '@ngrx/store-devtools';
 import { environment } from '../environments/environment';
-import { provideHttpClient, withInterceptors, withXsrfConfiguration } from '@angular/common/http';
+import { provideHttpClient, withInterceptors, withXsrfConfiguration, withXhr } from '@angular/common/http';
 import { NavigationActionTiming, RouterState, StoreRouterConnectingModule } from '@ngrx/router-store';
 import { rootReducers } from './state';
 import { EffectsModule } from '@ngrx/effects';
@@ -64,6 +64,7 @@ if (disableAnimations !== 'true' && disableAnimations !== 'false') {
         disableAnimations === 'true' ? provideNoopAnimations() : provideAnimations(),
         { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: { appearance: 'outline' } },
         provideHttpClient(
+            withXhr(),
             withInterceptors([]),
             withXsrfConfiguration({
                 cookieName: '__Secure-Request-Token',

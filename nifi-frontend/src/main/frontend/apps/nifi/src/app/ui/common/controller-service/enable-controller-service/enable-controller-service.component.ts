@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, Input, OnDestroy, TemplateRef, ViewChild, inject } from '@angular/core';
+import { Component, Input, OnDestroy, TemplateRef, ViewChild, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SetEnableControllerServiceDialogRequest } from '../../../../state/shared';
@@ -69,6 +69,7 @@ import {
         NifiTooltipDirective,
         NgTemplateOutlet
     ],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./enable-controller-service.component.scss']
 })
 export class EnableControllerService extends CloseOnEscapeDialog implements OnDestroy {

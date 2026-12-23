@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Input, Output, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MatCell, MatHeaderCell, MatTableModule } from '@angular/material/table';
 import { ClusterNode } from '../../../state/cluster-listing';
 import { MatSortHeader, MatSortModule, Sort } from '@angular/material/sort';
@@ -46,6 +46,7 @@ import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
         MatMenuTrigger
     ],
     templateUrl: './cluster-node-table.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './cluster-node-table.component.scss'
 })
 export class ClusterNodeTable extends ClusterTable<ClusterNode> {

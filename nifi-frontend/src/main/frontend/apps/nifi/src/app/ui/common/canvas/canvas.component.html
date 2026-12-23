@@ -17,7 +17,7 @@
 
 <div
     class="canvas-background select-none flex h-full w-full"
-    [cdkContextMenuTriggerFor]="menuProvider() ? contextMenuComponent()?.menu : null"
+    [cdkContextMenuTriggerFor]="menuProvider() ? $safeNavigationMigration(contextMenuComponent()?.menu) : null"
     #contextMenuTrigger="cdkContextMenuTriggerFor">
     <svg #canvasSvg class="flex w-full h-full canvas-svg">
         <!-- SVG Definitions: Filters and Markers -->

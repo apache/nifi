@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Store } from '@ngrx/store';
 import {
     selectBreadcrumbs,
@@ -31,6 +31,7 @@ import { NiFiState } from '../../../../../state';
     selector: 'graph-controls',
     templateUrl: './graph-controls.component.html',
     imports: [NavigationControl, OperationControl, AsyncPipe],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./graph-controls.component.scss']
 })
 export class GraphControls {
