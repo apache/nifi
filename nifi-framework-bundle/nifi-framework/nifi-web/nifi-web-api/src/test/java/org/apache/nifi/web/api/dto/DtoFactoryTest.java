@@ -45,6 +45,8 @@ import org.apache.nifi.controller.service.ControllerServiceNode;
 import org.apache.nifi.controller.service.ControllerServiceProvider;
 import org.apache.nifi.controller.service.ControllerServiceState;
 import org.apache.nifi.controller.status.ProcessGroupStatus;
+import org.apache.nifi.controller.status.RemoteProcessGroupStatus;
+import org.apache.nifi.controller.status.TransmissionStatus;
 import org.apache.nifi.flow.ExecutionEngine;
 import org.apache.nifi.flow.VersionedProcessGroup;
 import org.apache.nifi.groups.DrainBlockingComponent;
@@ -75,10 +77,12 @@ import org.apache.nifi.registry.flow.diff.DifferenceType;
 import org.apache.nifi.registry.flow.diff.FlowComparison;
 import org.apache.nifi.registry.flow.diff.FlowDifference;
 import org.apache.nifi.registry.flow.mapping.InstantiatedVersionedProcessor;
+import org.apache.nifi.remote.protocol.SiteToSiteTransportProtocol;
 import org.apache.nifi.reporting.BulletinRepository;
 import org.apache.nifi.web.ResourceNotFoundException;
 import org.apache.nifi.web.Revision;
 import org.apache.nifi.web.api.dto.flow.ProcessGroupFlowDTO;
+import org.apache.nifi.web.api.dto.status.RemoteProcessGroupStatusDTO;
 import org.apache.nifi.web.api.entity.AffectedComponentEntity;
 import org.apache.nifi.web.api.entity.AllowableValueEntity;
 import org.apache.nifi.web.api.entity.ParameterContextReferenceEntity;
@@ -1352,6 +1356,59 @@ public class DtoFactoryTest {
 
         verify(parameterReferenceManager, never()).getProcessorsReferencing(any(), anyString());
         verify(parameterReferenceManager, never()).getControllerServicesReferencing(any(), anyString());
+    }
+
+    @Test
+    void testCreateRemoteProcessGroupStatusDtoReadsAuthorizationIssueOnce() {
+        // The authorization issue is cleared by a background task, so a second read can return null after a first read returned a value
+        final RemoteProcessGroup remoteProcessGroup = mock(RemoteProcessGroup.class);
+        when(remoteProcessGroup.getAuthorizationIssue()).thenReturn("Establishing connection", (String) null);
+
+        final RemoteProcessGroupStatus status = new RemoteProcessGroupStatus();
+        status.setId("remote-group-1");
+        status.setGroupId("group-1");
+        status.setName("Remote Group");
+        status.setTargetUri("https://localhost:8443/nifi");
+        status.setTransmissionStatus(TransmissionStatus.NotTransmitting);
+
+        final RemoteProcessGroupStatusDTO dto = new DtoFactory().createRemoteProcessGroupStatusDto(remoteProcessGroup, status);
+
+        assertEquals(ValidationStatus.INVALID.name(), dto.getValidationStatus());
+    }
+
+    @Test
+    void testCreateRemoteProcessGroupStatusDtoValidWithoutAuthorizationIssue() {
+        final RemoteProcessGroup remoteProcessGroup = mock(RemoteProcessGroup.class);
+        when(remoteProcessGroup.getAuthorizationIssue()).thenReturn(null);
+
+        final RemoteProcessGroupStatus status = new RemoteProcessGroupStatus();
+        status.setId("remote-group-1");
+        status.setGroupId("group-1");
+        status.setName("Remote Group");
+        status.setTargetUri("https://localhost:8443/nifi");
+        status.setTransmissionStatus(TransmissionStatus.NotTransmitting);
+
+        final RemoteProcessGroupStatusDTO dto = new DtoFactory().createRemoteProcessGroupStatusDto(remoteProcessGroup, status);
+
+        assertEquals(ValidationStatus.VALID.name(), dto.getValidationStatus());
+    }
+
+    @Test
+    void testCreateRemoteProcessGroupDtoReadsAuthorizationIssueOnce() {
+        // The authorization issue is cleared by a background task, so a second read can return null after a first read returned a value
+        final ProcessGroup parentGroup = mock(ProcessGroup.class);
+        when(parentGroup.getIdentifier()).thenReturn("group-1");
+
+        final RemoteProcessGroup remoteProcessGroup = mock(RemoteProcessGroup.class);
+        when(remoteProcessGroup.getIdentifier()).thenReturn("remote-group-1");
+        when(remoteProcessGroup.getProcessGroup()).thenReturn(parentGroup);
+        when(remoteProcessGroup.getPosition()).thenReturn(new Position(0, 0));
+        when(remoteProcessGroup.getTransportProtocol()).thenReturn(SiteToSiteTransportProtocol.HTTP);
+        when(remoteProcessGroup.getAuthorizationIssue()).thenReturn("Establishing connection", (String) null);
+
+        final RemoteProcessGroupDTO dto = new DtoFactory().createRemoteProcessGroupDto(remoteProcessGroup);
+
+        assertEquals(List.of("Establishing connection"), List.copyOf(dto.getAuthorizationIssues()));
     }
 
     private static ProcessorNode mockReferencingProcessor(final String identifier, final String processGroupIdentifier, final ProcessGroup processGroup, final Set<String> parameterNames) {
