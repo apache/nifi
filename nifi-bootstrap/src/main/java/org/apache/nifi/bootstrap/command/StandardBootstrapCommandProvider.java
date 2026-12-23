@@ -37,9 +37,11 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static java.net.HttpURLConnection.HTTP_ACCEPTED;
 import static java.net.HttpURLConnection.HTTP_OK;
+import static java.net.HttpURLConnection.HTTP_UNAVAILABLE;
 import static org.apache.nifi.bootstrap.command.io.HttpRequestMethod.DELETE;
 import static org.apache.nifi.bootstrap.command.io.HttpRequestMethod.GET;
 import static org.apache.nifi.bootstrap.configuration.ManagementServerPath.HEALTH;
@@ -131,7 +133,8 @@ public class StandardBootstrapCommandProvider implements BootstrapCommandProvide
     private BootstrapCommand getDecommissionCommand(final ProcessHandleProvider processHandleProvider, final BootstrapCommand stopBootstrapCommand, final String[] arguments) {
         final ResponseStreamHandler responseStreamHandler = new LoggerResponseStreamHandler(commandLogger);
         final List<BootstrapCommand> bootstrapCommands = new ArrayList<>();
-        final BootstrapCommand decommissionCommand = new ManagementServerBootstrapCommand(processHandleProvider, DELETE, HEALTH_CLUSTER, EMPTY_QUERY, HTTP_ACCEPTED, responseStreamHandler);
+        final BootstrapCommand decommissionCommand = new ManagementServerBootstrapCommand(processHandleProvider, DELETE, HEALTH_CLUSTER, EMPTY_QUERY, HTTP_ACCEPTED,
+                Set.of(HTTP_UNAVAILABLE), responseStreamHandler);
         bootstrapCommands.add(decommissionCommand);
         if (isShutdownRequested(arguments)) {
             bootstrapCommands.add(stopBootstrapCommand);
