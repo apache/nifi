@@ -1371,26 +1371,13 @@ public class DtoFactoryTest {
         status.setTargetUri("https://localhost:8443/nifi");
         status.setTransmissionStatus(TransmissionStatus.NotTransmitting);
 
-        final RemoteProcessGroupStatusDTO dto = new DtoFactory().createRemoteProcessGroupStatusDto(remoteProcessGroup, status);
+        final DtoFactory dtoFactory = new DtoFactory();
 
-        assertEquals(ValidationStatus.INVALID.name(), dto.getValidationStatus());
-    }
+        final RemoteProcessGroupStatusDTO issuePresentDto = dtoFactory.createRemoteProcessGroupStatusDto(remoteProcessGroup, status);
+        assertEquals(ValidationStatus.INVALID.name(), issuePresentDto.getValidationStatus());
 
-    @Test
-    void testCreateRemoteProcessGroupStatusDtoValidWithoutAuthorizationIssue() {
-        final RemoteProcessGroup remoteProcessGroup = mock(RemoteProcessGroup.class);
-        when(remoteProcessGroup.getAuthorizationIssue()).thenReturn(null);
-
-        final RemoteProcessGroupStatus status = new RemoteProcessGroupStatus();
-        status.setId("remote-group-1");
-        status.setGroupId("group-1");
-        status.setName("Remote Group");
-        status.setTargetUri("https://localhost:8443/nifi");
-        status.setTransmissionStatus(TransmissionStatus.NotTransmitting);
-
-        final RemoteProcessGroupStatusDTO dto = new DtoFactory().createRemoteProcessGroupStatusDto(remoteProcessGroup, status);
-
-        assertEquals(ValidationStatus.VALID.name(), dto.getValidationStatus());
+        final RemoteProcessGroupStatusDTO issueClearedDto = dtoFactory.createRemoteProcessGroupStatusDto(remoteProcessGroup, status);
+        assertEquals(ValidationStatus.VALID.name(), issueClearedDto.getValidationStatus());
     }
 
     @Test
@@ -1408,7 +1395,7 @@ public class DtoFactoryTest {
 
         final RemoteProcessGroupDTO dto = new DtoFactory().createRemoteProcessGroupDto(remoteProcessGroup);
 
-        assertEquals(List.of("Establishing connection"), List.copyOf(dto.getAuthorizationIssues()));
+        assertEquals(List.of("Establishing connection"), dto.getAuthorizationIssues());
     }
 
     private static ProcessorNode mockReferencingProcessor(final String identifier, final String processGroupIdentifier, final ProcessGroup processGroup, final Set<String> parameterNames) {
