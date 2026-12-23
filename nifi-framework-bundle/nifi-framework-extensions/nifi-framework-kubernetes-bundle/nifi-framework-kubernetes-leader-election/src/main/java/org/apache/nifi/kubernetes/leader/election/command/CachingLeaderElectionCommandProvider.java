@@ -23,6 +23,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
 
 /**
@@ -37,6 +39,9 @@ public class CachingLeaderElectionCommandProvider implements LeaderElectionComma
     private final Duration cacheExpiration;
 
     private final Map<String, CachedLeader> cachedLeaders = new ConcurrentHashMap<>();
+
+    /** Locks for refreshing cached Leader Identifiers, one for each Election Name */
+    private final Map<String, Lock> refreshLocks = new ConcurrentHashMap<>();
 
     public CachingLeaderElectionCommandProvider(final LeaderElectionCommandProvider provider) {
         this(provider, DEFAULT_CACHE_EXPIRATION);
@@ -59,26 +64,38 @@ public class CachingLeaderElectionCommandProvider implements LeaderElectionComma
     }
 
     /**
-     * Find Leader Identifier for specified Election Name returning a cached result when available and not expired
+     * Find Leader Identifier for specified Election Name returning a cached result when available and not expired.
+     * When the cached result is missing or expired, concurrent callers for the same Election Name wait for one
+     * request to the delegated provider instead of each sending a request.
      *
      * @param name Election Name
      * @return Leader Identifier or empty when not found
      */
     @Override
     public Optional<String> findLeader(final String name) {
-        final Optional<String> leader;
-
-        // Concurrent requests handled without locking
         final CachedLeader cachedLeader = cachedLeaders.get(name);
         if (cachedLeader == null || cachedLeader.isExpired()) {
-            leader = provider.findLeader(name);
-            final Instant expiration = Instant.now().plus(cacheExpiration);
-            cachedLeaders.put(name, new CachedLeader(leader.orElse(null), expiration));
-        } else {
-            leader = Optional.ofNullable(cachedLeader.leader);
+            return refreshLeader(name);
         }
+        return Optional.ofNullable(cachedLeader.leader);
+    }
 
-        return leader;
+    private Optional<String> refreshLeader(final String name) {
+        final Lock lock = refreshLocks.computeIfAbsent(name, key -> new ReentrantLock());
+        lock.lock();
+        try {
+            // Another caller can refresh the cached result while this caller waits for the lock
+            final CachedLeader cachedLeader = cachedLeaders.get(name);
+            if (cachedLeader == null || cachedLeader.isExpired()) {
+                final Optional<String> leader = provider.findLeader(name);
+                final Instant expiration = Instant.now().plus(cacheExpiration);
+                cachedLeaders.put(name, new CachedLeader(leader.orElse(null), expiration));
+                return leader;
+            }
+            return Optional.ofNullable(cachedLeader.leader);
+        } finally {
+            lock.unlock();
+        }
     }
 
     @Override
