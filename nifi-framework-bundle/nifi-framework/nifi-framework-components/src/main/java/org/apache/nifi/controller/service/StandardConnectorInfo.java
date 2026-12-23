@@ -18,7 +18,7 @@ package org.apache.nifi.controller.service;
 
 import org.apache.nifi.controller.ConnectorInfo;
 
-record StandardConnectorInfo(String identifier, String name, String type) implements ConnectorInfo {
+record StandardConnectorInfo(String identifier, String name, String className) implements ConnectorInfo {
 
     @Override
     public String getIdentifier() {
@@ -31,7 +31,7 @@ record StandardConnectorInfo(String identifier, String name, String type) implem
     }
 
     @Override
-    public String getType() {
-        return type;
+    public String getClassName() {
+        return className;
     }
 }

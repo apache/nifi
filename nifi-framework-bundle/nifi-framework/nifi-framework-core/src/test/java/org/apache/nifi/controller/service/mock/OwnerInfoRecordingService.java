@@ -22,7 +22,7 @@ import org.apache.nifi.controller.AbstractControllerService;
 import org.apache.nifi.controller.ConfigurationContext;
 import org.apache.nifi.controller.ConnectorInfo;
 import org.apache.nifi.controller.ControllerServiceInitializationContext;
-import org.apache.nifi.controller.TopLevelProcessGroup;
+import org.apache.nifi.controller.ProcessGroupSummary;
 import org.apache.nifi.controller.VerifiableControllerService;
 import org.apache.nifi.logging.ComponentLog;
 
@@ -31,28 +31,28 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Records the owning Connector and top-level Process Group reported by the initialization context when the service is
+ * Records the Connector and Process Group Summary reported by the initialization context when the service is
  * initialized and when it is enabled.
  */
 public class OwnerInfoRecordingService extends AbstractControllerService implements VerifiableControllerService {
 
     private volatile ControllerServiceInitializationContext initializationContext;
     private volatile Optional<ConnectorInfo> connectorInfoAtInitialization;
-    private volatile Optional<TopLevelProcessGroup> topLevelProcessGroupAtInitialization;
+    private volatile Optional<ProcessGroupSummary> processGroupSummaryAtInitialization;
     private volatile Optional<ConnectorInfo> connectorInfoAtEnable;
-    private volatile Optional<TopLevelProcessGroup> topLevelProcessGroupAtEnable;
+    private volatile Optional<ProcessGroupSummary> processGroupSummaryAtEnable;
 
     @Override
     protected void init(final ControllerServiceInitializationContext context) {
         initializationContext = context;
         connectorInfoAtInitialization = context.getConnectorInfo();
-        topLevelProcessGroupAtInitialization = context.getTopLevelProcessGroup();
+        processGroupSummaryAtInitialization = context.getProcessGroupSummary();
     }
 
     @OnEnabled
     public void onEnabled(final ConfigurationContext context) {
         connectorInfoAtEnable = initializationContext.getConnectorInfo();
-        topLevelProcessGroupAtEnable = initializationContext.getTopLevelProcessGroup();
+        processGroupSummaryAtEnable = initializationContext.getProcessGroupSummary();
     }
 
     @Override
@@ -68,15 +68,15 @@ public class OwnerInfoRecordingService extends AbstractControllerService impleme
         return connectorInfoAtInitialization;
     }
 
-    public Optional<TopLevelProcessGroup> getTopLevelProcessGroupAtInitialization() {
-        return topLevelProcessGroupAtInitialization;
+    public Optional<ProcessGroupSummary> getProcessGroupSummaryAtInitialization() {
+        return processGroupSummaryAtInitialization;
     }
 
     public Optional<ConnectorInfo> getConnectorInfoAtEnable() {
         return connectorInfoAtEnable;
     }
 
-    public Optional<TopLevelProcessGroup> getTopLevelProcessGroupAtEnable() {
-        return topLevelProcessGroupAtEnable;
+    public Optional<ProcessGroupSummary> getProcessGroupSummaryAtEnable() {
+        return processGroupSummaryAtEnable;
     }
 }

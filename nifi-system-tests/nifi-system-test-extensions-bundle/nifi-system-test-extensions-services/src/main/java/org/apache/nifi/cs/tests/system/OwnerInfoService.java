@@ -31,13 +31,13 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Reports the owning Connector and the top-level Process Group returned by the initialization context, as verification results and in a log
+ * Reports the Connector and the Process Group Summary returned by the initialization context, as verification results and in a log
  * message when the service is enabled.
  */
 public class OwnerInfoService extends AbstractControllerService implements VerifiableControllerService {
 
     public static final String CONNECTOR_STEP_NAME = "Connector";
-    public static final String TOP_LEVEL_PROCESS_GROUP_STEP_NAME = "Top-Level Process Group";
+    public static final String PROCESS_GROUP_SUMMARY_STEP_NAME = "Process Group Summary";
     public static final String NONE = "none";
 
     private volatile ControllerServiceInitializationContext initializationContext;
@@ -49,38 +49,38 @@ public class OwnerInfoService extends AbstractControllerService implements Verif
 
     @OnEnabled
     public void onEnabled(final ConfigurationContext context) {
-        getLogger().info("[NIP-54] connector={} topLevel={}", describeConnector(), describeTopLevelProcessGroup());
+        getLogger().info("[NIP-54] connector={} processGroupSummary={}", describeConnector(), describeProcessGroupSummary());
     }
 
     @Override
     public List<ConfigVerificationResult> verify(final ConfigurationContext context, final ComponentLog verificationLogger, final Map<String, String> variables) {
         final String connector = describeConnector();
-        final String topLevelProcessGroup = describeTopLevelProcessGroup();
-        verificationLogger.info("[NIP-54] connector={} topLevel={}", connector, topLevelProcessGroup);
+        final String processGroupSummary = describeProcessGroupSummary();
+        verificationLogger.info("[NIP-54] connector={} processGroupSummary={}", connector, processGroupSummary);
 
         final ConfigVerificationResult connectorResult = new ConfigVerificationResult.Builder()
             .verificationStepName(CONNECTOR_STEP_NAME)
             .outcome(Outcome.SUCCESSFUL)
             .explanation(connector)
             .build();
-        final ConfigVerificationResult topLevelProcessGroupResult = new ConfigVerificationResult.Builder()
-            .verificationStepName(TOP_LEVEL_PROCESS_GROUP_STEP_NAME)
+        final ConfigVerificationResult processGroupSummaryResult = new ConfigVerificationResult.Builder()
+            .verificationStepName(PROCESS_GROUP_SUMMARY_STEP_NAME)
             .outcome(Outcome.SUCCESSFUL)
-            .explanation(topLevelProcessGroup)
+            .explanation(processGroupSummary)
             .build();
-        return List.of(connectorResult, topLevelProcessGroupResult);
+        return List.of(connectorResult, processGroupSummaryResult);
     }
 
     private String describeConnector() {
         return initializationContext.getConnectorInfo()
-            .map(connectorInfo -> "id=%s, name=%s, type=%s".formatted(connectorInfo.getIdentifier(), connectorInfo.getName(), connectorInfo.getType()))
+            .map(connectorInfo -> "id=%s, name=%s, className=%s".formatted(connectorInfo.getIdentifier(), connectorInfo.getName(), connectorInfo.getClassName()))
             .orElse(NONE);
     }
 
-    private String describeTopLevelProcessGroup() {
-        return initializationContext.getTopLevelProcessGroup()
-            .map(topLevelGroup -> "id=%s, name=%s, registeredFlow=%s".formatted(topLevelGroup.getIdentifier(), topLevelGroup.getName(),
-                topLevelGroup.getRegisteredFlow().map(OwnerInfoService::describeRegisteredFlow).orElse(NONE)))
+    private String describeProcessGroupSummary() {
+        return initializationContext.getProcessGroupSummary()
+            .map(rootChildGroup -> "id=%s, name=%s, registeredFlow=%s".formatted(rootChildGroup.getIdentifier(), rootChildGroup.getName(),
+                rootChildGroup.getRegisteredFlow().map(OwnerInfoService::describeRegisteredFlow).orElse(NONE)))
             .orElse(NONE);
     }
 

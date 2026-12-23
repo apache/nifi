@@ -34,9 +34,9 @@ import org.apache.nifi.controller.ControllerServiceInitializationContext;
 import org.apache.nifi.controller.FlowController;
 import org.apache.nifi.controller.GarbageCollectionLog;
 import org.apache.nifi.controller.MockStateManagerProvider;
+import org.apache.nifi.controller.ProcessGroupSummary;
 import org.apache.nifi.controller.ReloadComponent;
 import org.apache.nifi.controller.StandardSnippet;
-import org.apache.nifi.controller.TopLevelProcessGroup;
 import org.apache.nifi.controller.flow.NopConnector;
 import org.apache.nifi.controller.flow.StandardFlowManager;
 import org.apache.nifi.controller.flowanalysis.FlowAnalyzer;
@@ -79,8 +79,8 @@ import static org.mockito.Mockito.when;
 
 public class StandardControllerServiceInitializationContextIT {
 
-    private static final String TOP_LEVEL_GROUP_ID = "top-level-group";
-    private static final String TOP_LEVEL_GROUP_NAME = "Top Level Group";
+    private static final String ROOT_CHILD_GROUP_ID = "root-child-group";
+    private static final String ROOT_CHILD_GROUP_NAME = "Root Child Group";
     private static final String CONNECTOR_ID = "owner-info-connector";
     private static final String CONNECTOR_NAME = "Owner Info Connector";
 
@@ -152,47 +152,47 @@ public class StandardControllerServiceInitializationContextIT {
     }
 
     @Test
-    public void testLookupsAfterServiceAddedToNestedGroupOfTopLevelGroup() throws Exception {
-        final ProcessGroup topLevelGroup = createChildGroup(rootGroup, TOP_LEVEL_GROUP_ID, TOP_LEVEL_GROUP_NAME);
-        final ProcessGroup nestedGroup = createChildGroup(topLevelGroup, "nested-group", "Nested Group");
+    public void testLookupsAfterServiceAddedToNestedGroupOfRootChildGroup() throws Exception {
+        final ProcessGroup rootChildGroup = createChildGroup(rootGroup, ROOT_CHILD_GROUP_ID, ROOT_CHILD_GROUP_NAME);
+        final ProcessGroup nestedGroup = createChildGroup(rootChildGroup, "nested-group", "Nested Group");
 
-        final ControllerServiceNode serviceNode = createService("top-level-service");
+        final ControllerServiceNode serviceNode = createService("root-child-service");
         final OwnerInfoRecordingService service = (OwnerInfoRecordingService) serviceNode.getControllerServiceImplementation();
         assertTrue(service.getConnectorInfoAtInitialization().isEmpty());
-        assertTrue(service.getTopLevelProcessGroupAtInitialization().isEmpty());
-        assertTrue(createVerifiableService(serviceNode).getTopLevelProcessGroupAtInitialization().isEmpty());
+        assertTrue(service.getProcessGroupSummaryAtInitialization().isEmpty());
+        assertTrue(createVerifiableService(serviceNode).getProcessGroupSummaryAtInitialization().isEmpty());
 
         nestedGroup.addControllerService(serviceNode);
         enable(serviceNode);
 
         assertTrue(service.getConnectorInfoAtEnable().isEmpty());
-        assertTopLevelProcessGroup(service.getTopLevelProcessGroupAtEnable());
+        assertProcessGroupSummary(service.getProcessGroupSummaryAtEnable());
 
         // The verification instance is created after the service is attached, so its lookups resolve during initialization
         final OwnerInfoRecordingService verifiableService = createVerifiableService(serviceNode);
         assertTrue(verifiableService.getConnectorInfoAtInitialization().isEmpty());
-        assertTopLevelProcessGroup(verifiableService.getTopLevelProcessGroupAtInitialization());
+        assertProcessGroupSummary(verifiableService.getProcessGroupSummaryAtInitialization());
     }
 
     @Test
-    public void testTopLevelProcessGroupAfterServiceGroupMovedToAnotherTopLevelGroup() {
-        final ProcessGroup firstTopLevelGroup = createChildGroup(rootGroup, TOP_LEVEL_GROUP_ID, TOP_LEVEL_GROUP_NAME);
-        final ProcessGroup secondTopLevelGroup = createChildGroup(rootGroup, "second-top-level-group", "Second Top Level Group");
-        final ProcessGroup serviceGroup = createChildGroup(firstTopLevelGroup, "service-group", "Service Group");
+    public void testProcessGroupSummaryAfterServiceGroupMovedToAnotherRootChildGroup() {
+        final ProcessGroup firstRootChildGroup = createChildGroup(rootGroup, ROOT_CHILD_GROUP_ID, ROOT_CHILD_GROUP_NAME);
+        final ProcessGroup secondRootChildGroup = createChildGroup(rootGroup, "second-root-child-group", "Second Root Child Group");
+        final ProcessGroup serviceGroup = createChildGroup(firstRootChildGroup, "service-group", "Service Group");
 
         final ControllerServiceNode serviceNode = createService("moved-service");
         serviceGroup.addControllerService(serviceNode);
         final ControllerServiceInitializationContext initializationContext = ((OwnerInfoRecordingService) serviceNode.getControllerServiceImplementation()).getInitializationContext();
-        assertTopLevelProcessGroup(initializationContext.getTopLevelProcessGroup());
+        assertProcessGroupSummary(initializationContext.getProcessGroupSummary());
 
         final StandardSnippet snippet = new StandardSnippet();
-        snippet.setParentGroupId(firstTopLevelGroup.getIdentifier());
+        snippet.setParentGroupId(firstRootChildGroup.getIdentifier());
         snippet.addProcessGroups(Map.of(serviceGroup.getIdentifier(), new Revision(0L, null, serviceGroup.getIdentifier())));
-        firstTopLevelGroup.move(snippet, secondTopLevelGroup);
+        firstRootChildGroup.move(snippet, secondRootChildGroup);
 
-        final TopLevelProcessGroup topLevelProcessGroup = initializationContext.getTopLevelProcessGroup().orElseThrow();
-        assertEquals(secondTopLevelGroup.getIdentifier(), topLevelProcessGroup.getIdentifier());
-        assertEquals(secondTopLevelGroup.getName(), topLevelProcessGroup.getName());
+        final ProcessGroupSummary processGroupSummary = initializationContext.getProcessGroupSummary().orElseThrow();
+        assertEquals(secondRootChildGroup.getIdentifier(), processGroupSummary.getIdentifier());
+        assertEquals(secondRootChildGroup.getName(), processGroupSummary.getName());
         assertTrue(initializationContext.getConnectorInfo().isEmpty());
     }
 
@@ -212,17 +212,17 @@ public class StandardControllerServiceInitializationContextIT {
         final ControllerServiceNode serviceNode = createService("connector-service");
         final OwnerInfoRecordingService service = (OwnerInfoRecordingService) serviceNode.getControllerServiceImplementation();
         assertTrue(service.getConnectorInfoAtInitialization().isEmpty());
-        assertTrue(service.getTopLevelProcessGroupAtInitialization().isEmpty());
+        assertTrue(service.getProcessGroupSummaryAtInitialization().isEmpty());
 
         serviceGroup.addControllerService(serviceNode);
         enable(serviceNode);
 
         assertConnectorInfo(service.getConnectorInfoAtEnable());
-        assertTrue(service.getTopLevelProcessGroupAtEnable().isEmpty());
+        assertTrue(service.getProcessGroupSummaryAtEnable().isEmpty());
 
         final OwnerInfoRecordingService verifiableService = createVerifiableService(serviceNode);
         assertConnectorInfo(verifiableService.getConnectorInfoAtInitialization());
-        assertTrue(verifiableService.getTopLevelProcessGroupAtInitialization().isEmpty());
+        assertTrue(verifiableService.getProcessGroupSummaryAtInitialization().isEmpty());
     }
 
     private ProcessGroup createChildGroup(final ProcessGroup parentGroup, final String identifier, final String name) {
@@ -245,15 +245,15 @@ public class StandardControllerServiceInitializationContextIT {
         return (OwnerInfoRecordingService) flowController.getVerifiableComponentFactory().createControllerService(serviceNode, OwnerInfoRecordingService.class.getClassLoader());
     }
 
-    private void assertTopLevelProcessGroup(final Optional<TopLevelProcessGroup> topLevelProcessGroup) {
-        assertEquals(TOP_LEVEL_GROUP_ID, topLevelProcessGroup.orElseThrow().getIdentifier());
-        assertEquals(TOP_LEVEL_GROUP_NAME, topLevelProcessGroup.orElseThrow().getName());
-        assertTrue(topLevelProcessGroup.orElseThrow().getRegisteredFlow().isEmpty());
+    private void assertProcessGroupSummary(final Optional<ProcessGroupSummary> processGroupSummary) {
+        assertEquals(ROOT_CHILD_GROUP_ID, processGroupSummary.orElseThrow().getIdentifier());
+        assertEquals(ROOT_CHILD_GROUP_NAME, processGroupSummary.orElseThrow().getName());
+        assertTrue(processGroupSummary.orElseThrow().getRegisteredFlow().isEmpty());
     }
 
     private void assertConnectorInfo(final Optional<ConnectorInfo> connectorInfo) {
         assertEquals(CONNECTOR_ID, connectorInfo.orElseThrow().getIdentifier());
         assertEquals(CONNECTOR_NAME, connectorInfo.orElseThrow().getName());
-        assertEquals(NopConnector.class.getName(), connectorInfo.orElseThrow().getType());
+        assertEquals(NopConnector.class.getName(), connectorInfo.orElseThrow().getClassName());
     }
 }

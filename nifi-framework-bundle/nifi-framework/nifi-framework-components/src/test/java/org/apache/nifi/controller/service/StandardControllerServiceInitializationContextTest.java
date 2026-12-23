@@ -22,9 +22,9 @@ import org.apache.nifi.components.state.StateManager;
 import org.apache.nifi.components.state.StateManagerProvider;
 import org.apache.nifi.components.state.StateMap;
 import org.apache.nifi.controller.ConnectorInfo;
+import org.apache.nifi.controller.ProcessGroupSummary;
 import org.apache.nifi.controller.ProcessScheduler;
 import org.apache.nifi.controller.RegisteredFlowInfo;
-import org.apache.nifi.controller.TopLevelProcessGroup;
 import org.apache.nifi.controller.flow.FlowManager;
 import org.apache.nifi.groups.ProcessGroup;
 import org.apache.nifi.groups.StandardProcessGroup;
@@ -55,11 +55,11 @@ import static org.mockito.Mockito.when;
 class StandardControllerServiceInitializationContextTest {
 
     private static final String SERVICE_ID = "service-1";
-    private static final String TOP_LEVEL_GROUP_ID = "top-level-group";
-    private static final String TOP_LEVEL_GROUP_NAME = "Top Level Group";
+    private static final String ROOT_CHILD_GROUP_ID = "root-child-group";
+    private static final String ROOT_CHILD_GROUP_NAME = "Root Child Group";
     private static final String CONNECTOR_ID = "connector-1";
     private static final String CONNECTOR_NAME = "Database Connector";
-    private static final String CONNECTOR_TYPE = "org.apache.nifi.connectors.DatabaseConnector";
+    private static final String CONNECTOR_CLASS_NAME = "org.apache.nifi.connectors.DatabaseConnector";
     private static final String FLOW_ID = "flow-1";
     private static final String FLOW_NAME = "Registered Flow";
     private static final String FLOW_VERSION = "3";
@@ -99,16 +99,16 @@ class StandardControllerServiceInitializationContextTest {
     @Test
     void testLookupsEmptyUntilServiceGroupAttachedToFlow() {
         assertTrue(context.getConnectorInfo().isEmpty());
-        assertTrue(context.getTopLevelProcessGroup().isEmpty());
+        assertTrue(context.getProcessGroupSummary().isEmpty());
 
         // A Process Group that is not yet attached to a parent cannot be distinguished from the root group
-        final ProcessGroup topLevelGroup = createGroup(TOP_LEVEL_GROUP_ID, TOP_LEVEL_GROUP_NAME, null, null);
-        serviceGroupReference.set(topLevelGroup);
-        assertTrue(context.getTopLevelProcessGroup().isEmpty());
+        final ProcessGroup rootChildGroup = createGroup(ROOT_CHILD_GROUP_ID, ROOT_CHILD_GROUP_NAME, null, null);
+        serviceGroupReference.set(rootChildGroup);
+        assertTrue(context.getProcessGroupSummary().isEmpty());
 
-        rootGroup.addProcessGroup(topLevelGroup);
+        rootGroup.addProcessGroup(rootChildGroup);
 
-        assertEquals(TOP_LEVEL_GROUP_ID, context.getTopLevelProcessGroup().orElseThrow().getIdentifier());
+        assertEquals(ROOT_CHILD_GROUP_ID, context.getProcessGroupSummary().orElseThrow().getIdentifier());
         assertTrue(context.getConnectorInfo().isEmpty());
     }
 
@@ -117,61 +117,61 @@ class StandardControllerServiceInitializationContextTest {
         serviceGroupReference.set(rootGroup);
 
         assertTrue(context.getConnectorInfo().isEmpty());
-        assertTrue(context.getTopLevelProcessGroup().isEmpty());
+        assertTrue(context.getProcessGroupSummary().isEmpty());
     }
 
     @ParameterizedTest
     @ValueSource(ints = {0, 1, 3})
-    void testTopLevelProcessGroupForNestedService(final int nestedGroupDepth) {
-        final ProcessGroup topLevelGroup = createGroup(TOP_LEVEL_GROUP_ID, TOP_LEVEL_GROUP_NAME, rootGroup, null);
-        serviceGroupReference.set(createNestedGroups(topLevelGroup, nestedGroupDepth));
+    void testProcessGroupSummaryForNestedService(final int nestedGroupDepth) {
+        final ProcessGroup rootChildGroup = createGroup(ROOT_CHILD_GROUP_ID, ROOT_CHILD_GROUP_NAME, rootGroup, null);
+        serviceGroupReference.set(createNestedGroups(rootChildGroup, nestedGroupDepth));
 
-        final TopLevelProcessGroup topLevelProcessGroup = context.getTopLevelProcessGroup().orElseThrow();
-        assertEquals(TOP_LEVEL_GROUP_ID, topLevelProcessGroup.getIdentifier());
-        assertEquals(TOP_LEVEL_GROUP_NAME, topLevelProcessGroup.getName());
-        assertTrue(topLevelProcessGroup.getRegisteredFlow().isEmpty());
+        final ProcessGroupSummary processGroupSummary = context.getProcessGroupSummary().orElseThrow();
+        assertEquals(ROOT_CHILD_GROUP_ID, processGroupSummary.getIdentifier());
+        assertEquals(ROOT_CHILD_GROUP_NAME, processGroupSummary.getName());
+        assertTrue(processGroupSummary.getRegisteredFlow().isEmpty());
         assertTrue(context.getConnectorInfo().isEmpty());
     }
 
     @Test
-    void testRegisteredFlowOfVersionedTopLevelProcessGroup() {
-        final ProcessGroup topLevelGroup = createGroup(TOP_LEVEL_GROUP_ID, TOP_LEVEL_GROUP_NAME, rootGroup, null);
-        topLevelGroup.setVersionControlInformation(createVersionControlInformation(), Map.of());
-        serviceGroupReference.set(createNestedGroups(topLevelGroup, 2));
+    void testRegisteredFlowOfVersionedProcessGroupSummary() {
+        final ProcessGroup rootChildGroup = createGroup(ROOT_CHILD_GROUP_ID, ROOT_CHILD_GROUP_NAME, rootGroup, null);
+        rootChildGroup.setVersionControlInformation(createVersionControlInformation(), Map.of());
+        serviceGroupReference.set(createNestedGroups(rootChildGroup, 2));
 
-        final TopLevelProcessGroup topLevelProcessGroup = context.getTopLevelProcessGroup().orElseThrow();
-        assertEquals(TOP_LEVEL_GROUP_ID, topLevelProcessGroup.getIdentifier());
-        final RegisteredFlowInfo registeredFlow = topLevelProcessGroup.getRegisteredFlow().orElseThrow();
+        final ProcessGroupSummary processGroupSummary = context.getProcessGroupSummary().orElseThrow();
+        assertEquals(ROOT_CHILD_GROUP_ID, processGroupSummary.getIdentifier());
+        final RegisteredFlowInfo registeredFlow = processGroupSummary.getRegisteredFlow().orElseThrow();
         assertEquals(FLOW_ID, registeredFlow.getIdentifier());
         assertEquals(FLOW_NAME, registeredFlow.getName());
         assertEquals(FLOW_VERSION, registeredFlow.getVersion());
     }
 
     @Test
-    void testRegisteredFlowEmptyForUnversionedTopLevelProcessGroupWithVersionedChild() {
-        final ProcessGroup topLevelGroup = createGroup(TOP_LEVEL_GROUP_ID, TOP_LEVEL_GROUP_NAME, rootGroup, null);
-        final ProcessGroup versionedChildGroup = createGroup("versioned-child", "Versioned Child", topLevelGroup, null);
+    void testRegisteredFlowEmptyForUnversionedProcessGroupSummaryWithVersionedChild() {
+        final ProcessGroup rootChildGroup = createGroup(ROOT_CHILD_GROUP_ID, ROOT_CHILD_GROUP_NAME, rootGroup, null);
+        final ProcessGroup versionedChildGroup = createGroup("versioned-child", "Versioned Child", rootChildGroup, null);
         versionedChildGroup.setVersionControlInformation(createVersionControlInformation(), Map.of());
         serviceGroupReference.set(versionedChildGroup);
 
-        final TopLevelProcessGroup topLevelProcessGroup = context.getTopLevelProcessGroup().orElseThrow();
-        assertEquals(TOP_LEVEL_GROUP_ID, topLevelProcessGroup.getIdentifier());
-        assertTrue(topLevelProcessGroup.getRegisteredFlow().isEmpty());
+        final ProcessGroupSummary processGroupSummary = context.getProcessGroupSummary().orElseThrow();
+        assertEquals(ROOT_CHILD_GROUP_ID, processGroupSummary.getIdentifier());
+        assertTrue(processGroupSummary.getRegisteredFlow().isEmpty());
     }
 
     @Test
     void testRegisteredFlowEmptyForVersionControlInformationWithoutFlowIdentifier() {
-        // StandardProcessGroup requires a Flow Identifier in its Version Control Information, so the top-level group is mocked here
-        final ProcessGroup topLevelGroup = mock(ProcessGroup.class);
-        when(topLevelGroup.getIdentifier()).thenReturn(TOP_LEVEL_GROUP_ID);
-        when(topLevelGroup.getParent()).thenReturn(rootGroup);
-        when(topLevelGroup.getVersionControlInformation()).thenReturn(new StandardVersionControlInformation("registry-1", null, null, "bucket-1", null,
+        // StandardProcessGroup requires a Flow Identifier in its Version Control Information, so the root child group is mocked here
+        final ProcessGroup rootChildGroup = mock(ProcessGroup.class);
+        when(rootChildGroup.getIdentifier()).thenReturn(ROOT_CHILD_GROUP_ID);
+        when(rootChildGroup.getParent()).thenReturn(rootGroup);
+        when(rootChildGroup.getVersionControlInformation()).thenReturn(new StandardVersionControlInformation("registry-1", null, null, "bucket-1", null,
             FLOW_VERSION, null, null, null));
-        serviceGroupReference.set(topLevelGroup);
+        serviceGroupReference.set(rootChildGroup);
 
-        final TopLevelProcessGroup topLevelProcessGroup = context.getTopLevelProcessGroup().orElseThrow();
-        assertEquals(TOP_LEVEL_GROUP_ID, topLevelProcessGroup.getIdentifier());
-        assertTrue(topLevelProcessGroup.getRegisteredFlow().isEmpty());
+        final ProcessGroupSummary processGroupSummary = context.getProcessGroupSummary().orElseThrow();
+        assertEquals(ROOT_CHILD_GROUP_ID, processGroupSummary.getIdentifier());
+        assertTrue(processGroupSummary.getRegisteredFlow().isEmpty());
     }
 
     @ParameterizedTest
@@ -185,7 +185,7 @@ class StandardControllerServiceInitializationContextTest {
         final ConnectorNode connectorNode = mock(ConnectorNode.class);
         when(connectorNode.getIdentifier()).thenReturn(CONNECTOR_ID);
         when(connectorNode.getName()).thenReturn(connectorName);
-        when(connectorNode.getCanonicalClassName()).thenReturn(CONNECTOR_TYPE);
+        when(connectorNode.getCanonicalClassName()).thenReturn(CONNECTOR_CLASS_NAME);
         when(flowManager.getConnector(CONNECTOR_ID)).thenReturn(connectorNode);
 
         final ProcessGroup managedRootGroup = createGroup("managed-root", "Managed Root", null, CONNECTOR_ID);
@@ -194,22 +194,22 @@ class StandardControllerServiceInitializationContextTest {
         final ConnectorInfo connectorInfo = context.getConnectorInfo().orElseThrow();
         assertEquals(CONNECTOR_ID, connectorInfo.getIdentifier());
         assertEquals(expectedConnectorName, connectorInfo.getName());
-        assertEquals(CONNECTOR_TYPE, connectorInfo.getType());
-        assertTrue(context.getTopLevelProcessGroup().isEmpty());
+        assertEquals(CONNECTOR_CLASS_NAME, connectorInfo.getClassName());
+        assertTrue(context.getProcessGroupSummary().isEmpty());
     }
 
     @Test
-    void testTopLevelProcessGroupRenameVisibleOnNextCall() {
-        final ProcessGroup topLevelGroup = createGroup(TOP_LEVEL_GROUP_ID, TOP_LEVEL_GROUP_NAME, rootGroup, null);
-        serviceGroupReference.set(createNestedGroups(topLevelGroup, 1));
+    void testProcessGroupSummaryRenameVisibleOnNextCall() {
+        final ProcessGroup rootChildGroup = createGroup(ROOT_CHILD_GROUP_ID, ROOT_CHILD_GROUP_NAME, rootGroup, null);
+        serviceGroupReference.set(createNestedGroups(rootChildGroup, 1));
 
-        final TopLevelProcessGroup originalTopLevelProcessGroup = context.getTopLevelProcessGroup().orElseThrow();
+        final ProcessGroupSummary originalProcessGroupSummary = context.getProcessGroupSummary().orElseThrow();
 
         final String renamedGroupName = "Renamed Group";
-        topLevelGroup.setName(renamedGroupName);
+        rootChildGroup.setName(renamedGroupName);
 
-        assertEquals(renamedGroupName, context.getTopLevelProcessGroup().orElseThrow().getName());
-        assertEquals(TOP_LEVEL_GROUP_NAME, originalTopLevelProcessGroup.getName());
+        assertEquals(renamedGroupName, context.getProcessGroupSummary().orElseThrow().getName());
+        assertEquals(ROOT_CHILD_GROUP_NAME, originalProcessGroupSummary.getName());
     }
 
     private ProcessGroup createNestedGroups(final ProcessGroup parentGroup, final int depth) {

@@ -16,15 +16,15 @@
  */
 package org.apache.nifi.controller.service;
 
+import org.apache.nifi.controller.ProcessGroupSummary;
 import org.apache.nifi.controller.RegisteredFlowInfo;
-import org.apache.nifi.controller.TopLevelProcessGroup;
 
 import java.util.Optional;
 
 /**
  * @param registeredFlow the registered flow of the Process Group, or null if the Process Group is not under version control
  */
-record StandardTopLevelProcessGroup(String identifier, String name, RegisteredFlowInfo registeredFlow) implements TopLevelProcessGroup {
+record StandardProcessGroupSummary(String identifier, String name, RegisteredFlowInfo registeredFlow) implements ProcessGroupSummary {
 
     @Override
     public String getIdentifier() {

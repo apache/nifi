@@ -34,7 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Verifies the owning Connector and top-level Process Group that a Controller Service obtains from its initialization context, as reported
+ * Verifies the Connector and Process Group Summary that a Controller Service obtains from its initialization context, as reported
  * through the verification results of the OwnerInfoService test extension.
  */
 public class ControllerServiceInitializationContextIT extends NiFiSystemIT {
@@ -42,7 +42,7 @@ public class ControllerServiceInitializationContextIT extends NiFiSystemIT {
     private static final String OWNER_INFO_SERVICE = "OwnerInfoService";
     private static final String OWNER_INFO_CONNECTOR = "OwnerInfoConnector";
     private static final String CONNECTOR_STEP_NAME = "Connector";
-    private static final String TOP_LEVEL_PROCESS_GROUP_STEP_NAME = "Top-Level Process Group";
+    private static final String PROCESS_GROUP_SUMMARY_STEP_NAME = "Process Group Summary";
     private static final String CONFIGURATION_STEP_NAME = "Owner Info";
     private static final String NONE = "none";
 
@@ -53,45 +53,45 @@ public class ControllerServiceInitializationContextIT extends NiFiSystemIT {
         final List<ConfigVerificationResultDTO> results = getClientUtil().verifyControllerServiceConfig(service.getId(), Map.of());
 
         assertEquals(NONE, getExplanation(results, CONNECTOR_STEP_NAME));
-        assertEquals(NONE, getExplanation(results, TOP_LEVEL_PROCESS_GROUP_STEP_NAME));
+        assertEquals(NONE, getExplanation(results, PROCESS_GROUP_SUMMARY_STEP_NAME));
     }
 
     @Test
-    public void testServiceInNestedGroupOfTopLevelGroup() throws NiFiClientException, IOException, InterruptedException {
-        final ProcessGroupEntity topLevelGroup = getClientUtil().createProcessGroup("Top Level", "root");
-        final ProcessGroupEntity firstLevelGroup = getClientUtil().createProcessGroup("Level 1", topLevelGroup.getId());
+    public void testServiceInNestedGroupOfRootChildGroup() throws NiFiClientException, IOException, InterruptedException {
+        final ProcessGroupEntity rootChildGroup = getClientUtil().createProcessGroup("Root Child", "root");
+        final ProcessGroupEntity firstLevelGroup = getClientUtil().createProcessGroup("Level 1", rootChildGroup.getId());
         final ProcessGroupEntity secondLevelGroup = getClientUtil().createProcessGroup("Level 2", firstLevelGroup.getId());
         final ControllerServiceEntity service = getClientUtil().createControllerService(OWNER_INFO_SERVICE, secondLevelGroup.getId());
 
         List<ConfigVerificationResultDTO> results = getClientUtil().verifyControllerServiceConfig(service.getId(), Map.of());
         assertEquals(NONE, getExplanation(results, CONNECTOR_STEP_NAME));
-        assertEquals(describeTopLevelGroup(topLevelGroup.getId(), "Top Level", NONE), getExplanation(results, TOP_LEVEL_PROCESS_GROUP_STEP_NAME));
+        assertEquals(describeRootChildGroup(rootChildGroup.getId(), "Root Child", NONE), getExplanation(results, PROCESS_GROUP_SUMMARY_STEP_NAME));
 
-        final ProcessGroupEntity currentTopLevelGroup = getNifiClient().getProcessGroupClient().getProcessGroup(topLevelGroup.getId());
-        currentTopLevelGroup.getComponent().setName("Renamed Top Level");
-        getNifiClient().getProcessGroupClient().updateProcessGroup(currentTopLevelGroup);
+        final ProcessGroupEntity currentRootChildGroup = getNifiClient().getProcessGroupClient().getProcessGroup(rootChildGroup.getId());
+        currentRootChildGroup.getComponent().setName("Renamed Root Child");
+        getNifiClient().getProcessGroupClient().updateProcessGroup(currentRootChildGroup);
 
         results = getClientUtil().verifyControllerServiceConfig(service.getId(), Map.of());
-        assertEquals(describeTopLevelGroup(topLevelGroup.getId(), "Renamed Top Level", NONE), getExplanation(results, TOP_LEVEL_PROCESS_GROUP_STEP_NAME));
+        assertEquals(describeRootChildGroup(rootChildGroup.getId(), "Renamed Root Child", NONE), getExplanation(results, PROCESS_GROUP_SUMMARY_STEP_NAME));
     }
 
     @Test
-    public void testServiceInVersionedTopLevelGroup() throws NiFiClientException, IOException, InterruptedException {
+    public void testServiceInVersionedRootChildGroup() throws NiFiClientException, IOException, InterruptedException {
         final FlowRegistryClientEntity registryClient = registerClient();
-        final ProcessGroupEntity topLevelGroup = getClientUtil().createProcessGroup("Versioned Top Level", "root");
-        final ProcessGroupEntity childGroup = getClientUtil().createProcessGroup("Child", topLevelGroup.getId());
+        final ProcessGroupEntity rootChildGroup = getClientUtil().createProcessGroup("Versioned Root Child", "root");
+        final ProcessGroupEntity childGroup = getClientUtil().createProcessGroup("Child", rootChildGroup.getId());
         final ControllerServiceEntity service = getClientUtil().createControllerService(OWNER_INFO_SERVICE, childGroup.getId());
 
-        final VersionControlInformationDTO versionControlInformation = getClientUtil().startVersionControl(topLevelGroup, registryClient, "test-flows", "Owner Info Flow")
+        final VersionControlInformationDTO versionControlInformation = getClientUtil().startVersionControl(rootChildGroup, registryClient, "test-flows", "Owner Info Flow")
             .getVersionControlInformation();
 
         final List<ConfigVerificationResultDTO> results = getClientUtil().verifyControllerServiceConfig(service.getId(), Map.of());
 
         // The flow name is refreshed in the background from the Flow Registry Client, and the file system test client does not store flow names
-        final String topLevelGroupExplanation = getExplanation(results, TOP_LEVEL_PROCESS_GROUP_STEP_NAME);
-        final String expectedPrefix = describeTopLevelGroup(topLevelGroup.getId(), "Versioned Top Level", "[id=%s, name=".formatted(versionControlInformation.getFlowId()));
-        assertTrue(topLevelGroupExplanation.startsWith(expectedPrefix), topLevelGroupExplanation);
-        assertTrue(topLevelGroupExplanation.endsWith(", version=%s]".formatted(versionControlInformation.getVersion())), topLevelGroupExplanation);
+        final String rootChildGroupExplanation = getExplanation(results, PROCESS_GROUP_SUMMARY_STEP_NAME);
+        final String expectedPrefix = describeRootChildGroup(rootChildGroup.getId(), "Versioned Root Child", "[id=%s, name=".formatted(versionControlInformation.getFlowId()));
+        assertTrue(rootChildGroupExplanation.startsWith(expectedPrefix), rootChildGroupExplanation);
+        assertTrue(rootChildGroupExplanation.endsWith(", version=%s]".formatted(versionControlInformation.getVersion())), rootChildGroupExplanation);
         assertEquals(NONE, getExplanation(results, CONNECTOR_STEP_NAME));
     }
 
@@ -101,17 +101,17 @@ public class ControllerServiceInitializationContextIT extends NiFiSystemIT {
 
         final List<ConfigVerificationResultDTO> results = getClientUtil().verifyConnectorStepConfig(connector.getId(), CONFIGURATION_STEP_NAME, Map.of());
 
-        final String expectedConnector = "id=%s, name=%s, type=%s".formatted(connector.getId(), connector.getComponent().getName(), connector.getComponent().getType());
+        final String expectedConnector = "id=%s, name=%s, className=%s".formatted(connector.getId(), connector.getComponent().getName(), connector.getComponent().getType());
         for (final String serviceName : List.of("Root Owner Info Service", "Nested Owner Info Service")) {
             final List<ConfigVerificationResultDTO> serviceResults = results.stream()
                 .filter(result -> serviceName.equals(result.getSubject()))
                 .toList();
             assertEquals(expectedConnector, getExplanation(serviceResults, CONNECTOR_STEP_NAME));
-            assertEquals(NONE, getExplanation(serviceResults, TOP_LEVEL_PROCESS_GROUP_STEP_NAME));
+            assertEquals(NONE, getExplanation(serviceResults, PROCESS_GROUP_SUMMARY_STEP_NAME));
         }
     }
 
-    private String describeTopLevelGroup(final String identifier, final String name, final String registeredFlow) {
+    private String describeRootChildGroup(final String identifier, final String name, final String registeredFlow) {
         return "id=%s, name=%s, registeredFlow=%s".formatted(identifier, name, registeredFlow);
     }
 

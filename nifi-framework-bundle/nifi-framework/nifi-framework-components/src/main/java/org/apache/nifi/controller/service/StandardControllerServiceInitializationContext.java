@@ -22,7 +22,7 @@ import org.apache.nifi.controller.ControllerService;
 import org.apache.nifi.controller.ControllerServiceInitializationContext;
 import org.apache.nifi.controller.ControllerServiceLookup;
 import org.apache.nifi.controller.NodeTypeProvider;
-import org.apache.nifi.controller.TopLevelProcessGroup;
+import org.apache.nifi.controller.ProcessGroupSummary;
 import org.apache.nifi.controller.kerberos.KerberosConfig;
 import org.apache.nifi.groups.ProcessGroup;
 import org.apache.nifi.logging.ComponentLog;
@@ -150,9 +150,9 @@ public class StandardControllerServiceInitializationContext implements Controlle
     }
 
     @Override
-    public Optional<TopLevelProcessGroup> getTopLevelProcessGroup() {
+    public Optional<ProcessGroupSummary> getProcessGroupSummary() {
         final ProcessGroup processGroup = processGroupSupplier.get();
-        // The managed root group of a Connector has no parent, so groups in a Connector's managed flow do not have a top-level group
+        // The managed root group of a Connector has no parent, so groups in a Connector's managed flow have no ancestor that is a direct child of the root group
         if (processGroup == null || processGroup.findOwningConnectorIdentifier().isPresent()) {
             return Optional.empty();
         }
@@ -162,16 +162,16 @@ public class StandardControllerServiceInitializationContext implements Controlle
             return Optional.empty();
         }
 
-        ProcessGroup topLevelGroup = processGroup;
+        ProcessGroup rootChildGroup = processGroup;
         while (parentGroup.getParent() != null) {
-            topLevelGroup = parentGroup;
+            rootChildGroup = parentGroup;
             parentGroup = parentGroup.getParent();
         }
 
-        final VersionControlInformation versionControlInformation = topLevelGroup.getVersionControlInformation();
+        final VersionControlInformation versionControlInformation = rootChildGroup.getVersionControlInformation();
         final StandardRegisteredFlowInfo registeredFlow = versionControlInformation == null || versionControlInformation.getFlowIdentifier() == null ? null
             : new StandardRegisteredFlowInfo(versionControlInformation.getFlowIdentifier(), versionControlInformation.getFlowName(), versionControlInformation.getVersion());
 
-        return Optional.of(new StandardTopLevelProcessGroup(topLevelGroup.getIdentifier(), topLevelGroup.getName(), registeredFlow));
+        return Optional.of(new StandardProcessGroupSummary(rootChildGroup.getIdentifier(), rootChildGroup.getName(), registeredFlow));
     }
 }
