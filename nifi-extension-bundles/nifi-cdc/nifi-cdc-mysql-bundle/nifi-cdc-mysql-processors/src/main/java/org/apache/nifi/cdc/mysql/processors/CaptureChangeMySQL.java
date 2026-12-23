@@ -52,6 +52,7 @@ import org.apache.nifi.cdc.mysql.event.BinlogEventListener;
 import org.apache.nifi.cdc.mysql.event.BinlogLifecycleListener;
 import org.apache.nifi.cdc.mysql.event.DataCaptureState;
 import org.apache.nifi.cdc.mysql.event.RawBinlogEvent;
+import org.apache.nifi.cdc.mysql.event.UnsignedColumnConverter;
 import org.apache.nifi.cdc.mysql.event.handler.BeginEventHandler;
 import org.apache.nifi.cdc.mysql.event.handler.CommitEventHandler;
 import org.apache.nifi.cdc.mysql.event.handler.DDLEventHandler;
@@ -457,6 +458,7 @@ public class CaptureChangeMySQL extends AbstractSessionFactoryProcessor {
     private final BlockingQueue<RawBinlogEvent> queue = new LinkedBlockingQueue<>(1000);
 
     private final Map<TableInfoCacheKey, TableInfo> tableInfoCache = new HashMap<>();
+    private final UnsignedColumnConverter unsignedColumnConverter = new UnsignedColumnConverter();
 
     private volatile ProcessSession currentSession;
     private DataCaptureState currentDataCaptureState = new DataCaptureState();
@@ -906,6 +908,7 @@ public class CaptureChangeMySQL extends AbstractSessionFactoryProcessor {
                             || (tableNamePattern != null && !tableNamePattern.matcher(data.getTable()).matches());
 
                     if (!skipTable) {
+                        unsignedColumnConverter.addTableMap(data);
                         TableInfoCacheKey key = new TableInfoCacheKey(this.getIdentifier(), data.getDatabase(), data.getTable(), data.getTableId());
                         binlogResourceInfo.setCurrentTable(tableInfoCache.get(key));
                         if (binlogResourceInfo.getCurrentTable() == null) {
@@ -943,6 +946,8 @@ public class CaptureChangeMySQL extends AbstractSessionFactoryProcessor {
                         }
                         // Whether we skip this event or not, it's still the beginning of a transaction
                         binlogResourceInfo.setInTransaction(true);
+                        // Table Map events are sent again in each transaction
+                        unsignedColumnConverter.clear();
 
                         // Update inTransaction value to state
                         updateState(session, dataCaptureState);
@@ -1049,6 +1054,8 @@ public class CaptureChangeMySQL extends AbstractSessionFactoryProcessor {
                         // No Table Map event was processed prior to this event, which should not happen, so throw an error
                         throw new RowEventException("No table information is available for this event, cannot process further.");
                     }
+
+                    unsignedColumnConverter.convertRows(event.getData());
 
                     if (eventType == WRITE_ROWS
                             || eventType == EXT_WRITE_ROWS
