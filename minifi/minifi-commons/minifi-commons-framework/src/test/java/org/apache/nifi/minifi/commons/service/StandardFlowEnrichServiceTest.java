@@ -25,6 +25,7 @@ import com.fasterxml.jackson.module.jakarta.xmlbind.JakartaXmlBindAnnotationIntr
 import org.apache.commons.lang3.StringUtils;
 import org.apache.nifi.controller.flow.VersionedDataflow;
 import org.apache.nifi.flow.Bundle;
+import org.apache.nifi.flow.ControllerServiceAPI;
 import org.apache.nifi.flow.VersionedConfigurableExtension;
 import org.apache.nifi.flow.VersionedControllerService;
 import org.apache.nifi.flow.VersionedProcessor;
@@ -55,6 +56,8 @@ import static org.mockito.Mockito.mockStatic;
 public class StandardFlowEnrichServiceTest {
 
     private static final Path DEFAULT_FLOW_JSON = Path.of("src/test/resources/default_flow.json");
+    private static final String STANDARD_SSL_CONTEXT_SERVICE = "org.apache.nifi.ssl.StandardSSLContextService";
+    private static final String SSL_CONTEXT_SERVICE_API = "org.apache.nifi.ssl.SSLContextService";
 
     @Test
     public void testFlowIsLeftIntactIfEnrichingIsNotNecessary() {
@@ -106,6 +109,8 @@ public class StandardFlowEnrichServiceTest {
         assertEquals(1, testFlow.getRootGroup().getControllerServices().size());
         VersionedControllerService sslControllerService = testFlow.getRootGroup().getControllerServices().iterator().next();
         assertEquals(PARENT_SSL_CONTEXT_SERVICE_NAME, sslControllerService.getName());
+        assertEquals(STANDARD_SSL_CONTEXT_SERVICE, sslControllerService.getType());
+        assertEquals(List.of(SSL_CONTEXT_SERVICE_API), sslControllerService.getControllerServiceApis().stream().map(ControllerServiceAPI::getType).toList());
         assertEquals(StringUtils.EMPTY, sslControllerService.getBundle().getVersion());
         Set<VersionedProcessor> processors = testFlow.getRootGroup().getProcessors();
         assertEquals(2, processors.size());
