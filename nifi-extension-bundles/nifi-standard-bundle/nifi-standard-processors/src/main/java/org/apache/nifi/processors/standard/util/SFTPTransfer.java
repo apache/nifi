@@ -16,6 +16,7 @@
  */
 package org.apache.nifi.processors.standard.util;
 
+import org.apache.commons.lang3.math.NumberUtils;
 import org.apache.nifi.components.DescribedValue;
 import org.apache.nifi.components.PropertyDescriptor;
 import org.apache.nifi.components.PropertyValue;
@@ -809,7 +810,11 @@ public class SFTPTransfer implements FileTransfer {
         if (attributesRequested.isConfigured()) {
             try {
                 final SftpClient.Attributes attributes = sftpClient.stat(remotePath);
-                attributesRequested.setAttributes(attributes);
+                final List<String> invalidProperties = attributesRequested.setAttributes(attributes);
+                for (final String property : invalidProperties) {
+                    logger.warn("{} must be a valid non-negative integer when using SFTP version 3", property);
+                }
+
                 sftpClient.setStat(remotePath, attributes);
             } catch (final IOException e) {
                 logger.warn("Failed to set attributes on Remote File [{}] for {}", remotePath, flowFile, e);
@@ -877,7 +882,7 @@ public class SFTPTransfer implements FileTransfer {
         return number;
     }
 
-    private static class AttributesRequested {
+    static class AttributesRequested {
         private boolean configured;
 
         private Integer permissions;
@@ -912,19 +917,45 @@ public class SFTPTransfer implements FileTransfer {
             return configured;
         }
 
-        void setAttributes(final SftpClient.Attributes attributes) {
+        List<String> setAttributes(final SftpClient.Attributes attributes) {
+            final List<String> invalidProperties = new ArrayList<>();
+
             if (permissions != null) {
                 attributes.setPermissions(permissions);
             }
             if (modifyTime != null) {
                 attributes.setModifyTime(modifyTime);
             }
-            if (StringUtils.isNotBlank(owner)) {
-                attributes.setOwner(owner);
+
+            final boolean ownerNotBlank = StringUtils.isNotBlank(owner);
+            final boolean groupNotBlank = StringUtils.isNotBlank(group);
+
+            if (attributes.getOwner() == null && attributes.getGroup() == null) {
+                if (ownerNotBlank && groupNotBlank) {
+                    final int userId = NumberUtils.toInt(owner, -1);
+                    final int groupId = NumberUtils.toInt(group, -1);
+
+                    if (userId >= 0 && groupId >= 0) {
+                        attributes.owner(userId, groupId);
+                    } else {
+                        if (userId < 0) {
+                            invalidProperties.add(REMOTE_OWNER.getName());
+                        }
+                        if (groupId < 0) {
+                            invalidProperties.add(REMOTE_GROUP.getName());
+                        }
+                    }
+                }
+            } else {
+                if (ownerNotBlank) {
+                    attributes.setOwner(owner);
+                }
+                if (groupNotBlank) {
+                    attributes.setGroup(group);
+                }
             }
-            if (StringUtils.isNotBlank(group)) {
-                attributes.setGroup(group);
-            }
+
+            return invalidProperties;
         }
     }
 }
