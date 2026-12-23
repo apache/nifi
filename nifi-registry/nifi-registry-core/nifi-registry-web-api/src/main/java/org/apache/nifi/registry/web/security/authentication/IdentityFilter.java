@@ -93,7 +93,10 @@ public class IdentityFilter extends GenericFilterBean {
                 final Authentication authenticated = authenticationManager.authenticate(authenticationRequestToken);
                 if (authenticated != null && authenticated.isAuthenticated()) {
                     SecurityContextHolder.getContext().setAuthentication(authenticated);
-                    logger.debug("Authentication successful for {}", authenticated.getName());
+                    logger.info("Authentication successful for [{}] using {} from {}",
+                            authenticated.getName(),
+                            identityProvider.getClass().getSimpleName(),
+                            servletRequest.getRemoteAddr());
                 }
             } else {
                 logger.debug("""
