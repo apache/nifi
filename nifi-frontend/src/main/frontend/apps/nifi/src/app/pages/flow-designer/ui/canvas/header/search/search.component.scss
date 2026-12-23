@@ -38,9 +38,9 @@
     }
 }
 
-// ::ng-deep is required: .search-results may be rendered in a CDK overlay portal,
-// outside the component's DOM subtree, and will not carry [_ngcontent-xxx].
-:host ::ng-deep .search-results {
+// The panel retains its template's _ngcontent attribute in the CDK overlay,
+// so component styles can match it without a host ancestor.
+.search-results {
     margin-top: 4px;
     padding: 4px 6px;
     box-shadow: var(--mat-sys-level4);
