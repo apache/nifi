@@ -25,6 +25,7 @@ import org.apache.nifi.web.api.entity.FlowRegistryClientEntity;
 import org.apache.nifi.web.api.entity.MigrationPayloadEntity;
 import org.apache.nifi.web.api.entity.MigrationRequestEntity;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 import java.io.File;
 import java.io.IOException;
@@ -80,6 +81,7 @@ public class ClusteredConnectorVersionedFlowMigrationIT extends AbstractConnecto
     }
 
     @Test
+    @Timeout(240)
     public void testAsymmetricPerNodeMigrationFailureSurfacesInMergedResponse() throws Exception {
         final File outputFile = new File("target/migration/asymmetric-failure-output.txt");
         deleteFile(outputFile);
