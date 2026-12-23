@@ -926,7 +926,11 @@ public class MergeContent extends BinFiles {
     }
 
     private String getPath(final FlowFile flowFile) {
-        Path path = Paths.get(flowFile.getAttribute(CoreAttributes.PATH.key()));
+        final String pathAttribute = flowFile.getAttribute(CoreAttributes.PATH.key());
+        if (pathAttribute == null || pathAttribute.isEmpty()) {
+            return "";
+        }
+        Path path = Paths.get(pathAttribute);
         if (path.getNameCount() == 0) {
             return "";
         }

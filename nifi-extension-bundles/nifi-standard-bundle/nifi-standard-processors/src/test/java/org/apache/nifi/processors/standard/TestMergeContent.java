@@ -808,6 +808,29 @@ public class TestMergeContent {
     }
 
     @Test
+    public void testTarKeepPathWithoutPathAttribute() throws IOException {
+        runner.setProperty(MergeContent.MAX_BIN_AGE, "1 sec");
+        runner.setProperty(MergeContent.MERGE_FORMAT, MergeContent.MergeFormat.TAR);
+        runner.setProperty(MergeContent.KEEP_PATH, "true");
+
+        final Map<String, String> attributes = new HashMap<>();
+        attributes.put(CoreAttributes.FILENAME.key(), "file.txt");
+        attributes.put(CoreAttributes.PATH.key(), null);
+        runner.enqueue("Hello".getBytes(StandardCharsets.UTF_8), attributes);
+        runner.run(2);
+
+        runner.assertTransferCount(MergeContent.REL_MERGED, 1);
+        runner.assertTransferCount(MergeContent.REL_FAILURE, 0);
+
+        final MockFlowFile bundle = runner.getFlowFilesForRelationship(MergeContent.REL_MERGED).getFirst();
+        try (final InputStream rawIn = new ByteArrayInputStream(runner.getContentAsByteArray(bundle)); final TarArchiveInputStream in = new TarArchiveInputStream(rawIn)) {
+            final ArchiveEntry entry = in.getNextEntry();
+            assertNotNull(entry);
+            assertEquals("file.txt", entry.getName());
+        }
+    }
+
+    @Test
     public void testFlowFileStream() throws IOException {
         runner.setProperty(MergeContent.MAX_BIN_AGE, "1 sec");
         runner.setProperty(MergeContent.MIN_ENTRIES, "2");
