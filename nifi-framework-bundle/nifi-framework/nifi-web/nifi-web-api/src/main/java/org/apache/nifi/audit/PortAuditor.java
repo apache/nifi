@@ -163,8 +163,18 @@ public class PortAuditor extends NiFiAuditor {
             // determine the new executing state
             final ScheduledState updatedScheduledState = updatedPort.getScheduledState();
 
+            // a run once request may complete before this point, so rely on the requested state rather than the current state
+            final boolean runOnceRequested = ScheduledState.STOPPED.equals(scheduledState) && ScheduledState.RUN_ONCE.name().equals(portDTO.getState());
+
             // determine if the running state has changed
-            if (scheduledState != updatedScheduledState) {
+            if (runOnceRequested) {
+                final FlowChangeAction portAction = createFlowChangeAction();
+                portAction.setSourceId(updatedPort.getIdentifier());
+                portAction.setSourceName(updatedPort.getName());
+                portAction.setSourceType(componentType);
+                portAction.setOperation(Operation.RunOnce);
+                actions.add(portAction);
+            } else if (scheduledState != updatedScheduledState) {
                 // create a processor action
                 FlowChangeAction processorAction = createFlowChangeAction();
                 processorAction.setSourceId(updatedPort.getIdentifier());

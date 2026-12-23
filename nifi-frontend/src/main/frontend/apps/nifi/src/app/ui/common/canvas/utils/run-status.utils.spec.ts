@@ -43,6 +43,24 @@ function processor(runStatus: string, activeThreadCount = 0, canWrite = true): S
     } as SelectionTarget;
 }
 
+function port(
+    componentType: ComponentType.InputPort | ComponentType.OutputPort,
+    runStatus: string,
+    allowRemoteAccess = false
+): SelectionTarget {
+    return {
+        entity: {
+            id: 'port-1',
+            permissions: { canRead: true, canWrite: true },
+            revision: { version: 1 },
+            status: { aggregateSnapshot: { runStatus, activeThreadCount: 0 } },
+            allowRemoteAccess,
+            component: {}
+        },
+        ui: { componentType }
+    } as SelectionTarget;
+}
+
 function processGroup(canRead: boolean): SelectionTarget {
     return {
         entity: {
@@ -74,6 +92,20 @@ describe('run status utilities', () => {
         expect(areAnyRunnable(selection)).toBe(true);
         expect(areAllDisableable(selection)).toBe(true);
         expect(canRunOnce(selection)).toBe(true);
+    });
+
+    it('allows a stopped local input or output port to run once', () => {
+        expect(canRunOnce([port(ComponentType.InputPort, 'Stopped')])).toBe(true);
+        expect(canRunOnce([port(ComponentType.OutputPort, 'Stopped')])).toBe(true);
+    });
+
+    it('does not allow a running, disabled, or remotely accessible port to run once', () => {
+        expect(canRunOnce([port(ComponentType.InputPort, 'Running')])).toBe(false);
+        expect(canRunOnce([port(ComponentType.OutputPort, 'Disabled')])).toBe(false);
+        expect(canRunOnce([port(ComponentType.InputPort, 'Stopped', true)])).toBe(false);
+        expect(canRunOnce([port(ComponentType.InputPort, 'Stopped'), port(ComponentType.OutputPort, 'Stopped')])).toBe(
+            false
+        );
     });
 
     it('allows an operable running processor to stop', () => {

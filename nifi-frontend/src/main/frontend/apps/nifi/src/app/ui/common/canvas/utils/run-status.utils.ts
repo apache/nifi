@@ -20,7 +20,7 @@ import {
     remoteProcessGroupSupportsModification,
     runnableSupportsModification
 } from '../../utils/component-state.utils';
-import { isProcessorTarget, SelectionTarget } from './selection.utils';
+import { isProcessorTarget, PortSelectionTarget, SelectionTarget } from './selection.utils';
 
 type RunStatusEntity = SelectionTarget['entity'];
 
@@ -191,10 +191,24 @@ export function areAllDisableable(components: SelectionTarget[]): boolean {
 }
 
 export function canRunOnce(components: SelectionTarget[]): boolean {
-    if (components.length !== 1 || components[0].ui.componentType !== ComponentType.Processor) {
+    if (components.length !== 1) {
         return false;
     }
-    return isEntityRunnable(components[0].entity, ComponentType.Processor);
+
+    const component = components[0];
+    switch (component.ui.componentType) {
+        case ComponentType.Processor:
+            return isEntityRunnable(component.entity, ComponentType.Processor);
+        case ComponentType.InputPort:
+        case ComponentType.OutputPort:
+            // ports that allow remote access are driven by site-to-site and cannot be run once
+            return (
+                !(component.entity as PortSelectionTarget['entity']).allowRemoteAccess &&
+                isEntityRunnable(component.entity, component.ui.componentType)
+            );
+        default:
+            return false;
+    }
 }
 
 export function canTerminate(components: SelectionTarget[]): boolean {
