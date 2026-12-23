@@ -16,7 +16,10 @@
  */
 package org.apache.nifi.tests.system.connectors;
 
+import org.apache.nifi.cluster.coordination.node.ClusterRoles;
 import org.apache.nifi.tests.system.NiFiInstanceFactory;
+import org.apache.nifi.toolkit.client.NiFiClientException;
+import org.apache.nifi.web.api.dto.NodeEventDTO;
 import org.apache.nifi.web.api.entity.ConnectorEntity;
 import org.apache.nifi.web.api.entity.FlowRegistryClientEntity;
 import org.apache.nifi.web.api.entity.MigrationPayloadEntity;
@@ -24,7 +27,11 @@ import org.apache.nifi.web.api.entity.MigrationRequestEntity;
 import org.junit.jupiter.api.Test;
 
 import java.io.File;
+import java.io.IOException;
+import java.util.Date;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -36,6 +43,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * failure in the merged cluster response.
  */
 public class ClusteredConnectorVersionedFlowMigrationIT extends AbstractConnectorVersionedFlowMigrationIT {
+    private static final String RECONNECT_REQUEST_EVENT = "Requesting that node connect to cluster";
+
     @Override
     public NiFiInstanceFactory getInstanceFactory() {
         return createTwoNodeInstanceFactory();
@@ -84,6 +93,7 @@ public class ClusteredConnectorVersionedFlowMigrationIT extends AbstractConnecto
         // the cluster would mistakenly see success.
         final ConnectorEntity connector = getClientUtil().createConnector("AsymmetricFailureMigrationConnector");
         final String connectorId = connector.getId();
+        final Set<Date> previousReconnectRequestTimes = getNodeOneReconnectRequestTimes();
 
         final MigrationRequestEntity requestEntity = getClientUtil().startMigrationFromLocalSource(connectorId, sourceFixture.processGroup().getId());
         final MigrationRequestEntity completedRequest = getClientUtil().waitForMigrationFailure(connectorId, requestEntity.getRequest().getRequestId());
@@ -92,9 +102,23 @@ public class ClusteredConnectorVersionedFlowMigrationIT extends AbstractConnecto
         assertNotNull(failureReason);
         assertTrue(failureReason.contains("node 2"), failureReason);
 
-        // Node 1 committed the migration while node 2 failed, so their revision-update counts diverge and the
-        // coordinator will force the divergent node to reconnect on a subsequent heartbeat. Wait for that reconnect
-        // to occur and complete so it does not race this test's teardown or the next test's flow-mutating requests.
+        // Node 1 committed the migration while node 2 failed, so node 1 now reports a larger Revision Update Count than node 2.
+        // The Cluster Coordinator requests a reconnect only for a node that is ahead of it, and only after that node has been ahead
+        // at two consecutive heartbeat checks, which can take longer than the stability window. So when node 2 is the Cluster Coordinator,
+        // wait for the reconnect of node 1 to be requested and to complete so that it does not race this test's teardown or the next test's
+        // flow-mutating requests.
+        if (getNodeDtoByNodeIndex(2).getRoles().contains(ClusterRoles.CLUSTER_COORDINATOR)) {
+            waitFor(() -> !previousReconnectRequestTimes.containsAll(getNodeOneReconnectRequestTimes()), 500L, "reconnect of node 1 to be requested");
+            waitForAllNodesConnected();
+        }
+
         waitForClusterToStabilizeAfterMigration();
+    }
+
+    private Set<Date> getNodeOneReconnectRequestTimes() throws NiFiClientException, IOException {
+        return getNodeDtoByNodeIndex(1).getEvents().stream()
+            .filter(event -> event.getMessage().startsWith(RECONNECT_REQUEST_EVENT))
+            .map(NodeEventDTO::getTimestamp)
+            .collect(Collectors.toSet());
     }
 }
