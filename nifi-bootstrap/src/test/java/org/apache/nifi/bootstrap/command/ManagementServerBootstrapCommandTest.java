@@ -18,6 +18,7 @@ package org.apache.nifi.bootstrap.command;
 
 import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
+import org.apache.nifi.bootstrap.command.io.HttpRequestMethod;
 import org.apache.nifi.bootstrap.command.io.LoggerResponseStreamHandler;
 import org.apache.nifi.bootstrap.command.io.ResponseStreamHandler;
 import org.apache.nifi.bootstrap.command.process.ProcessHandleProvider;
@@ -38,6 +39,7 @@ import java.net.HttpURLConnection;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.when;
@@ -121,6 +123,12 @@ class ManagementServerBootstrapCommandTest {
         final CommandStatus commandStatus = command.getCommandStatus();
         assertEquals(CommandStatus.COMMUNICATION_FAILED, commandStatus);
         assertEquals(RESPONSE_STATUS, outputStream.toString());
+
+        // A refused Decommission request is reported as FAILED to distinguish it from a communication failure
+        final ManagementServerBootstrapCommand decommissionCommand = new ManagementServerBootstrapCommand(processHandleProvider, HttpRequestMethod.DELETE, ManagementServerPath.HEALTH_CLUSTER,
+                null, HttpURLConnection.HTTP_ACCEPTED, Set.of(HttpURLConnection.HTTP_UNAVAILABLE), responseStreamHandler);
+        decommissionCommand.run();
+        assertEquals(CommandStatus.FAILED, decommissionCommand.getCommandStatus());
 
         httpServer.stop(STOP_DELAY);
     }

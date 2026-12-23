@@ -36,6 +36,7 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Sequence of Bootstrap Commands
@@ -62,6 +63,8 @@ class ManagementServerBootstrapCommand implements BootstrapCommand {
 
     private final int successStatusCode;
 
+    private final Set<Integer> failedStatusCodes;
+
     private final ResponseStreamHandler responseStreamHandler;
 
     private CommandStatus commandStatus = CommandStatus.ERROR;
@@ -82,11 +85,29 @@ class ManagementServerBootstrapCommand implements BootstrapCommand {
             final int successStatusCode,
             final ResponseStreamHandler responseStreamHandler
     ) {
+        this(processHandleProvider, httpRequestMethod, managementServerPath, managementServerQuery, successStatusCode, Set.of(), responseStreamHandler);
+    }
+
+    /**
+     * Management Server Bootstrap Command with HTTP status codes indicating that the server handled and refused the request
+     *
+     * @param failedStatusCodes HTTP status codes reported as FAILED instead of COMMUNICATION_FAILED
+     */
+    ManagementServerBootstrapCommand(
+            final ProcessHandleProvider processHandleProvider,
+            final HttpRequestMethod httpRequestMethod,
+            final ManagementServerPath managementServerPath,
+            final String managementServerQuery,
+            final int successStatusCode,
+            final Set<Integer> failedStatusCodes,
+            final ResponseStreamHandler responseStreamHandler
+    ) {
         this.processHandleProvider = Objects.requireNonNull(processHandleProvider);
         this.httpRequestMethod = Objects.requireNonNull(httpRequestMethod);
         this.managementServerPath = Objects.requireNonNull(managementServerPath);
         this.managementServerQuery = managementServerQuery;
         this.successStatusCode = successStatusCode;
+        this.failedStatusCodes = Objects.requireNonNull(failedStatusCodes);
         this.responseStreamHandler = Objects.requireNonNull(responseStreamHandler);
     }
 
@@ -140,7 +161,7 @@ class ManagementServerBootstrapCommand implements BootstrapCommand {
             getCommandLogger().info("Application Process [{}] Command Status [{}] HTTP {}", pid, commandStatus, statusCode);
             responseStreamHandler.onResponseStream(responseStream);
         } else {
-            commandStatus = CommandStatus.COMMUNICATION_FAILED;
+            commandStatus = failedStatusCodes.contains(statusCode) ? CommandStatus.FAILED : CommandStatus.COMMUNICATION_FAILED;
             getCommandLogger().warn("Application Process [{}] Command Status [{}] HTTP {}", pid, commandStatus, statusCode);
             responseStreamHandler.onResponseStream(responseStream);
         }

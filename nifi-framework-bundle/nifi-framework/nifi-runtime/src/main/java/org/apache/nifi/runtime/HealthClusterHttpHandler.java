@@ -29,7 +29,9 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.EnumSet;
 import java.util.Objects;
+import java.util.Set;
 
 import static java.net.HttpURLConnection.HTTP_ACCEPTED;
 import static java.net.HttpURLConnection.HTTP_BAD_METHOD;
@@ -60,6 +62,8 @@ class HealthClusterHttpHandler implements HttpHandler {
 
     private static final DecommissionStatus COMPLETED = new DecommissionStatus(DecommissionState.COMPLETED, null);
 
+    private static final Set<ConnectionState> DECOMMISSION_START_STATES = EnumSet.of(ConnectionState.CONNECTED, ConnectionState.DISCONNECTED, ConnectionState.OFFLOADED);
+
     private final NiFiServer server;
 
     private volatile DecommissionStatus decommissionStatus;
@@ -84,27 +88,54 @@ class HealthClusterHttpHandler implements HttpHandler {
                 exchange.sendResponseHeaders(responseCode, response.length);
                 responseBody.write(response);
             } else if (DELETE_METHOD.contentEquals(requestMethod)) {
-                startDecommission();
+                final ConnectionState connectionState = getConnectionState();
+                final String rejectionReason = startDecommission(connectionState);
 
                 exchange.getResponseHeaders().set(CONTENT_TYPE_HEADER, TEXT_PLAIN);
-                final String status = getStatus(ConnectionState.OFFLOADING);
-                final byte[] response = status.getBytes(StandardCharsets.UTF_8);
-                exchange.sendResponseHeaders(HTTP_ACCEPTED, response.length);
-                responseBody.write(response);
+                if (rejectionReason == null) {
+                    final byte[] response = getStatus(connectionState).getBytes(StandardCharsets.UTF_8);
+                    exchange.sendResponseHeaders(HTTP_ACCEPTED, response.length);
+                    responseBody.write(response);
+                } else {
+                    logger.info("Decommission request rejected: {}", rejectionReason);
+                    final byte[] response = (rejectionReason + "\n").getBytes(StandardCharsets.UTF_8);
+                    exchange.sendResponseHeaders(HTTP_UNAVAILABLE, response.length);
+                    responseBody.write(response);
+                }
             } else {
                 exchange.sendResponseHeaders(HTTP_BAD_METHOD, NO_RESPONSE_BODY);
             }
         }
     }
 
-    private synchronized void startDecommission() {
+    /**
+     * Start a Decommission when the Node is able to decommission without changing the current Decommission Status otherwise
+     *
+     * @param connectionState Current Connection State of the Node
+     * @return Reason the request was rejected or null when the Decommission was started or is already in progress
+     */
+    private synchronized String startDecommission(final ConnectionState connectionState) {
         final DecommissionStatus currentDecommissionStatus = decommissionStatus;
         if (currentDecommissionStatus != null && currentDecommissionStatus.state() == DecommissionState.IN_PROGRESS) {
             logger.info("Decommission requested but a Decommission is already in progress");
-            return;
+            return null;
         }
 
         final DecommissionTask decommissionTask = server.getDecommissionTask();
+        if (decommissionTask == null) {
+            return "Decommission is not available";
+        }
+
+        if (!DECOMMISSION_START_STATES.contains(connectionState)) {
+            return "Decommission cannot start while the Cluster Status is " + connectionState;
+        }
+
+        try {
+            decommissionTask.verifyCanDecommission();
+        } catch (final IllegalStateException e) {
+            return getFailureMessage(e);
+        }
+
         decommissionStatus = IN_PROGRESS;
         Thread.ofVirtual().name(DecommissionTask.class.getSimpleName()).start(() -> {
             try {
@@ -118,6 +149,8 @@ class HealthClusterHttpHandler implements HttpHandler {
                 decommissionStatus = DecommissionStatus.failed(e);
             }
         });
+
+        return null;
     }
 
     private String getStatus(final ConnectionState connectionState) {
@@ -156,6 +189,11 @@ class HealthClusterHttpHandler implements HttpHandler {
         return connectionState;
     }
 
+    private static String getFailureMessage(final Throwable throwable) {
+        final String message = throwable.getMessage();
+        return message == null ? throwable.getClass().getSimpleName() : message.replaceAll("\\R", " ");
+    }
+
     private enum DecommissionState {
         IN_PROGRESS,
         COMPLETED,
@@ -165,9 +203,7 @@ class HealthClusterHttpHandler implements HttpHandler {
     private record DecommissionStatus(DecommissionState state, String failureMessage) {
 
         private static DecommissionStatus failed(final Throwable throwable) {
-            final String message = throwable.getMessage();
-            final String failureMessage = message == null ? throwable.getClass().getSimpleName() : message.replaceAll("\\R", " ");
-            return new DecommissionStatus(DecommissionState.FAILED, failureMessage);
+            return new DecommissionStatus(DecommissionState.FAILED, getFailureMessage(throwable));
         }
 
         @Override

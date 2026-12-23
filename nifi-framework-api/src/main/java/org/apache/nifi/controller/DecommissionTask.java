@@ -18,5 +18,14 @@
 package org.apache.nifi.controller;
 
 public interface DecommissionTask {
+
+    /**
+     * Verify that the preconditions for starting a decommission are currently satisfied without changing any state.
+     *
+     * @throws IllegalStateException if the decommission cannot be started, with a message describing the reason
+     */
+    default void verifyCanDecommission() {
+    }
+
     void decommission() throws InterruptedException;
 }
