@@ -52,7 +52,11 @@ export class ConnectionClusterTable extends ComponentClusterTable<NodeConnection
     }
 
     formatThreshold(connection: NodeConnectionStatusSnapshot): string {
-        return `${connection.statusSnapshot.percentUseCount}% | ${connection.statusSnapshot.percentUseBytes}%`;
+        const count =
+            connection.statusSnapshot.percentUseCount != null ? `${connection.statusSnapshot.percentUseCount}%` : '-';
+        const bytes =
+            connection.statusSnapshot.percentUseBytes != null ? `${connection.statusSnapshot.percentUseBytes}%` : '-';
+        return `${count} | ${bytes}`;
     }
 
     override sortEntities(data: NodeConnectionStatusSnapshot[], sort: Sort): NodeConnectionStatusSnapshot[] {
@@ -84,9 +88,17 @@ export class ConnectionClusterTable extends ComponentClusterTable<NodeConnection
                     }
                 case 'threshold':
                     if (this.multiSort.sortValueIndex === 0) {
-                        return this.compare(a.statusSnapshot.percentUseCount, b.statusSnapshot.percentUseCount, isAsc);
+                        return this.compare(
+                            a.statusSnapshot.percentUseCount ?? -1,
+                            b.statusSnapshot.percentUseCount ?? -1,
+                            isAsc
+                        );
                     } else {
-                        return this.compare(a.statusSnapshot.percentUseBytes, b.statusSnapshot.percentUseBytes, isAsc);
+                        return this.compare(
+                            a.statusSnapshot.percentUseBytes ?? -1,
+                            b.statusSnapshot.percentUseBytes ?? -1,
+                            isAsc
+                        );
                     }
                 default:
                     return 0;

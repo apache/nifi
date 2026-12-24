@@ -134,7 +134,15 @@ export class ConnectionStatusTable extends ComponentStatusTable<ConnectionStatus
     }
 
     formatThreshold(connection: ConnectionStatusSnapshotEntity): string {
-        return `${connection.connectionStatusSnapshot.percentUseCount}% | ${connection.connectionStatusSnapshot.percentUseBytes}%`;
+        const count =
+            connection.connectionStatusSnapshot.percentUseCount != null
+                ? `${connection.connectionStatusSnapshot.percentUseCount}%`
+                : '-';
+        const bytes =
+            connection.connectionStatusSnapshot.percentUseBytes != null
+                ? `${connection.connectionStatusSnapshot.percentUseBytes}%`
+                : '-';
+        return `${count} | ${bytes}`;
     }
 
     formatLoadBalanceStatus(connection: ConnectionStatusSnapshotEntity): string {
@@ -231,13 +239,13 @@ export class ConnectionStatusTable extends ComponentStatusTable<ConnectionStatus
                 case 'threshold':
                     if (this.multiSort.sortValueIndex === 0) {
                         retVal = this.nifiCommon.compareNumber(
-                            a.connectionStatusSnapshot.percentUseCount,
-                            b.connectionStatusSnapshot.percentUseCount
+                            a.connectionStatusSnapshot.percentUseCount ?? -1,
+                            b.connectionStatusSnapshot.percentUseCount ?? -1
                         );
                     } else {
                         retVal = this.nifiCommon.compareNumber(
-                            a.connectionStatusSnapshot.percentUseBytes,
-                            b.connectionStatusSnapshot.percentUseBytes
+                            a.connectionStatusSnapshot.percentUseBytes ?? -1,
+                            b.connectionStatusSnapshot.percentUseBytes ?? -1
                         );
                     }
                     break;
