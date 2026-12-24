@@ -252,6 +252,24 @@ public class JerseyFlowClient extends AbstractJerseyClient implements FlowClient
     }
 
     @Override
+    public ControllerServicesEntity getControllerServices(final String groupId, final boolean includeAncestorGroups, final boolean includeDescendantGroups)
+            throws NiFiClientException, IOException {
+        if (StringUtils.isBlank(groupId)) {
+            throw new IllegalArgumentException("Group Id cannot be null or blank");
+        }
+
+        return executeAction("Error retrieving controller services", () -> {
+            final WebTarget target = flowTarget
+                    .path("process-groups/{id}/controller-services")
+                    .resolveTemplate("id", groupId)
+                    .queryParam("includeAncestorGroups", includeAncestorGroups)
+                    .queryParam("includeDescendantGroups", includeDescendantGroups);
+
+            return getRequestBuilder(target).get(ControllerServicesEntity.class);
+        });
+    }
+
+    @Override
     public ActivateControllerServicesEntity activateControllerServices(final ActivateControllerServicesEntity activateControllerServicesEntity)
             throws NiFiClientException, IOException {
 

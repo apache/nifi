@@ -128,6 +128,16 @@ public interface FlowClient {
     ControllerServicesEntity getControllerServices(String groupId) throws NiFiClientException, IOException;
 
     /**
+     * Retrieves the controller services for the given group, with options to include the controller services of ancestor and descendant groups.
+     *
+     * @param groupId the process group id
+     * @param includeAncestorGroups whether to include the controller services of ancestor process groups
+     * @param includeDescendantGroups whether to include the controller services of descendant process groups
+     * @return the controller services entity
+     */
+    ControllerServicesEntity getControllerServices(String groupId, boolean includeAncestorGroups, boolean includeDescendantGroups) throws NiFiClientException, IOException;
+
+    /**
      * Enable or disable controller services in the given process group.
      *
      * @param activateControllerServicesEntity the entity indicating the process
