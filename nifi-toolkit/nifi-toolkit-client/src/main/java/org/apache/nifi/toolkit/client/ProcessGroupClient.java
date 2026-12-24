@@ -29,6 +29,7 @@ import org.apache.nifi.web.api.entity.ProcessGroupDrainRequestEntity;
 import org.apache.nifi.web.api.entity.ProcessGroupEntity;
 import org.apache.nifi.web.api.entity.ProcessGroupImportEntity;
 import org.apache.nifi.web.api.entity.ProcessGroupReplaceRequestEntity;
+import org.apache.nifi.web.api.entity.ProcessorsEntity;
 
 import java.io.File;
 import java.io.IOException;
@@ -45,6 +46,15 @@ public interface ProcessGroupClient {
             throws NiFiClientException, IOException;
 
     ProcessGroupEntity getProcessGroup(String processGroupId) throws NiFiClientException, IOException;
+
+    /**
+     * Retrieves the processors in the given process group, with an option to include the processors of descendant groups.
+     *
+     * @param processGroupId the process group id
+     * @param includeDescendantGroups whether to include the processors of descendant process groups
+     * @return the processors entity
+     */
+    ProcessorsEntity getProcessors(String processGroupId, boolean includeDescendantGroups) throws NiFiClientException, IOException;
 
     ProcessGroupEntity updateProcessGroup(ProcessGroupEntity entity) throws NiFiClientException, IOException;
 

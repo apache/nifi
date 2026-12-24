@@ -37,6 +37,7 @@ import org.apache.nifi.web.api.entity.ProcessGroupDrainRequestEntity;
 import org.apache.nifi.web.api.entity.ProcessGroupEntity;
 import org.apache.nifi.web.api.entity.ProcessGroupImportEntity;
 import org.apache.nifi.web.api.entity.ProcessGroupReplaceRequestEntity;
+import org.apache.nifi.web.api.entity.ProcessorsEntity;
 import org.glassfish.jersey.media.multipart.FormDataMultiPart;
 import org.glassfish.jersey.media.multipart.file.FileDataBodyPart;
 
@@ -105,6 +106,22 @@ public class JerseyProcessGroupClient extends AbstractJerseyClient implements Pr
                     .resolveTemplate("id", processGroupId);
 
             return getRequestBuilder(target).get(ProcessGroupEntity.class);
+        });
+    }
+
+    @Override
+    public ProcessorsEntity getProcessors(final String processGroupId, final boolean includeDescendantGroups) throws NiFiClientException, IOException {
+        if (StringUtils.isBlank(processGroupId)) {
+            throw new IllegalArgumentException("Process group id cannot be null or blank");
+        }
+
+        return executeAction("Error getting processors", () -> {
+            final WebTarget target = processGroupsTarget
+                    .path("{id}/processors")
+                    .resolveTemplate("id", processGroupId)
+                    .queryParam("includeDescendantGroups", includeDescendantGroups);
+
+            return getRequestBuilder(target).get(ProcessorsEntity.class);
         });
     }
 
