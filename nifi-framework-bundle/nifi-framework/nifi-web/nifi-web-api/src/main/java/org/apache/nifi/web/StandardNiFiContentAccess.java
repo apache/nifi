@@ -38,6 +38,7 @@ import java.net.URISyntaxException;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -152,7 +153,7 @@ public class StandardNiFiContentAccess implements ContentAccess {
             if (provenanceMatcher.matches()) {
                 try {
                     final Long eventId = Long.parseLong(provenanceMatcher.group(1));
-                    final ContentDirection direction = ContentDirection.valueOf(provenanceMatcher.group(2).toUpperCase());
+                    final ContentDirection direction = ContentDirection.valueOf(provenanceMatcher.group(2).toUpperCase(Locale.ROOT));
 
                     return getProvenanceEventContent(eventId, dataUri, direction);
                 } catch (final IllegalArgumentException iae) {
