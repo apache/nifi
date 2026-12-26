@@ -90,7 +90,7 @@ import static org.apache.nifi.services.smb.SmbListableEntity.SIZE;
 @PrimaryNodeOnly
 @TriggerSerially
 @Tags({"samba, smb, cifs, files", "list"})
-@SeeAlso({PutSmbFile.class, GetSmbFile.class, FetchSmb.class})
+@SeeAlso({PutSmbFile.class, GetSmbFile.class, FetchSmb.class, DeleteSmb.class})
 @CapabilityDescription("Lists concrete files shared via SMB protocol. " +
         "Each listed file may result in one FlowFile, the metadata being written as FlowFile attributes. " +
         "Or - in case the 'Record Writer' property is set - the entire result is written as records to a single FlowFile. "

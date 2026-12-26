@@ -48,7 +48,7 @@ import static org.apache.nifi.processor.util.StandardValidators.ATTRIBUTE_EXPRES
 @InputRequirement(InputRequirement.Requirement.INPUT_REQUIRED)
 @Tags({"samba", "smb", "cifs", "files", "fetch"})
 @CapabilityDescription("Fetches files from a SMB Share. Designed to be used in tandem with ListSmb.")
-@SeeAlso({ListSmb.class, PutSmbFile.class, GetSmbFile.class})
+@SeeAlso({ListSmb.class, PutSmbFile.class, GetSmbFile.class, DeleteSmb.class})
 @WritesAttributes({
         @WritesAttribute(attribute = FetchSmb.ERROR_CODE_ATTRIBUTE, description = "The error code returned by SMB when the fetch of a file fails."),
         @WritesAttribute(attribute = FetchSmb.ERROR_MESSAGE_ATTRIBUTE, description = "The error message returned by SMB when the fetch of a file fails.")
