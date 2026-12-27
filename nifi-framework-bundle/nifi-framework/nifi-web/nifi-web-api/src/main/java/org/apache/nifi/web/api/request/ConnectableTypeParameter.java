@@ -16,6 +16,8 @@
  */
 package org.apache.nifi.web.api.request;
 
+import java.util.Locale;
+
 import org.apache.nifi.connectable.ConnectableType;
 
 /**
@@ -29,7 +31,7 @@ public class ConnectableTypeParameter {
 
     public ConnectableTypeParameter(String rawConnectionType) {
         try {
-            type = ConnectableType.valueOf(rawConnectionType.toUpperCase());
+            type = ConnectableType.valueOf(rawConnectionType.toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException pe) {
             throw new IllegalArgumentException(String.format(INVALID_CONNECTABLE_TYPE_MESSAGE, rawConnectionType));
         }
