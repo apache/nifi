@@ -30,6 +30,7 @@ import org.apache.nifi.controller.ProcessScheduler;
 import org.apache.nifi.controller.ProcessorNode;
 import org.apache.nifi.controller.StandardProcessorNode;
 import org.apache.nifi.controller.metrics.ComponentMetricReporter;
+import org.apache.nifi.controller.metrics.ConnectionStatusEvent;
 import org.apache.nifi.controller.metrics.ProcessSessionEvent;
 import org.apache.nifi.controller.queue.FlowFileQueue;
 import org.apache.nifi.controller.queue.PollStrategy;
@@ -3292,6 +3293,32 @@ public class StandardProcessSessionIT {
         assertEquals(originalClaim, updateRecord.getOriginalClaim());
         assertEquals(0, contentRepo.getClaimantCount(originalClaim));
         assertEquals(1, contentRepo.getClaimantCount(updateRecord.getCurrentClaim()));
+    }
+
+    @Test
+    public void testConnectionStatusEventQueuedCountAfterAcknowledge() {
+        when(componentMetricReporter.isRecordConnectionStatusEventEnabled()).thenReturn(true);
+
+        final Connection connection = connectable.getIncomingConnections().getFirst();
+        when(connection.getSource().getIdentifier()).thenReturn("source");
+        when(connection.getSource().getName()).thenReturn("source");
+
+        flowFileQueue.put(new StandardFlowFileRecord.Builder()
+            .id(1000L)
+            .addAttribute("uuid", "12345678-1234-1234-1234-123456789012")
+            .entryDate(System.currentTimeMillis())
+            .size(10L)
+            .build());
+
+        final FlowFile flowFile = session.get();
+        assertNotNull(flowFile);
+        session.remove(flowFile);
+        session.commit();
+
+        final ArgumentCaptor<ConnectionStatusEvent> eventCaptor = ArgumentCaptor.forClass(ConnectionStatusEvent.class);
+        verify(componentMetricReporter).recordConnectionStatusEvent(eventCaptor.capture());
+        assertEquals(0, eventCaptor.getValue().getQueuedCount());
+        assertEquals(0L, eventCaptor.getValue().getQueuedBytes());
     }
 
     public void configureRetry(final Connectable connectable, final int retryCount, final BackoffMechanism backoffMechanism,
