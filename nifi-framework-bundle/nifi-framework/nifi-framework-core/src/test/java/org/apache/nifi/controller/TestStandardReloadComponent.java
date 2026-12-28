@@ -16,10 +16,12 @@
  */
 package org.apache.nifi.controller;
 
+import org.apache.commons.lang3.function.FailableBiConsumer;
 import org.apache.nifi.bundle.Bundle;
 import org.apache.nifi.bundle.BundleCoordinate;
 import org.apache.nifi.bundle.BundleDetails;
 import org.apache.nifi.components.ConfigVerificationResult;
+import org.apache.nifi.components.ConfigurableComponent;
 import org.apache.nifi.components.connector.AbstractConnector;
 import org.apache.nifi.components.connector.ConfigurationStep;
 import org.apache.nifi.components.connector.Connector;
@@ -27,15 +29,29 @@ import org.apache.nifi.components.connector.ConnectorNode;
 import org.apache.nifi.components.connector.FlowUpdateException;
 import org.apache.nifi.components.connector.GhostConnector;
 import org.apache.nifi.components.connector.components.FlowContext;
+import org.apache.nifi.components.state.StateManagerProvider;
+import org.apache.nifi.components.validation.ValidationTrigger;
 import org.apache.nifi.controller.exception.ConnectorInstantiationException;
+import org.apache.nifi.controller.flow.FlowManager;
+import org.apache.nifi.controller.service.ControllerServiceInvocationHandler;
+import org.apache.nifi.controller.service.ControllerServiceNode;
 import org.apache.nifi.flow.VersionedExternalFlow;
+import org.apache.nifi.flowanalysis.FlowAnalysisRule;
 import org.apache.nifi.migration.ConnectorPropertyConfiguration;
 import org.apache.nifi.nar.ExtensionManager;
 import org.apache.nifi.nar.InstanceClassLoader;
+import org.apache.nifi.parameter.ParameterProvider;
+import org.apache.nifi.processor.Processor;
+import org.apache.nifi.registry.flow.FlowRegistryClient;
+import org.apache.nifi.registry.flow.FlowRegistryClientNode;
+import org.apache.nifi.reporting.ReportingTask;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -43,6 +59,11 @@ import java.io.File;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -51,6 +72,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -58,6 +82,8 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 public class TestStandardReloadComponent {
     private static final String CONNECTOR_ID = "connector-id";
+    private static final String COMPONENT_ID = "component-id";
+    private static final String COMPONENT_TYPE = "org.apache.nifi.TestComponent";
     private static final BundleCoordinate COORDINATE = new BundleCoordinate("org.apache.nifi", "test-connector", "2.0.0");
 
     @Mock
@@ -77,9 +103,9 @@ public class TestStandardReloadComponent {
 
         final Bundle bundle = new Bundle(new BundleDetails.Builder().coordinate(COORDINATE).workingDir(new File(".")).build(), getClass().getClassLoader());
         when(flowController.getExtensionManager()).thenReturn(extensionManager);
-        when(extensionManager.getBundle(COORDINATE)).thenReturn(bundle);
-        when(extensionManager.createInstanceClassLoader(any(), any(), any(), any(), anyBoolean(), any())).thenReturn(candidateClassLoader);
-        when(connectorNode.getIdentifier()).thenReturn(CONNECTOR_ID);
+        lenient().when(extensionManager.getBundle(COORDINATE)).thenReturn(bundle);
+        lenient().when(extensionManager.createInstanceClassLoader(any(), any(), any(), any(), anyBoolean(), any())).thenReturn(candidateClassLoader);
+        lenient().when(connectorNode.getIdentifier()).thenReturn(CONNECTOR_ID);
     }
 
     @Test
@@ -129,6 +155,86 @@ public class TestStandardReloadComponent {
             assertNull(currentThread.getContextClassLoader());
         } finally {
             currentThread.setContextClassLoader(originalContextClassLoader);
+        }
+    }
+
+    @ParameterizedTest
+    @MethodSource("componentReloads")
+    <T extends ComponentNode> void testReloadClosesExistingClassLoaderAfterReplacingComponent(final ComponentReload<T> componentReload) throws Exception {
+        final FlowManager flowManager = mock(FlowManager.class);
+        when(flowController.getFlowManager()).thenReturn(flowManager);
+        when(flowController.getValidationTrigger()).thenReturn(mock(ValidationTrigger.class));
+        lenient().when(flowController.getStateManagerProvider()).thenReturn(mock(StateManagerProvider.class));
+
+        final T existingNode = componentReload.createNode();
+        final T newNode = componentReload.createNode();
+        final InstanceClassLoader existingClassLoader = mock(InstanceClassLoader.class);
+        when(extensionManager.getInstanceClassLoader(COMPONENT_ID)).thenReturn(existingClassLoader);
+        componentReload.stubCreate().accept(flowManager, newNode);
+
+        componentReload.reload().accept(reloadComponent, existingNode);
+
+        final InOrder inOrder = inOrder(existingNode, extensionManager);
+        componentReload.replace().accept(inOrder.verify(existingNode));
+        inOrder.verify(existingNode).resetValidationState();
+        inOrder.verify(extensionManager).closeURLClassLoader(COMPONENT_ID, existingClassLoader);
+        verify(extensionManager).closeURLClassLoader(any(), any());
+    }
+
+    private static Stream<ComponentReload<?>> componentReloads() {
+        return Stream.of(
+            new ComponentReload<>(ProcessorNode.class, Processor.class, ProcessorNode::getProcessor,
+                (manager, node) -> when(manager.createProcessor(any(), any(), any(), any(), anyBoolean(), anyBoolean(), any())).thenReturn(node),
+                (component, node) -> component.reload(node, COMPONENT_TYPE, COORDINATE, Set.of()),
+                node -> node.setProcessor(any())),
+            new ComponentReload<>(ControllerServiceNode.class, ControllerService.class, ControllerServiceNode::getControllerServiceImplementation,
+                (manager, node) -> {
+                    when(node.getProxiedControllerService()).thenReturn(mock(ControllerService.class));
+                    when(node.getInvocationHandler()).thenReturn(mock(ControllerServiceInvocationHandler.class));
+                    when(manager.createControllerService(any(), any(), any(), any(), anyBoolean(), anyBoolean(), any())).thenReturn(node);
+                },
+                (component, node) -> component.reload(node, COMPONENT_TYPE, COORDINATE, Set.of()),
+                node -> node.setControllerServiceAndProxy(any(), any(), any())),
+            new ComponentReload<>(ReportingTaskNode.class, ReportingTask.class, ReportingTaskNode::getReportingTask,
+                (manager, node) -> when(manager.createReportingTask(any(), any(), any(), any(), anyBoolean(), anyBoolean(), any())).thenReturn(node),
+                (component, node) -> component.reload(node, COMPONENT_TYPE, COORDINATE, Set.of()),
+                node -> node.setReportingTask(any())),
+            new ComponentReload<>(FlowAnalysisRuleNode.class, FlowAnalysisRule.class, FlowAnalysisRuleNode::getFlowAnalysisRule,
+                (manager, node) -> when(manager.createFlowAnalysisRule(any(), any(), any(), any(), anyBoolean(), anyBoolean(), any())).thenReturn(node),
+                (component, node) -> component.reload(node, COMPONENT_TYPE, COORDINATE, Set.of()),
+                node -> node.setFlowAnalysisRule(any())),
+            new ComponentReload<>(ParameterProviderNode.class, ParameterProvider.class, ParameterProviderNode::getParameterProvider,
+                (manager, node) -> when(manager.createParameterProvider(any(), any(), any(), any(), anyBoolean(), anyBoolean())).thenReturn(node),
+                (component, node) -> component.reload(node, COMPONENT_TYPE, COORDINATE, Set.of()),
+                node -> node.setParameterProvider(any())),
+            new ComponentReload<>(FlowRegistryClientNode.class, FlowRegistryClient.class, FlowRegistryClientNode::getComponent,
+                (manager, node) -> when(manager.createFlowRegistryClient(any(), any(), any(), any(), anyBoolean(), anyBoolean(), any())).thenReturn(node),
+                (component, node) -> component.reload(node, COMPONENT_TYPE, COORDINATE, Set.of()),
+                node -> node.setComponent(any()))
+        );
+    }
+
+    private record ComponentReload<T extends ComponentNode>(
+        Class<T> nodeType,
+        Class<? extends ConfigurableComponent> componentType,
+        Function<T, ConfigurableComponent> componentAccessor,
+        BiConsumer<FlowManager, T> stubCreate,
+        FailableBiConsumer<StandardReloadComponent, T, Exception> reload,
+        Consumer<T> replace
+    ) {
+        private T createNode() {
+            final ConfigurableComponent component = mock(componentType);
+            lenient().when(component.getIdentifier()).thenReturn(COMPONENT_ID);
+            final T node = mock(nodeType);
+            lenient().when(node.getIdentifier()).thenReturn(COMPONENT_ID);
+            lenient().when(node.getBundleCoordinate()).thenReturn(COORDINATE);
+            lenient().when(componentAccessor.apply(node)).thenReturn(component);
+            return node;
+        }
+
+        @Override
+        public String toString() {
+            return nodeType.getSimpleName();
         }
     }
 

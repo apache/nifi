@@ -81,16 +81,13 @@ public class StandardReloadComponent implements ReloadComponent {
         final ExtensionManager extensionManager = flowController.getExtensionManager();
 
         // createProcessor will create a new instance class loader for the same id so
-        // save the instance class loader to use it for calling OnRemoved on the existing processor
+        // save the instance class loader to close it after the existing processor is replaced
         final ClassLoader existingInstanceClassLoader = extensionManager.getInstanceClassLoader(id);
 
         final Class<?> componentClass = existingNode.getProcessor() == null ? null : existingNode.getProcessor().getClass();
         final StateManager stateManager = flowController.getStateManagerProvider().getStateManager(id, componentClass);
         final StandardProcessContext processContext = new StandardProcessContext(existingNode, flowController.getControllerServiceProvider(),
             stateManager, () -> false, flowController);
-
-        // Cleanup the URL ClassLoader for the existing processor instance.
-        extensionManager.closeURLClassLoader(id, existingInstanceClassLoader);
 
         // If the existing processor is an AsyncLoadedProcessor (e.g., Python processor), cancel its loading
         // to prevent it from continuing to initialize while we're trying to reload/remove it.
@@ -134,6 +131,9 @@ public class StandardReloadComponent implements ReloadComponent {
         logger.debug("Triggering async validation of {} due to processor reload", existingNode);
         existingNode.resetValidationState();
         flowController.getValidationTrigger().trigger(existingNode);
+
+        // Close last because concurrent validation can use the existing component until it is replaced
+        extensionManager.closeURLClassLoader(id, existingInstanceClassLoader);
     }
 
     @Override
@@ -160,8 +160,6 @@ public class StandardReloadComponent implements ReloadComponent {
         final ConfigurationContext configurationContext = new StandardConfigurationContext(existingNode, flowController.getControllerServiceProvider(), null);
         try (final NarCloseable ignored = NarCloseable.withComponentNarLoader(existingInstanceClassLoader)) {
             ReflectionUtils.quietlyInvokeMethodsWithAnnotation(OnRemoved.class, existingNode.getControllerServiceImplementation(), configurationContext);
-        } finally {
-            extensionManager.closeURLClassLoader(id, existingInstanceClassLoader);
         }
 
         // create a new node with firstTimeAdded as true so lifecycle methods get called
@@ -193,6 +191,9 @@ public class StandardReloadComponent implements ReloadComponent {
         logger.debug("Triggering async validation of {} due to controller service reload", existingNode);
         existingNode.resetValidationState();
         flowController.getValidationTrigger().triggerAsync(existingNode);
+
+        // Close last because concurrent validation can use the existing component until it is replaced
+        extensionManager.closeURLClassLoader(id, existingInstanceClassLoader);
     }
 
     @Override
@@ -218,8 +219,6 @@ public class StandardReloadComponent implements ReloadComponent {
         final ConfigurationContext configurationContext = existingNode.getConfigurationContext();
         try (final NarCloseable ignored = NarCloseable.withComponentNarLoader(existingInstanceClassLoader)) {
             ReflectionUtils.quietlyInvokeMethodsWithAnnotation(OnRemoved.class, existingNode.getReportingTask(), configurationContext);
-        } finally {
-            extensionManager.closeURLClassLoader(id, existingInstanceClassLoader);
         }
 
         // set firstTimeAdded to true so lifecycle annotations get fired, but don't register this node
@@ -242,6 +241,9 @@ public class StandardReloadComponent implements ReloadComponent {
         logger.debug("Triggering async validation of {} due to reporting task reload", existingNode);
         existingNode.resetValidationState();
         flowController.getValidationTrigger().triggerAsync(existingNode);
+
+        // Close last because concurrent validation can use the existing component until it is replaced
+        extensionManager.closeURLClassLoader(id, existingInstanceClassLoader);
     }
 
     @Override
@@ -268,8 +270,6 @@ public class StandardReloadComponent implements ReloadComponent {
         final ConfigurationContext configurationContext = existingNode.getConfigurationContext();
         try (final NarCloseable ignored = NarCloseable.withComponentNarLoader(existingInstanceClassLoader)) {
             ReflectionUtils.quietlyInvokeMethodsWithAnnotation(OnRemoved.class, existingNode.getFlowAnalysisRule(), configurationContext);
-        } finally {
-            extensionManager.closeURLClassLoader(id, existingInstanceClassLoader);
         }
 
         // set firstTimeAdded to true so lifecycle annotations get fired, but don't register this node
@@ -292,6 +292,9 @@ public class StandardReloadComponent implements ReloadComponent {
         logger.debug("Triggering async validation of {} due to flow analysis rule reload", existingNode);
         existingNode.resetValidationState();
         flowController.getValidationTrigger().triggerAsync(existingNode);
+
+        // Close last because concurrent validation can use the existing component until it is replaced
+        extensionManager.closeURLClassLoader(id, existingInstanceClassLoader);
     }
 
     @Override
@@ -321,8 +324,6 @@ public class StandardReloadComponent implements ReloadComponent {
         // call OnRemoved for the existing parameter provider using the previous instance class loader
         try (final NarCloseable ignored = NarCloseable.withComponentNarLoader(existingInstanceClassLoader)) {
             ReflectionUtils.quietlyInvokeMethodsWithAnnotation(OnRemoved.class, existingNode.getParameterProvider(), existingNode.getConfigurationContext());
-        } finally {
-            extensionManager.closeURLClassLoader(id, existingInstanceClassLoader);
         }
 
         // set the new parameter provider into the existing node
@@ -341,6 +342,9 @@ public class StandardReloadComponent implements ReloadComponent {
         logger.debug("Triggering async validation of {} due to parameter provider reload", existingNode);
         existingNode.resetValidationState();
         flowController.getValidationTrigger().triggerAsync(existingNode);
+
+        // Close last because concurrent validation can use the existing component until it is replaced
+        extensionManager.closeURLClassLoader(id, existingInstanceClassLoader);
     }
 
     @Override
@@ -365,7 +369,6 @@ public class StandardReloadComponent implements ReloadComponent {
 
         // set firstTimeAdded to true so lifecycle annotations get fired, but don't register this node
         final FlowRegistryClientNode newNode = flowController.getFlowManager().createFlowRegistryClient(newType, id, bundleCoordinate, additionalUrls, true, false, null);
-        extensionManager.closeURLClassLoader(id, existingInstanceClassLoader);
 
         // set the new flow registry client into the existing node
         final ComponentLog componentLogger = new StandardComponentLog(id, existingNode.getComponent(), new StandardLoggingContext());
@@ -384,6 +387,8 @@ public class StandardReloadComponent implements ReloadComponent {
         existingNode.resetValidationState();
         flowController.getValidationTrigger().triggerAsync(existingNode);
 
+        // Close last because concurrent validation can use the existing component until it is replaced
+        extensionManager.closeURLClassLoader(id, existingInstanceClassLoader);
     }
 
     @Override
