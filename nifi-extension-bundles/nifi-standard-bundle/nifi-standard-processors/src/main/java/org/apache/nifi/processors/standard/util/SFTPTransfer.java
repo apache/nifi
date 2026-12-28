@@ -79,6 +79,9 @@ public class SFTPTransfer implements FileTransfer {
     private static final String DOT_PREFIX = ".";
     private static final String RELATIVE_CURRENT_DIRECTORY = DOT_PREFIX;
     private static final String RELATIVE_PARENT_DIRECTORY = "..";
+    private static final int MINIMUM_UID = 0;
+    private static final int MINIMUM_GID = 0;
+
 
     private static final Set<String> DEFAULT_KEY_ALGORITHM_NAMES = BuiltinSignatures.VALUES.stream()
             .map(BuiltinSignatures::getName)
@@ -811,8 +814,8 @@ public class SFTPTransfer implements FileTransfer {
             try {
                 final SftpClient.Attributes attributes = sftpClient.stat(remotePath);
                 final List<String> invalidProperties = attributesRequested.setAttributes(attributes);
-                for (final String property : invalidProperties) {
-                    logger.warn("{} must be a valid non-negative integer when using SFTP version 3", property);
+                if (!invalidProperties.isEmpty()) {
+                    logger.warn("File Attributes {} must be positive integers for SFTP Version 3", String.join(",", invalidProperties));
                 }
 
                 sftpClient.setStat(remotePath, attributes);
@@ -930,18 +933,22 @@ public class SFTPTransfer implements FileTransfer {
             final boolean ownerNotBlank = StringUtils.isNotBlank(owner);
             final boolean groupNotBlank = StringUtils.isNotBlank(group);
 
+            // SFTP Version 3 and lower do not set the Owner or Group
             if (attributes.getOwner() == null && attributes.getGroup() == null) {
                 if (ownerNotBlank && groupNotBlank) {
-                    final int userId = NumberUtils.toInt(owner, -1);
-                    final int groupId = NumberUtils.toInt(group, -1);
+                    final int userId = NumberUtils.toInt(owner, Integer.MIN_VALUE);
+                    final int groupId = NumberUtils.toInt(group, Integer.MIN_VALUE);
+                    final boolean validUserId = userId >= MINIMUM_UID;
+                    final boolean validGroupId = groupId >= MINIMUM_GID;
 
-                    if (userId >= 0 && groupId >= 0) {
+                    if (validUserId && validGroupId) {
                         attributes.owner(userId, groupId);
                     } else {
-                        if (userId < 0) {
+                        if (!validUserId) {
                             invalidProperties.add(REMOTE_OWNER.getName());
                         }
-                        if (groupId < 0) {
+
+                        if (!validGroupId) {
                             invalidProperties.add(REMOTE_GROUP.getName());
                         }
                     }
