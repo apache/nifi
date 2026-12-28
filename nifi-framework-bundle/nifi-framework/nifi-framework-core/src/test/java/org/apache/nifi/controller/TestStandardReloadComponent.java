@@ -17,9 +17,11 @@
 package org.apache.nifi.controller;
 
 import org.apache.commons.lang3.function.FailableBiConsumer;
+import org.apache.nifi.annotation.behavior.RequiresInstanceClassLoading;
 import org.apache.nifi.bundle.Bundle;
 import org.apache.nifi.bundle.BundleCoordinate;
 import org.apache.nifi.bundle.BundleDetails;
+import org.apache.nifi.components.ClassloaderIsolationKeyProvider;
 import org.apache.nifi.components.ConfigVerificationResult;
 import org.apache.nifi.components.ConfigurableComponent;
 import org.apache.nifi.components.connector.AbstractConnector;
@@ -31,6 +33,7 @@ import org.apache.nifi.components.connector.GhostConnector;
 import org.apache.nifi.components.connector.components.FlowContext;
 import org.apache.nifi.components.state.StateManagerProvider;
 import org.apache.nifi.components.validation.ValidationTrigger;
+import org.apache.nifi.context.PropertyContext;
 import org.apache.nifi.controller.exception.ConnectorInstantiationException;
 import org.apache.nifi.controller.flow.FlowManager;
 import org.apache.nifi.controller.service.ControllerServiceInvocationHandler;
@@ -40,7 +43,12 @@ import org.apache.nifi.flowanalysis.FlowAnalysisRule;
 import org.apache.nifi.migration.ConnectorPropertyConfiguration;
 import org.apache.nifi.nar.ExtensionManager;
 import org.apache.nifi.nar.InstanceClassLoader;
+import org.apache.nifi.nar.NarClassLoader;
+import org.apache.nifi.nar.StandardExtensionDiscoveringManager;
 import org.apache.nifi.parameter.ParameterProvider;
+import org.apache.nifi.processor.AbstractProcessor;
+import org.apache.nifi.processor.ProcessContext;
+import org.apache.nifi.processor.ProcessSession;
 import org.apache.nifi.processor.Processor;
 import org.apache.nifi.registry.flow.FlowRegistryClient;
 import org.apache.nifi.registry.flow.FlowRegistryClientNode;
@@ -48,8 +56,10 @@ import org.apache.nifi.reporting.ReportingTask;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
@@ -65,8 +75,10 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
@@ -83,6 +95,7 @@ import static org.mockito.Mockito.when;
 public class TestStandardReloadComponent {
     private static final String CONNECTOR_ID = "connector-id";
     private static final String COMPONENT_ID = "component-id";
+    private static final String ISOLATION_KEY = "isolation-key";
     private static final String COMPONENT_TYPE = "org.apache.nifi.TestComponent";
     private static final BundleCoordinate COORDINATE = new BundleCoordinate("org.apache.nifi", "test-connector", "2.0.0");
 
@@ -169,7 +182,7 @@ public class TestStandardReloadComponent {
         final T existingNode = componentReload.createNode();
         final T newNode = componentReload.createNode();
         final InstanceClassLoader existingClassLoader = mock(InstanceClassLoader.class);
-        when(extensionManager.getInstanceClassLoader(COMPONENT_ID)).thenReturn(existingClassLoader);
+        when(extensionManager.getInstanceClassLoader(COMPONENT_ID)).thenReturn(existingClassLoader, mock(InstanceClassLoader.class));
         componentReload.stubCreate().accept(flowManager, newNode);
 
         componentReload.reload().accept(reloadComponent, existingNode);
@@ -179,6 +192,46 @@ public class TestStandardReloadComponent {
         inOrder.verify(existingNode).resetValidationState();
         inOrder.verify(extensionManager).closeURLClassLoader(COMPONENT_ID, existingClassLoader);
         verify(extensionManager).closeURLClassLoader(any(), any());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void testReloadWithIsolationKeyReusesSharedClassLoaderOnlyWhenUsedByOtherComponent(final boolean usedByOtherComponent, @TempDir final File narDirectory) throws Exception {
+        final String type = IsolationKeyProcessor.class.getName();
+        final Bundle bundle = new Bundle(new BundleDetails.Builder().coordinate(COORDINATE).workingDir(narDirectory).build(),
+            new NarClassLoader(narDirectory, getClass().getClassLoader()));
+        final StandardExtensionDiscoveringManager discoveringManager = new StandardExtensionDiscoveringManager();
+        discoveringManager.discoverExtensions(Set.of(bundle), Set.of(), false);
+        final ClassLoader existingSharedClassLoader = discoveringManager.createInstanceClassLoader(type, COMPONENT_ID, bundle, Set.of(), true, ISOLATION_KEY).getParent();
+        if (usedByOtherComponent) {
+            discoveringManager.createInstanceClassLoader(type, "other-component-id", bundle, Set.of(), true, ISOLATION_KEY);
+        }
+
+        final Processor processor = mock(Processor.class);
+        when(processor.getIdentifier()).thenReturn(COMPONENT_ID);
+        final ProcessorNode existingNode = mock(ProcessorNode.class);
+        when(existingNode.getProcessor()).thenReturn(processor);
+        when(existingNode.getClassLoaderIsolationKey(any())).thenReturn(ISOLATION_KEY);
+        final ProcessorNode newNode = mock(ProcessorNode.class);
+        when(newNode.getProcessor()).thenReturn(processor);
+
+        final FlowManager flowManager = mock(FlowManager.class);
+        when(flowController.getExtensionManager()).thenReturn(discoveringManager);
+        when(flowController.getFlowManager()).thenReturn(flowManager);
+        when(flowController.getStateManagerProvider()).thenReturn(mock(StateManagerProvider.class));
+        when(flowController.getValidationTrigger()).thenReturn(mock(ValidationTrigger.class));
+        when(flowManager.createProcessor(any(), any(), any(), any(), anyBoolean(), anyBoolean(), any())).thenAnswer(invocation -> {
+            discoveringManager.createInstanceClassLoader(type, COMPONENT_ID, bundle, Set.of(), true, invocation.getArgument(6));
+            return newNode;
+        });
+
+        reloadComponent.reload(existingNode, type, COORDINATE, Set.of());
+
+        final ClassLoader reloadedSharedClassLoader = discoveringManager.getInstanceClassLoader(COMPONENT_ID).getParent();
+        assertEquals(usedByOtherComponent, existingSharedClassLoader == reloadedSharedClassLoader);
+
+        final ClassLoader addedSharedClassLoader = discoveringManager.createInstanceClassLoader(type, "added-component-id", bundle, Set.of(), true, ISOLATION_KEY).getParent();
+        assertSame(reloadedSharedClassLoader, addedSharedClassLoader);
     }
 
     private static Stream<ComponentReload<?>> componentReloads() {
@@ -235,6 +288,18 @@ public class TestStandardReloadComponent {
         @Override
         public String toString() {
             return nodeType.getSimpleName();
+        }
+    }
+
+    @RequiresInstanceClassLoading(cloneAncestorResources = true)
+    public static class IsolationKeyProcessor extends AbstractProcessor implements ClassloaderIsolationKeyProvider {
+        @Override
+        public String getClassloaderIsolationKey(final PropertyContext context) {
+            return ISOLATION_KEY;
+        }
+
+        @Override
+        public void onTrigger(final ProcessContext context, final ProcessSession session) {
         }
     }
 
