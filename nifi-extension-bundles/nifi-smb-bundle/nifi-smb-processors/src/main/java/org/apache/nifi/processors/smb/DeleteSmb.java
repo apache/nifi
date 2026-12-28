@@ -53,6 +53,14 @@ import static org.apache.nifi.processor.util.StandardValidators.ATTRIBUTE_EXPRES
                 Using 'DeleteSmb', delete the file from the SMB Share only after the result has been stored.
                 """
 )
+@UseCase(
+        description = "Delete file without fetching it",
+        configuration = """
+                List the files to delete on an SMB Share using 'ListSmb', e.g. setting "Minimum File Age" to select only old files.
+                Connect the 'success' relationship of 'ListSmb' directly to 'DeleteSmb'.
+                Keep the default value of "Remote File" in 'DeleteSmb', which uses the attributes written by 'ListSmb'.
+                """
+)
 @SeeAlso({ListSmb.class, FetchSmb.class, GetSmbFile.class, PutSmbFile.class})
 @WritesAttributes({
         @WritesAttribute(attribute = DeleteSmb.ERROR_CODE_ATTRIBUTE, description = "The error code returned by SMB when the deletion of a file fails."),
