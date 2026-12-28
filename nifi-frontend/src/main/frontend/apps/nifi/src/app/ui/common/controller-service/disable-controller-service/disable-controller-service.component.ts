@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, Input, OnDestroy, TemplateRef, ViewChild, inject } from '@angular/core';
+import { Component, Input, OnDestroy, TemplateRef, ViewChild, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { SetEnableControllerServiceDialogRequest } from '../../../../state/shared';
 import { MatInputModule } from '@angular/material/input';
@@ -61,6 +61,7 @@ import {
         NifiTooltipDirective,
         NgTemplateOutlet
     ],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./disable-controller-service.component.scss']
 })
 export class DisableControllerService extends CloseOnEscapeDialog implements OnDestroy {

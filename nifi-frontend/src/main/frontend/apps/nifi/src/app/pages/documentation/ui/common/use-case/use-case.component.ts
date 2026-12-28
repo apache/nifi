@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, Input, viewChild } from '@angular/core';
+import { Component, Input, viewChild, ChangeDetectionStrategy } from '@angular/core';
 import { MatAccordion, MatExpansionModule } from '@angular/material/expansion';
 import { InputRequirement, UseCase } from '../../../state/processor-definition';
 import { MatIconButton } from '@angular/material/button';
@@ -25,6 +25,7 @@ import { InputRequirementComponent } from '../input-requirement/input-requiremen
     selector: 'use-case',
     templateUrl: './use-case.component.html',
     imports: [MatAccordion, MatExpansionModule, MatIconButton, InputRequirementComponent],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './use-case.component.scss'
 })
 export class UseCaseComponent {

@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, Input, inject } from '@angular/core';
+import { Component, Input, inject, ChangeDetectionStrategy } from '@angular/core';
 import { NgxSkeletonLoaderModule } from 'ngx-skeleton-loader';
 import { ComponentType, NiFiCommon, NifiTooltipDirective, TextTip } from '@nifi/shared';
 import {
@@ -39,6 +39,7 @@ import { RouterLink } from '@angular/router';
     selector: 'property-definition',
     imports: [NgxSkeletonLoaderModule, MatTableModule, NifiTooltipDirective, AsyncPipe, MatExpansionModule, RouterLink],
     templateUrl: './property-definition.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './property-definition.component.scss'
 })
 export class PropertyDefinitionComponent {

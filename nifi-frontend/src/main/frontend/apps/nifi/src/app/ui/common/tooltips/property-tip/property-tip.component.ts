@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, Input, inject } from '@angular/core';
+import { Component, Input, inject, ChangeDetectionStrategy } from '@angular/core';
 import { PropertyDescriptor, PropertyTipInput } from '../../../../state/shared';
 import { NiFiCommon } from '@nifi/shared';
 import { ControllerServiceApi } from '../../controller-service/controller-service-api/controller-service-api.component';
@@ -24,6 +24,7 @@ import { ControllerServiceApi } from '../../controller-service/controller-servic
     selector: 'property-tip',
     templateUrl: './property-tip.component.html',
     imports: [ControllerServiceApi],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./property-tip.component.scss']
 })
 export class PropertyTip {

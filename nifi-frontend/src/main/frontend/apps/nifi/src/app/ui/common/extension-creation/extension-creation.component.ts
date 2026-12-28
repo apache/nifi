@@ -15,7 +15,16 @@
  * limitations under the License.
  */
 
-import { Component, ElementRef, EventEmitter, Input, Output, ViewChild, inject } from '@angular/core';
+import {
+    Component,
+    ElementRef,
+    EventEmitter,
+    Input,
+    Output,
+    ViewChild,
+    inject,
+    ChangeDetectionStrategy
+} from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule } from '@angular/material/dialog';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
@@ -49,6 +58,7 @@ import { NgxSkeletonLoaderComponent } from 'ngx-skeleton-loader';
         ReactiveFormsModule,
         NgxSkeletonLoaderComponent
     ],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./extension-creation.component.scss']
 })
 export class ExtensionCreation extends CloseOnEscapeDialog {

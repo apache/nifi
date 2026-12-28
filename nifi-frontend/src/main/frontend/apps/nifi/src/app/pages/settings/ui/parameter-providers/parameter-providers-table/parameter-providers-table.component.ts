@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Input, Output, inject, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatSortModule, Sort, SortDirection } from '@angular/material/sort';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
@@ -46,6 +46,7 @@ export type SupportedColumns = 'name' | 'type' | 'bundle';
         MatMenuTrigger
     ],
     templateUrl: './parameter-providers-table.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./parameter-providers-table.component.scss']
 })
 export class ParameterProvidersTable {

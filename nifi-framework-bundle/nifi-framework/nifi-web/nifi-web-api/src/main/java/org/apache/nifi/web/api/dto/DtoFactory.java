@@ -1132,7 +1132,9 @@ public final class DtoFactory {
     }
 
     private ValidationStatus getRemoteProcessGroupValidationStatus(RemoteProcessGroup remoteProcessGroup) {
-        final boolean hasAuthIssue = remoteProcessGroup.getAuthorizationIssue() != null && !remoteProcessGroup.getAuthorizationIssue().isEmpty();
+        // The authorization issue can be cleared at any time by a background task, so it is read only once
+        final String authorizationIssue = remoteProcessGroup.getAuthorizationIssue();
+        final boolean hasAuthIssue = authorizationIssue != null && !authorizationIssue.isEmpty();
         final Collection<ValidationResult> validationResults = remoteProcessGroup.validate();
         final boolean hasValidationIssue = validationResults != null && !validationResults.isEmpty();
         return hasAuthIssue || hasValidationIssue ? ValidationStatus.INVALID : ValidationStatus.VALID;
@@ -2290,8 +2292,9 @@ public final class DtoFactory {
             dto.setTargetSecure(group.getSecureFlag());
         }
 
-        if (group.getAuthorizationIssue() != null) {
-            dto.setAuthorizationIssues(Arrays.asList(group.getAuthorizationIssue()));
+        final String authorizationIssue = group.getAuthorizationIssue();
+        if (authorizationIssue != null) {
+            dto.setAuthorizationIssues(Arrays.asList(authorizationIssue));
         }
 
         final Collection<ValidationResult> validationErrors = group.validate();

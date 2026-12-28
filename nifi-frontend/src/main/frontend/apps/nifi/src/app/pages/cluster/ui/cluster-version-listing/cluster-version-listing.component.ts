@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, ChangeDetectionStrategy } from '@angular/core';
 import {
     selectClusterListingLoadedTimestamp,
     selectClusterListingStatus,
@@ -38,6 +38,7 @@ import { initialSystemDiagnosticsState } from '../../../../state/system-diagnost
     selector: 'cluster-version-listing',
     imports: [NgxSkeletonLoaderModule, ClusterVersionTable],
     templateUrl: './cluster-version-listing.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './cluster-version-listing.component.scss'
 })
 export class ClusterVersionListing {

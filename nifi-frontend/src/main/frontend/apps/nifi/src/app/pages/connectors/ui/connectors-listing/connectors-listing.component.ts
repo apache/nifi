@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { AsyncPipe } from '@angular/common';
 import { MatIconButton } from '@angular/material/button';
@@ -58,6 +58,7 @@ import { ContextErrorBanner } from '../../../../ui/common/context-error-banner/c
     selector: 'connectors-listing',
     standalone: true,
     templateUrl: './connectors-listing.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     imports: [AsyncPipe, NgxSkeletonLoaderComponent, MatIconButton, ConnectorTable, ContextErrorBanner]
 })
 export class ConnectorsListing implements OnInit {

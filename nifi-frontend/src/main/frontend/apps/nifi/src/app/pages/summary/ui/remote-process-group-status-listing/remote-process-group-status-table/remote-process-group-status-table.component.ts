@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatSortModule, Sort } from '@angular/material/sort';
 import {
@@ -48,6 +48,7 @@ export type SupportedColumns = 'name' | 'uri' | 'transmitting' | 'sent' | 'recei
         MatMenuTrigger
     ],
     templateUrl: './remote-process-group-status-table.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./remote-process-group-status-table.component.scss']
 })
 export class RemoteProcessGroupStatusTable extends ComponentStatusTable<RemoteProcessGroupStatusSnapshotEntity> {

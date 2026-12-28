@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, DestroyRef, ElementRef, OnInit, viewChild, inject } from '@angular/core';
+import { Component, DestroyRef, ElementRef, OnInit, viewChild, inject, ChangeDetectionStrategy } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { NiFiState } from '../../../../state';
@@ -44,6 +44,7 @@ import { ConnectorMessageHost } from '../../service/connector-message-host.servi
     selector: 'connector-detail',
     imports: [Navigation, ConnectorDetailsContent, MatButton, NifiSpinnerDirective, ContextErrorBanner],
     templateUrl: './connector-detail.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./connector-detail.component.scss']
 })
 export class ConnectorDetail implements OnInit {

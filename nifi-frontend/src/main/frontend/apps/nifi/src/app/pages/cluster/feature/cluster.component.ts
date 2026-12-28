@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { NiFiState } from '../../../state';
 import {
@@ -46,6 +46,7 @@ interface TabLink {
     selector: 'cluster',
     templateUrl: './cluster.component.html',
     styleUrls: ['./cluster.component.scss'],
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class Cluster implements OnInit, OnDestroy {

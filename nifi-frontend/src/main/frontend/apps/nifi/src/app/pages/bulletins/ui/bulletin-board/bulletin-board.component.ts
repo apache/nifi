@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 
 import { Store } from '@ngrx/store';
 import { BulletinBoardFilterArgs, BulletinBoardState, LoadBulletinBoardRequest } from '../../state/bulletin-board';
@@ -59,6 +59,7 @@ import { MatButtonModule } from '@angular/material/button';
         MatButtonModule
     ],
     templateUrl: './bulletin-board.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./bulletin-board.component.scss']
 })
 export class BulletinBoard implements OnInit, OnDestroy {

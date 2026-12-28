@@ -19,6 +19,7 @@ package org.apache.nifi.avro;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.avro.Conversions;
+import org.apache.avro.LogicalType;
 import org.apache.avro.LogicalTypes;
 import org.apache.avro.Schema;
 import org.apache.avro.Schema.Field;
@@ -42,6 +43,9 @@ import org.apache.nifi.serialization.record.RecordSchema;
 import org.apache.nifi.serialization.record.type.RecordDataType;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -56,7 +60,11 @@ import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.sql.Blob;
 import java.sql.Date;
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -66,6 +74,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -80,6 +89,10 @@ public class TestAvroTypeUtil {
     private static final Logger logger = LoggerFactory.getLogger(TestAvroTypeUtil.class);
 
     private static final String NAMESPACE = TestAvroTypeUtil.class.getSimpleName();
+
+    private static final String EVENT_TIMESTAMP_FIELD = "event_time";
+    private static final long NANOS_TIMESTAMP_WIRE_VALUE = 97_445_123_456_789L;
+    private static final long PRE_EPOCH_TIMESTAMP_WIRE_VALUE = -1L;
 
     @Test
     @EnabledIfSystemProperty(
@@ -687,6 +700,42 @@ public class TestAvroTypeUtil {
         assertInstanceOf(Integer.class, convertedValue);
         final int epochDay = (int) LocalDate.parse(date).toEpochDay();
         assertEquals(epochDay, convertedValue);
+    }
+
+    @ParameterizedTest
+    @MethodSource("timestampValues")
+    public void testAvroTimestampConversion(final LogicalType logicalType, final long wireValue, final Object logicalValue) {
+        final Schema fieldSchema = logicalType.addToSchema(Schema.create(Type.LONG));
+        final Schema avroSchema = Schema.createRecord("Event", null, NAMESPACE, false, List.of(new Field(EVENT_TIMESTAMP_FIELD, fieldSchema)));
+        final RecordSchema recordSchema = AvroTypeUtil.createSchema(avroSchema);
+        assertEquals(RecordFieldType.TIMESTAMP.getDataType(), recordSchema.getDataType(EVENT_TIMESTAMP_FIELD).orElseThrow());
+
+        final Instant instant = logicalValue instanceof final LocalDateTime wallTime ? wallTime.atZone(ZoneId.systemDefault()).toInstant() : (Instant) logicalValue;
+        final Timestamp expected = Timestamp.from(instant);
+        final GenericRecord avroRecord = new GenericData.Record(avroSchema);
+        for (final Object value : List.of(wireValue, logicalValue)) {
+            avroRecord.put(EVENT_TIMESTAMP_FIELD, value);
+            final Map<String, Object> values = AvroTypeUtil.convertAvroRecordToMap(avroRecord, recordSchema);
+            assertEquals(expected, values.get(EVENT_TIMESTAMP_FIELD));
+
+            final GenericRecord written = AvroTypeUtil.createAvroRecord(new MapRecord(recordSchema, values), avroSchema);
+            assertEquals(wireValue, written.get(EVENT_TIMESTAMP_FIELD));
+        }
+
+        assertEquals(wireValue, AvroTypeUtil.convertToAvroObject(wireValue, fieldSchema));
+    }
+
+    private static Stream<Arguments> timestampValues() {
+        return Stream.of(
+                Arguments.of(LogicalTypes.localTimestampMillis(), 97_445_123L, LocalDateTime.parse("1970-01-02T03:04:05.123")),
+                Arguments.of(LogicalTypes.localTimestampMicros(), 97_445_123_456L, LocalDateTime.parse("1970-01-02T03:04:05.123456")),
+                Arguments.of(LogicalTypes.localTimestampNanos(), NANOS_TIMESTAMP_WIRE_VALUE, LocalDateTime.parse("1970-01-02T03:04:05.123456789")),
+                Arguments.of(LogicalTypes.timestampNanos(), NANOS_TIMESTAMP_WIRE_VALUE, Instant.parse("1970-01-02T03:04:05.123456789Z")),
+                Arguments.of(LogicalTypes.localTimestampMillis(), PRE_EPOCH_TIMESTAMP_WIRE_VALUE, LocalDateTime.parse("1969-12-31T23:59:59.999")),
+                Arguments.of(LogicalTypes.localTimestampMicros(), PRE_EPOCH_TIMESTAMP_WIRE_VALUE, LocalDateTime.parse("1969-12-31T23:59:59.999999")),
+                Arguments.of(LogicalTypes.localTimestampNanos(), PRE_EPOCH_TIMESTAMP_WIRE_VALUE, LocalDateTime.parse("1969-12-31T23:59:59.999999999")),
+                Arguments.of(LogicalTypes.timestampNanos(), PRE_EPOCH_TIMESTAMP_WIRE_VALUE, Instant.parse("1969-12-31T23:59:59.999999999Z"))
+        );
     }
 
     @Test

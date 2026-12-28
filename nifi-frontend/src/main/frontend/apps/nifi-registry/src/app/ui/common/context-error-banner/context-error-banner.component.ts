@@ -17,7 +17,7 @@
  * under the License.
  */
 
-import { Component, DestroyRef, inject, Input, OnDestroy } from '@angular/core';
+import { Component, DestroyRef, inject, Input, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { NiFiRegistryState } from '../../../state';
 import { Store } from '@ngrx/store';
@@ -32,6 +32,7 @@ import { ErrorContextKey } from '../../../state/error';
     selector: 'context-error-banner',
     imports: [CommonModule, ErrorBanner],
     templateUrl: './context-error-banner.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './context-error-banner.component.scss'
 })
 export class ContextErrorBanner implements OnDestroy {

@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, Input } from '@angular/core';
+import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 import { ControllerServiceApiTipInput } from '../../../../state/shared';
 
 import { ControllerServiceApi } from '../../controller-service/controller-service-api/controller-service-api.component';
@@ -24,6 +24,7 @@ import { ControllerServiceApi } from '../../controller-service/controller-servic
     selector: 'controller-service-api-tip',
     templateUrl: './controller-service-api-tip.component.html',
     imports: [ControllerServiceApi],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./controller-service-api-tip.component.scss']
 })
 export class ControllerServiceApiTip {

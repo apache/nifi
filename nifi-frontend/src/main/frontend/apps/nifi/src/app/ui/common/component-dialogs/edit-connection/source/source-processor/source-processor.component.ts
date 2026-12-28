@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, forwardRef, Input, inject } from '@angular/core';
+import { Component, forwardRef, Input, inject, ChangeDetectionStrategy } from '@angular/core';
 import { ControlValueAccessor, FormsModule, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 
@@ -33,6 +33,7 @@ export interface RelationshipItem {
     templateUrl: './source-processor.component.html',
     styleUrls: ['./source-processor.component.scss'],
     imports: [MatCheckboxModule, FormsModule],
+    changeDetection: ChangeDetectionStrategy.Eager,
     providers: [
         {
             provide: NG_VALUE_ACCESSOR,

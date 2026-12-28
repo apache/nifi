@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Input, Output, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { MatSortModule, Sort } from '@angular/material/sort';
 import { NiFiCommon } from '@nifi/shared';
@@ -37,6 +37,7 @@ export interface TenantItem {
     selector: 'policy-table',
     templateUrl: './policy-table.component.html',
     imports: [MatTableModule, MatSortModule, MatIconButton, MatMenu, MatMenuTrigger, MatMenuItem],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./policy-table.component.scss']
 })
 export class PolicyTable {

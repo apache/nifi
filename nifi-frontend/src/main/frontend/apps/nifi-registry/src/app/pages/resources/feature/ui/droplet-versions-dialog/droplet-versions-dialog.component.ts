@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Droplet } from '../../../../../state/droplets';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { Store } from '@ngrx/store';
@@ -47,6 +47,7 @@ interface VersionedFlowSnapshotMetadata {
     selector: 'app-flow-versions-dialog',
     imports: [MatTableModule, MatSortModule, MatDialogModule, MatMenuModule, MatButtonModule, ContextErrorBanner],
     templateUrl: './droplet-versions-dialog.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './droplet-versions-dialog.component.scss'
 })
 export class DropletVersionsDialogComponent extends CloseOnEscapeDialog {

@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, Input, inject } from '@angular/core';
+import { Component, Input, inject, ChangeDetectionStrategy } from '@angular/core';
 import { NiFiCommon } from '@nifi/shared';
 import { ConfigurableExtensionDefinition, Stateful } from '../../../state';
 import { PropertiesDefinitionComponent } from '../properties-definition/properties-definition.component';
@@ -36,6 +36,7 @@ import { DeprecationBannerComponent } from '../deprecation-banner/deprecation-ba
         AdditionalDetailsComponent
     ],
     templateUrl: './configurable-extension-definition.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './configurable-extension-definition.component.scss'
 })
 export class ConfigurableExtensionDefinitionComponent {

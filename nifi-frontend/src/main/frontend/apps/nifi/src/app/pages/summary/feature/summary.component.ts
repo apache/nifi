@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { NiFiState } from '../../../state';
 import { loadSummaryListing, resetSummaryState } from '../state/summary-listing/summary-listing.actions';
@@ -34,6 +34,7 @@ interface TabLink {
     selector: 'summary',
     templateUrl: './summary.component.html',
     styleUrls: ['./summary.component.scss'],
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class Summary implements OnInit, OnDestroy {

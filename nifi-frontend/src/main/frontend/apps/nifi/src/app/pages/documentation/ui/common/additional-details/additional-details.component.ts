@@ -15,7 +15,15 @@
  * limitations under the License.
  */
 
-import { AfterViewChecked, Component, Input, OnDestroy, viewChild, inject } from '@angular/core';
+import {
+    AfterViewChecked,
+    Component,
+    Input,
+    OnDestroy,
+    viewChild,
+    inject,
+    ChangeDetectionStrategy
+} from '@angular/core';
 import { ConfigurableExtensionDefinition } from '../../../state';
 import { MatExpansionModule, MatExpansionPanel } from '@angular/material/expansion';
 import { NiFiState } from '../../../../../state';
@@ -33,6 +41,7 @@ import { MarkdownComponent } from 'ngx-markdown';
     selector: 'additional-details',
     imports: [MatExpansionModule, NgxSkeletonLoaderModule, MarkdownComponent],
     templateUrl: './additional-details.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './additional-details.component.scss'
 })
 export class AdditionalDetailsComponent implements AfterViewChecked, OnDestroy {

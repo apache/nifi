@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Store } from '@ngrx/store';
 import {
     GoToProvenanceEventSourceRequest,
@@ -59,6 +59,7 @@ import { NgxSkeletonLoaderComponent } from 'ngx-skeleton-loader';
     selector: 'provenance-event-listing',
     templateUrl: './provenance-event-listing.component.html',
     imports: [AsyncPipe, ProvenanceEventTable, NgxSkeletonLoaderComponent],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./provenance-event-listing.component.scss']
 })
 export class ProvenanceEventListing implements OnInit, OnDestroy {

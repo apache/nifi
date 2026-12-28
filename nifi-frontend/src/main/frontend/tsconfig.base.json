@@ -12,9 +12,8 @@
         "lib": ["es2023", "dom"],
         "skipLibCheck": true,
         "skipDefaultLibCheck": true,
-        "baseUrl": ".",
         "paths": {
-            "@nifi/shared": ["libs/shared/src/index.ts"]
+            "@nifi/shared": ["./libs/shared/src/index.ts"]
         }
     },
     "exclude": ["node_modules", "tmp"]

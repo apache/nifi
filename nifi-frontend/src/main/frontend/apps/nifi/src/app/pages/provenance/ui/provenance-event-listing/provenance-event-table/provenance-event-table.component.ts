@@ -15,7 +15,17 @@
  * limitations under the License.
  */
 
-import { AfterViewInit, Component, DestroyRef, EventEmitter, inject, Input, Output, ViewChild } from '@angular/core';
+import {
+    AfterViewInit,
+    Component,
+    DestroyRef,
+    EventEmitter,
+    inject,
+    Input,
+    Output,
+    ViewChild,
+    ChangeDetectionStrategy
+} from '@angular/core';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { MatSortModule, Sort } from '@angular/material/sort';
 import { TextTip, NiFiCommon } from '@nifi/shared';
@@ -64,6 +74,7 @@ import { ErrorContextKey } from '../../../../../state/error';
         MatMenuTrigger,
         ContextErrorBanner
     ],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./provenance-event-table.component.scss']
 })
 export class ProvenanceEventTable implements AfterViewInit {

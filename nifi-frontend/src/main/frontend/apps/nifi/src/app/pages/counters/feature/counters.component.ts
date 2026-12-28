@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, OnDestroy, inject } from '@angular/core';
+import { Component, OnDestroy, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { NiFiState } from '../../../state';
 import { resetCounterState } from '../state/counter-listing/counter-listing.actions';
@@ -24,6 +24,7 @@ import { resetCounterState } from '../state/counter-listing/counter-listing.acti
     selector: 'counters',
     templateUrl: './counters.component.html',
     styleUrls: ['./counters.component.scss'],
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class Counters implements OnDestroy {

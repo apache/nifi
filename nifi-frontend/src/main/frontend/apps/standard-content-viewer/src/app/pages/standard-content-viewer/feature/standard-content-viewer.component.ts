@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { StandardContentViewerState } from '../../../state';
 import { FormBuilder, FormGroup } from '@angular/forms';
@@ -58,6 +58,7 @@ import { json } from '@codemirror/lang-json';
     selector: 'standard-content-viewer',
     templateUrl: './standard-content-viewer.component.html',
     styleUrls: ['./standard-content-viewer.component.scss'],
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class StandardContentViewer {

@@ -15,12 +15,13 @@
  * limitations under the License.
  */
 
-import { Component, Input } from '@angular/core';
+import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 
 @Component({
     selector: 'source-funnel',
     standalone: true,
     templateUrl: './source-funnel.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./source-funnel.component.scss']
 })
 export class SourceFunnel {

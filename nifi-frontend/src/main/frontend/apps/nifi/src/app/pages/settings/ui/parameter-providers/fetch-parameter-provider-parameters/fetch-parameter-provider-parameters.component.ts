@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, DestroyRef, inject, Input, OnInit } from '@angular/core';
+import { Component, DestroyRef, inject, Input, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { AsyncPipe, NgClass } from '@angular/common';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -78,6 +78,7 @@ import { ContextErrorBanner } from '../../../../../ui/common/context-error-banne
         ContextErrorBanner
     ],
     templateUrl: './fetch-parameter-provider-parameters.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./fetch-parameter-provider-parameters.component.scss']
 })
 export class FetchParameterProviderParameters extends CloseOnEscapeDialog implements OnInit {

@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, effect, inject, input, output } from '@angular/core';
+import { Component, effect, inject, input, output, ChangeDetectionStrategy } from '@angular/core';
 
 import { MatButtonModule } from '@angular/material/button';
 import { MatExpansionModule } from '@angular/material/expansion';
@@ -43,6 +43,7 @@ import { ProvenanceEvent } from '../../../state/shared';
         NgxSkeletonLoaderModule,
         ReactiveFormsModule
     ],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./provenance-preview.component.scss']
 })
 export class ProvenancePreview {

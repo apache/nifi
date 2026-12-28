@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { MatSortModule, Sort } from '@angular/material/sort';
@@ -73,6 +73,7 @@ export interface ComponentConnectionRow {
     selector: 'component-connections-dialog',
     imports: [ComponentContext, MatButtonModule, MatDialogModule, MatSortModule, MatTableModule, MatTooltipModule],
     templateUrl: './component-connections-dialog.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./component-connections-dialog.component.scss']
 })
 export class ComponentConnectionsDialog extends CloseOnEscapeDialog {

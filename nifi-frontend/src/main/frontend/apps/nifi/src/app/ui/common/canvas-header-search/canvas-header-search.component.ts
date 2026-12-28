@@ -24,7 +24,8 @@ import {
     input,
     output,
     signal,
-    viewChild
+    viewChild,
+    ChangeDetectionStrategy
 } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { catchError, debounceTime, EMPTY, filter, Observable, switchMap, tap } from 'rxjs';
@@ -71,6 +72,7 @@ const EMPTY_SEARCH_RESULTS: SearchResults = {
         NifiTooltipDirective
     ],
     templateUrl: './canvas-header-search.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./canvas-header-search.component.scss']
 })
 export class CanvasHeaderSearchComponent {

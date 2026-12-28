@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, Input, inject } from '@angular/core';
+import { Component, Input, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MatProgressBar } from '@angular/material/progress-bar';
 import { NiFiCommon, ProcessGroupDrainSummary } from '@nifi/shared';
 import { DRAINING_DESCRIPTION, getDrainPercentCompleted, getDrainStatusDetail } from '../../drain/drain-summary.utils';
@@ -24,6 +24,7 @@ import { DRAINING_DESCRIPTION, getDrainPercentCompleted, getDrainStatusDetail } 
     selector: 'drain-summary-tip',
     imports: [MatProgressBar],
     templateUrl: './drain-summary-tip.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './drain-summary-tip.component.scss'
 })
 export class DrainSummaryTip {

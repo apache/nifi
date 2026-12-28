@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { selectBreadcrumbs, selectCurrentProcessGroupId } from '../../../state/flow/flow.selectors';
 import { Store } from '@ngrx/store';
 import { CanvasState } from '../../../state';
@@ -26,6 +26,7 @@ import { AsyncPipe } from '@angular/common';
     selector: 'fd-footer',
     templateUrl: './footer.component.html',
     imports: [Breadcrumbs, AsyncPipe],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./footer.component.scss']
 })
 export class FooterComponent {

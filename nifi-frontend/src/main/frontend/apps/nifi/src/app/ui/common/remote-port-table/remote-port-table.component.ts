@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Input, Output, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { MatSortModule, Sort } from '@angular/material/sort';
@@ -49,6 +49,7 @@ export type RemotePortSortColumn =
         MatMenuItem,
         MatMenuTrigger
     ],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./remote-port-table.component.scss']
 })
 export class RemotePortTable {

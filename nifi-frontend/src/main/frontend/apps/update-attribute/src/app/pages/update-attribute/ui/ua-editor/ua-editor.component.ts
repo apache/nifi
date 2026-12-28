@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Input, Output, inject, ChangeDetectionStrategy } from '@angular/core';
 import { CdkDrag } from '@angular/cdk/drag-drop';
 import { AbstractControl, FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatDialogModule } from '@angular/material/dialog';
@@ -55,6 +55,7 @@ import { completionKeymap } from '@codemirror/autocomplete';
         Codemirror,
         PropertyHint
     ],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./ua-editor.component.scss']
 })
 export class UaEditor {

@@ -77,8 +77,7 @@ public class StandardFlowEnrichService implements FlowEnrichService {
 
     private static final String DEFAULT_PARAMETER_CONTEXT = "default-parameter-context";
     private static final String NIFI_BUNDLE_GROUP = "org.apache.nifi";
-    private static final String STANDARD_RESTRICTED_SSL_CONTEXT_SERVICE = "org.apache.nifi.ssl.StandardRestrictedSSLContextService";
-    private static final String RESTRICTED_SSL_CONTEXT_SERVICE_API = "org.apache.nifi.ssl.RestrictedSSLContextService";
+    private static final String STANDARD_SSL_CONTEXT_SERVICE = "org.apache.nifi.ssl.StandardSSLContextService";
     private static final String SSL_CONTEXT_SERVICE_API = "org.apache.nifi.ssl.SSLContextService";
     private static final String SSL_CONTEXT_SERVICE_NAR = "nifi-ssl-context-service-nar";
     private static final String STANDARD_SERVICES_API_NAR_ARTIFACT = "nifi-standard-services-api-nar";
@@ -188,15 +187,14 @@ public class StandardFlowEnrichService implements FlowEnrichService {
         sslControllerService.setInstanceIdentifier(PARENT_SSL_CONTEXT_SERVICE_ID);
         sslControllerService.setName(PARENT_SSL_CONTEXT_SERVICE_NAME);
         sslControllerService.setComments(EMPTY);
-        sslControllerService.setType(STANDARD_RESTRICTED_SSL_CONTEXT_SERVICE);
+        sslControllerService.setType(STANDARD_SSL_CONTEXT_SERVICE);
         sslControllerService.setScheduledState(ENABLED);
         sslControllerService.setBulletinLevel(LogLevel.WARN.name());
         sslControllerService.setComponentType(ComponentType.CONTROLLER_SERVICE);
         sslControllerService.setBundle(createBundle(SSL_CONTEXT_SERVICE_NAR));
         sslControllerService.setProperties(sslControllerServiceProperties());
         sslControllerService.setControllerServiceApis(List.of(
-            controllerServiceAPI(SSL_CONTEXT_SERVICE_API, createBundle(STANDARD_SERVICES_API_NAR_ARTIFACT)),
-            controllerServiceAPI(RESTRICTED_SSL_CONTEXT_SERVICE_API, createBundle(STANDARD_SERVICES_API_NAR_ARTIFACT))
+            controllerServiceAPI(SSL_CONTEXT_SERVICE_API, createBundle(STANDARD_SERVICES_API_NAR_ARTIFACT))
         ));
         sslControllerService.setPropertyDescriptors(Map.of());
         return Optional.of(sslControllerService);

@@ -141,7 +141,9 @@
                                 <div class="absolute inset-0 overflow-y-auto p-1">
                                     <process-group-references
                                         [processGroupReferences]="
-                                            request.parameterContext?.component?.boundProcessGroups
+                                            $safeNavigationMigration(
+                                                request.parameterContext?.component?.boundProcessGroups
+                                            )
                                         "></process-group-references>
                                 </div>
                             </div>
@@ -155,7 +157,11 @@
                         <parameter-table
                             formControlName="parameters"
                             [canAddParameters]="!request.parameterContext?.component?.parameterProviderConfiguration"
-                            [inheritsParameters]="inheritsParameters(request.parameterContext?.component?.parameters)"
+                            [inheritsParameters]="
+                                inheritsParameters(
+                                    $safeNavigationMigration(request.parameterContext?.component?.parameters)
+                                )
+                            "
                             [createNewParameter]="createNewParameter"
                             [editParameter]="editParameter"
                             [goToParameter]="goToParameter"

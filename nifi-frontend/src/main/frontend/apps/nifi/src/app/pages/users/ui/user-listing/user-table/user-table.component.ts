@@ -15,7 +15,16 @@
  * limitations under the License.
  */
 
-import { AfterViewInit, Component, DestroyRef, EventEmitter, inject, Input, Output } from '@angular/core';
+import {
+    AfterViewInit,
+    Component,
+    DestroyRef,
+    EventEmitter,
+    inject,
+    Input,
+    Output,
+    ChangeDetectionStrategy
+} from '@angular/core';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { MatSortModule, Sort } from '@angular/material/sort';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
@@ -59,6 +68,7 @@ export interface Tenants {
         MatMenuItem,
         MatMenuTrigger
     ],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./user-table.component.scss']
 })
 export class UserTable implements AfterViewInit {

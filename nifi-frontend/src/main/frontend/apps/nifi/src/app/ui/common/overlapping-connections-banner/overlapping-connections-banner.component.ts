@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, input, output } from '@angular/core';
+import { Component, input, output, ChangeDetectionStrategy } from '@angular/core';
 import { OverlappingConnectionGroup } from '../overlap-detection.utils';
 
 @Component({
@@ -23,6 +23,7 @@ import { OverlappingConnectionGroup } from '../overlap-detection.utils';
     standalone: true,
     imports: [],
     templateUrl: './overlapping-connections-banner.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./overlapping-connections-banner.component.scss']
 })
 export class OverlappingConnectionsBannerComponent {

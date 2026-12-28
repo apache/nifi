@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatTabsModule } from '@angular/material/tabs';
 import { MatDialogModule } from '@angular/material/dialog';
@@ -47,6 +47,7 @@ import { ContextErrorBanner } from '../context-error-banner/context-error-banner
     ],
     templateUrl: './system-diagnostics-dialog.component.html',
     styleUrls: ['./system-diagnostics-dialog.component.scss'],
+    changeDetection: ChangeDetectionStrategy.Eager,
     providers: [
         {
             provide: TABBED_DIALOG_ID,

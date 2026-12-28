@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import {
     selectRemoteProcessGroupIdFromRoute,
     selectRemoteProcessGroupStatus,
@@ -50,6 +50,7 @@ import { RemoteProcessGroupStatusTable } from './remote-process-group-status-tab
     selector: 'remote-process-group-status-listing',
     templateUrl: './remote-process-group-status-listing.component.html',
     imports: [AsyncPipe, NgxSkeletonLoaderComponent, RemoteProcessGroupStatusTable],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./remote-process-group-status-listing.component.scss']
 })
 export class RemoteProcessGroupStatusListing {

@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, ChangeDetectionStrategy } from '@angular/core';
 import { RepositoryStorageTable } from '../common/repository-storage-table/repository-storage-table.component';
 import { NgxSkeletonLoaderModule } from 'ngx-skeleton-loader';
 import {
@@ -45,6 +45,7 @@ import { initialSystemDiagnosticsState } from '../../../../state/system-diagnost
     selector: 'cluster-flow-file-storage-listing',
     imports: [RepositoryStorageTable, NgxSkeletonLoaderModule, AsyncPipe],
     templateUrl: './cluster-flow-file-storage-listing.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './cluster-flow-file-storage-listing.component.scss'
 })
 export class ClusterFlowFileStorageListing {

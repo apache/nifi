@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import {
     ClusterTableFilter,
     ClusterTableFilterColumn
@@ -30,6 +30,7 @@ import { MatSortModule, Sort } from '@angular/material/sort';
     selector: 'cluster-version-table',
     imports: [ClusterTableFilter, MatTableModule, MatSortModule],
     templateUrl: './cluster-version-table.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './cluster-version-table.component.scss'
 })
 export class ClusterVersionTable extends ClusterTable<NodeSnapshot> {

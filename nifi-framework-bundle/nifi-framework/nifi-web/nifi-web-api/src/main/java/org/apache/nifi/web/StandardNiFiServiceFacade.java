@@ -3007,8 +3007,9 @@ public class StandardNiFiServiceFacade implements NiFiServiceFacade {
             for (final RemoteProcessGroupDTO remoteProcessGroupDTO : flow.getRemoteProcessGroups()) {
                 final RemoteProcessGroup remoteProcessGroup = remoteProcessGroupDAO.getRemoteProcessGroup(remoteProcessGroupDTO.getId());
 
-                if (remoteProcessGroup.getAuthorizationIssue() != null) {
-                    remoteProcessGroupDTO.setAuthorizationIssues(Arrays.asList(remoteProcessGroup.getAuthorizationIssue()));
+                final String authorizationIssue = remoteProcessGroup.getAuthorizationIssue();
+                if (authorizationIssue != null) {
+                    remoteProcessGroupDTO.setAuthorizationIssues(Arrays.asList(authorizationIssue));
                 }
             }
         }

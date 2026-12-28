@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from '@angular/core';
 
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { MatSortModule, Sort } from '@angular/material/sort';
@@ -27,6 +27,7 @@ import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
     selector: 'flow-configuration-history-table',
     imports: [MatTableModule, MatSortModule, MatIconButton, MatMenu, MatMenuTrigger, MatMenuItem],
     templateUrl: './flow-configuration-history-table.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./flow-configuration-history-table.component.scss']
 })
 export class FlowConfigurationHistoryTable {

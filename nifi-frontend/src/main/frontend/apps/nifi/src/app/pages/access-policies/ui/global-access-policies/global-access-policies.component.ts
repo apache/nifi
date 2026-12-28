@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, OnDestroy, OnInit, TemplateRef, ViewChild, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, TemplateRef, ViewChild, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { selectCurrentUser } from '../../../../state/current-user/current-user.selectors';
 import {
@@ -50,6 +50,7 @@ import { ErrorContextKey } from '../../../../state/error';
     selector: 'global-access-policies',
     templateUrl: './global-access-policies.component.html',
     styleUrls: ['./global-access-policies.component.scss'],
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class GlobalAccessPolicies implements OnInit, OnDestroy {

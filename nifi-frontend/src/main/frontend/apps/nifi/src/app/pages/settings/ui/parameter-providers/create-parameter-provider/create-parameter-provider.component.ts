@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Observable } from 'rxjs';
 import { DocumentedType } from '../../../../../state/shared';
@@ -27,6 +27,7 @@ import { ExtensionTypesLoadingStatus } from '../../../../../state/extension-type
     selector: 'create-parameter-provider',
     imports: [CommonModule, ExtensionCreation],
     templateUrl: './create-parameter-provider.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./create-parameter-provider.component.scss']
 })
 export class CreateParameterProvider extends CloseOnEscapeDialog {

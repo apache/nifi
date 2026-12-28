@@ -16,7 +16,7 @@
  */
 
 import { NgClass } from '@angular/common';
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from '@angular/core';
 import { MatIconButton } from '@angular/material/button';
 import { StatusVariant } from '../../types';
 
@@ -24,6 +24,7 @@ import { StatusVariant } from '../../types';
     selector: 'status-banner',
     imports: [MatIconButton, NgClass],
     templateUrl: './status-banner.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './status-banner.component.scss'
 })
 export class StatusBanner {

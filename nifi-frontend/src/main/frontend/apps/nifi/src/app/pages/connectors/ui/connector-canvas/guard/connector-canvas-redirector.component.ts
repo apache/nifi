@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { Store } from '@ngrx/store';
@@ -30,6 +30,7 @@ import { NifiSpinnerDirective } from '@nifi/shared';
     selector: 'connector-canvas-redirector',
     standalone: true,
     imports: [CommonModule, MatButton, NifiSpinnerDirective],
+    changeDetection: ChangeDetectionStrategy.Eager,
     templateUrl: './connector-canvas-redirector.component.html'
 })
 export class ConnectorCanvasRedirector {

@@ -25,7 +25,8 @@ import {
     Input,
     OnDestroy,
     Output,
-    ViewChild
+    ViewChild,
+    ChangeDetectionStrategy
 } from '@angular/core';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -51,6 +52,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
         CopyDirective
     ],
     templateUrl: './bulletin-board-list.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./bulletin-board-list.component.scss']
 })
 export class BulletinBoardList implements AfterViewInit, OnDestroy {

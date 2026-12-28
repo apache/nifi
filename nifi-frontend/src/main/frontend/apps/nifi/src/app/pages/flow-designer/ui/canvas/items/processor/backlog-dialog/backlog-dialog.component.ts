@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, DestroyRef, inject, OnDestroy } from '@angular/core';
+import { Component, DestroyRef, inject, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatButton } from '@angular/material/button';
 import { MatTableModule } from '@angular/material/table';
@@ -63,6 +63,7 @@ export interface BacklogRow {
     selector: 'processor-backlog-dialog',
     imports: [MatButton, MatDialogModule, MatTableModule, MatTooltipModule, MatProgressBarModule],
     templateUrl: './backlog-dialog.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./backlog-dialog.component.scss']
 })
 export class ProcessorBacklogDialog extends CloseOnEscapeDialog implements OnDestroy {

@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Input, Output, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { AbstractControl, FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatInputModule } from '@angular/material/input';
@@ -65,6 +65,7 @@ import {
         PropertyVerification
     ],
     styleUrls: ['./edit-registry-client.component.scss'],
+    changeDetection: ChangeDetectionStrategy.Eager,
     providers: [
         {
             provide: TABBED_DIALOG_ID,

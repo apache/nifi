@@ -24,7 +24,8 @@ import {
     Input,
     afterNextRender,
     forwardRef,
-    inject
+    inject,
+    ChangeDetectionStrategy
 } from '@angular/core';
 import { ControlValueAccessor, FormsModule, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -70,6 +71,7 @@ export interface ParameterItem {
         FormsModule
     ],
     styleUrls: ['./parameter-table.component.scss'],
+    changeDetection: ChangeDetectionStrategy.Eager,
     providers: [
         {
             provide: NG_VALUE_ACCESSOR,

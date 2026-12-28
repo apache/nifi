@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, OnDestroy, SecurityContext, inject } from '@angular/core';
+import { Component, OnDestroy, SecurityContext, inject, ChangeDetectionStrategy } from '@angular/core';
 import { NiFiState } from '../../../../state';
 import { Store } from '@ngrx/store';
 import { selectRef } from '../../state/content/content.selectors';
@@ -32,6 +32,7 @@ import { RecreateViewDirective } from '../recreate-view.directive';
     selector: 'external-viewer',
     templateUrl: './external-viewer.component.html',
     imports: [RecreateViewDirective],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./external-viewer.component.scss']
 })
 export class ExternalViewer implements OnDestroy {

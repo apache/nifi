@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Input, Output, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { CreateComponentRequest, CreatePortRequest } from '../../../../state/flow-shared';
@@ -48,6 +48,7 @@ interface RemoteAccessOption {
         ContextErrorBanner
     ],
     templateUrl: './create-port.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./create-port.component.scss']
 })
 export class CreatePort extends CloseOnEscapeDialog {

@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, SecurityContext, inject } from '@angular/core';
+import { Component, SecurityContext, inject, ChangeDetectionStrategy } from '@angular/core';
 import { NiFiState } from '../../../state';
 import { Store } from '@ngrx/store';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
@@ -30,6 +30,7 @@ import { selectDisconnectionAcknowledged } from '../../../state/cluster-summary/
     selector: 'advanced-ui',
     templateUrl: './advanced-ui.component.html',
     imports: [Navigation],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./advanced-ui.component.scss']
 })
 export class AdvancedUi {

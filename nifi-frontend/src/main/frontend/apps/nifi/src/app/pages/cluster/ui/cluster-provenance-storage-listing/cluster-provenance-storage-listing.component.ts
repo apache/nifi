@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, ChangeDetectionStrategy } from '@angular/core';
 import {
     selectClusterListingLoadedTimestamp,
     selectClusterListingStatus,
@@ -46,6 +46,7 @@ import { initialSystemDiagnosticsState } from '../../../../state/system-diagnost
     selector: 'cluster-provenance-storage-listing',
     imports: [AsyncPipe, NgxSkeletonLoaderModule, RepositoryStorageTable],
     templateUrl: './cluster-provenance-storage-listing.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './cluster-provenance-storage-listing.component.scss'
 })
 export class ClusterProvenanceStorageListing {

@@ -80,7 +80,9 @@
                                                                 <mat-select-trigger>
                                                                     {{
                                                                         formatSelectedStartTime(
-                                                                            statusHistoryForm.get('start')?.value
+                                                                            $safeNavigationMigration(
+                                                                                statusHistoryForm.get('start')?.value
+                                                                            )
                                                                         )
                                                                     }}
                                                                 </mat-select-trigger>

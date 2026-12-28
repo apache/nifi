@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from '@angular/core';
 import { CdkDrag, CdkDragEnd } from '@angular/cdk/drag-drop';
 import { NifiTooltipDirective, TextTip } from '@nifi/shared';
 import { ConnectedPosition } from '@angular/cdk/overlay';
@@ -30,6 +30,7 @@ import { ConnectedPosition } from '@angular/cdk/overlay';
     selector: 'new-canvas-item',
     templateUrl: './new-canvas-item.component.html',
     imports: [CdkDrag, NifiTooltipDirective],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./new-canvas-item.component.scss']
 })
 export class NewCanvasItem {

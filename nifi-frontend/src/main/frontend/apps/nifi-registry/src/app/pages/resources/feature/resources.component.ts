@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import {
     selectDropletIdFromRoute,
     selectDroplets,
@@ -43,6 +43,7 @@ import { Router } from '@angular/router';
     selector: 'resources',
     templateUrl: './resources.component.html',
     styleUrl: './resources.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class ResourcesComponent implements OnInit {

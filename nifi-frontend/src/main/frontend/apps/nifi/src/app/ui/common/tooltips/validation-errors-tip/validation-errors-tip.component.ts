@@ -15,13 +15,14 @@
  * limitations under the License.
  */
 
-import { Component, Input } from '@angular/core';
+import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 import { ValidationErrorsTipInput } from '../../../../state/shared';
 
 @Component({
     selector: 'validation-errors-tip',
     templateUrl: './validation-errors-tip.component.html',
     imports: [],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./validation-errors-tip.component.scss']
 })
 export class ValidationErrorsTip {

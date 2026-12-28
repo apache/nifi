@@ -116,14 +116,14 @@ function createMockOverlay(overlayRefs: MockOverlayRef[]) {
     };
 }
 
-async function setup(): Promise<SetupResult> {
+function setup(): SetupResult {
     const overlayRefs: MockOverlayRef[] = [];
     const mockOverlay = createMockOverlay(overlayRefs);
 
-    await TestBed.configureTestingModule({
+    TestBed.configureTestingModule({
         imports: [HostComponent],
         providers: [{ provide: Overlay, useValue: mockOverlay }]
-    }).compileComponents();
+    });
 
     const fixture = TestBed.createComponent(HostComponent);
     fixture.detectChanges();
@@ -134,14 +134,14 @@ async function setup(): Promise<SetupResult> {
     return { fixture, elA, elB, overlayRefs };
 }
 
-async function setupDelayed(): Promise<DelayedSetupResult> {
+function setupDelayed(): DelayedSetupResult {
     const overlayRefs: MockOverlayRef[] = [];
     const mockOverlay = createMockOverlay(overlayRefs);
 
-    await TestBed.configureTestingModule({
+    TestBed.configureTestingModule({
         imports: [DelayedHostComponent],
         providers: [{ provide: Overlay, useValue: mockOverlay }]
-    }).compileComponents();
+    });
 
     const fixture = TestBed.createComponent(DelayedHostComponent);
     fixture.detectChanges();
@@ -162,41 +162,41 @@ describe('NifiTooltipDirective', () => {
     });
 
     it('attaches a tooltip overlay on hover', () => {
-        return setup().then(({ elA, overlayRefs }) => {
-            elA.dispatchEvent(new MouseEvent('mouseenter'));
+        const { elA, overlayRefs } = setup();
 
-            expect(overlayRefs).toHaveLength(1);
-            expect(overlayRefs[0].attach).toHaveBeenCalledTimes(1);
-        });
+        elA.dispatchEvent(new MouseEvent('mouseenter'));
+
+        expect(overlayRefs).toHaveLength(1);
+        expect(overlayRefs[0].attach).toHaveBeenCalledTimes(1);
     });
 
     it('closes the previously open tooltip when a second tooltip opens', () => {
-        return setup().then(({ elA, elB, overlayRefs }) => {
-            elA.dispatchEvent(new MouseEvent('mouseenter'));
-            elB.dispatchEvent(new MouseEvent('mouseenter'));
+        const { elA, elB, overlayRefs } = setup();
 
-            expect(overlayRefs).toHaveLength(2);
-            expect(overlayRefs[0].detach).toHaveBeenCalled();
-            expect(overlayRefs[1].attach).toHaveBeenCalledTimes(1);
-        });
+        elA.dispatchEvent(new MouseEvent('mouseenter'));
+        elB.dispatchEvent(new MouseEvent('mouseenter'));
+
+        expect(overlayRefs).toHaveLength(2);
+        expect(overlayRefs[0].detach).toHaveBeenCalled();
+        expect(overlayRefs[1].attach).toHaveBeenCalledTimes(1);
     });
 
     it('closes a tooltip the pointer had entered when another tooltip opens', () => {
-        return setup().then(({ elA, elB, overlayRefs }) => {
-            elA.dispatchEvent(new MouseEvent('mouseenter'));
+        const { elA, elB, overlayRefs } = setup();
 
-            // move the pointer onto the first tooltip; in the past this pinned it open
-            overlayRefs[0].overlayElement.dispatchEvent(new MouseEvent('mouseenter'));
+        elA.dispatchEvent(new MouseEvent('mouseenter'));
 
-            // opening a second tooltip must still close the first
-            elB.dispatchEvent(new MouseEvent('mouseenter'));
+        // move the pointer onto the first tooltip; in the past this pinned it open
+        overlayRefs[0].overlayElement.dispatchEvent(new MouseEvent('mouseenter'));
 
-            expect(overlayRefs[0].detach).toHaveBeenCalled();
-        });
+        // opening a second tooltip must still close the first
+        elB.dispatchEvent(new MouseEvent('mouseenter'));
+
+        expect(overlayRefs[0].detach).toHaveBeenCalled();
     });
 
-    it('detaches after the close delay when the pointer is not over the tooltip', fakeAsync(async () => {
-        const { elA, overlayRefs } = await setup();
+    it('detaches after the close delay when the pointer is not over the tooltip', fakeAsync(() => {
+        const { elA, overlayRefs } = setup();
 
         vi.spyOn(elA, 'matches').mockReturnValue(false);
 
@@ -210,8 +210,8 @@ describe('NifiTooltipDirective', () => {
         expect(overlayRefs[0].detach).toHaveBeenCalled();
     }));
 
-    it('keeps the tooltip open while the pointer is over it, then closes on tooltip mouseleave', fakeAsync(async () => {
-        const { elA, overlayRefs } = await setup();
+    it('keeps the tooltip open while the pointer is over it, then closes on tooltip mouseleave', fakeAsync(() => {
+        const { elA, overlayRefs } = setup();
 
         vi.spyOn(elA, 'matches').mockReturnValue(false);
 
@@ -230,8 +230,8 @@ describe('NifiTooltipDirective', () => {
         expect(overlayRefs[0].detach).toHaveBeenCalled();
     }));
 
-    it('self-heals and closes when the tooltip mouseleave is dropped after bridging onto it', fakeAsync(async () => {
-        const { elA, overlayRefs } = await setup();
+    it('self-heals and closes when the tooltip mouseleave is dropped after bridging onto it', fakeAsync(() => {
+        const { elA, overlayRefs } = setup();
 
         vi.spyOn(elA, 'matches').mockReturnValue(false);
 
@@ -252,8 +252,8 @@ describe('NifiTooltipDirective', () => {
         expect(overlayRefs[0].detach).toHaveBeenCalled();
     }));
 
-    it('cancels a pending open when the pointer leaves before the tooltip attaches', fakeAsync(async () => {
-        const { elC, overlayRefs } = await setupDelayed();
+    it('cancels a pending open when the pointer leaves before the tooltip attaches', fakeAsync(() => {
+        const { elC, overlayRefs } = setupDelayed();
 
         elC.dispatchEvent(new MouseEvent('mouseenter'));
         elC.dispatchEvent(new MouseEvent('mouseleave'));
@@ -263,8 +263,8 @@ describe('NifiTooltipDirective', () => {
         expect(overlayRefs).toHaveLength(0);
     }));
 
-    it('does not open after the delay when the pointer is no longer over the trigger', fakeAsync(async () => {
-        const { elC, overlayRefs } = await setupDelayed();
+    it('does not open after the delay when the pointer is no longer over the trigger', fakeAsync(() => {
+        const { elC, overlayRefs } = setupDelayed();
 
         // simulate a quick pass-through whose mouseleave was dropped: the open timer
         // still fires, but the pointer is no longer over the trigger
@@ -276,8 +276,8 @@ describe('NifiTooltipDirective', () => {
         expect(overlayRefs).toHaveLength(0);
     }));
 
-    it('opens after the delay when the pointer remains over the trigger', fakeAsync(async () => {
-        const { elC, overlayRefs } = await setupDelayed();
+    it('opens after the delay when the pointer remains over the trigger', fakeAsync(() => {
+        const { elC, overlayRefs } = setupDelayed();
 
         vi.spyOn(elC, 'matches').mockReturnValue(true);
 

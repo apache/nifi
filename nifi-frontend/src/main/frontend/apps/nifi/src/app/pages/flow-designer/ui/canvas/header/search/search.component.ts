@@ -15,7 +15,16 @@
  * limitations under the License.
  */
 
-import { Component, DestroyRef, ElementRef, inject, Input, OnInit, ViewChild } from '@angular/core';
+import {
+    Component,
+    DestroyRef,
+    ElementRef,
+    inject,
+    Input,
+    OnInit,
+    ViewChild,
+    ChangeDetectionStrategy
+} from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { initialState } from '../../../../state/flow/flow.reducer';
 import { debounceTime, filter, take, tap } from 'rxjs';
@@ -46,6 +55,7 @@ import { ErrorHelper } from '../../../../../../service/error-helper.service';
     selector: 'search',
     templateUrl: './search.component.html',
     styleUrls: ['./search.component.scss'],
+    changeDetection: ChangeDetectionStrategy.Eager,
     imports: [
         ReactiveFormsModule,
         CdkOverlayOrigin,

@@ -15,7 +15,16 @@
  * limitations under the License.
  */
 
-import { AfterViewInit, Component, DestroyRef, EventEmitter, inject, Input, Output } from '@angular/core';
+import {
+    AfterViewInit,
+    Component,
+    DestroyRef,
+    EventEmitter,
+    inject,
+    Input,
+    Output,
+    ChangeDetectionStrategy
+} from '@angular/core';
 import { CounterEntity } from '../../../state/counter-listing';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { MatSortModule, Sort } from '@angular/material/sort';
@@ -43,6 +52,7 @@ import { MatButton } from '@angular/material/button';
         MatSortModule,
         MatButton
     ],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./counter-table.component.scss']
 })
 export class CounterTable implements AfterViewInit {

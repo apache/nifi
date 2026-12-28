@@ -23,7 +23,8 @@ import {
     ElementRef,
     inject,
     OnInit,
-    viewChild
+    viewChild,
+    ChangeDetectionStrategy
 } from '@angular/core';
 import { NiFiState } from '../../../state';
 import { Store } from '@ngrx/store';
@@ -55,6 +56,7 @@ import { concatLatestFrom } from '@ngrx/operators';
     selector: 'documentation',
     templateUrl: './documentation.component.html',
     styleUrls: ['./documentation.component.scss'],
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class Documentation implements OnInit, AfterViewInit {

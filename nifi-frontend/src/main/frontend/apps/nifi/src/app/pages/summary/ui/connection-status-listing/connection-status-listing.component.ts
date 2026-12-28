@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { SummaryListingState } from '../../state/summary-listing';
 import { initialState } from '../../state/summary-listing/summary-listing.reducer';
@@ -50,6 +50,7 @@ import { ConnectionStatusTable } from './connection-status-table/connection-stat
     selector: 'connection-status-listing',
     templateUrl: './connection-status-listing.component.html',
     imports: [AsyncPipe, NgxSkeletonLoaderComponent, ConnectionStatusTable],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./connection-status-listing.component.scss']
 })
 export class ConnectionStatusListing {

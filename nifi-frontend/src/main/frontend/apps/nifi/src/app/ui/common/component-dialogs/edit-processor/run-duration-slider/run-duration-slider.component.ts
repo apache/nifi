@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, forwardRef } from '@angular/core';
+import { Component, forwardRef, ChangeDetectionStrategy } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { MatSliderModule } from '@angular/material/slider';
 
@@ -24,6 +24,7 @@ import { MatSliderModule } from '@angular/material/slider';
     templateUrl: './run-duration-slider.component.html',
     imports: [MatSliderModule],
     styleUrls: ['./run-duration-slider.component.scss'],
+    changeDetection: ChangeDetectionStrategy.Eager,
     providers: [
         {
             provide: NG_VALUE_ACCESSOR,

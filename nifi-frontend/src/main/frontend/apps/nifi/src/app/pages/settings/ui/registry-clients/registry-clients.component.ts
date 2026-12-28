@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Store } from '@ngrx/store';
 import {
     selectRegistryClient,
@@ -51,6 +51,7 @@ import { navigateToComponentDocumentation } from '../../../../state/documentatio
     selector: 'registry-clients',
     templateUrl: './registry-clients.component.html',
     imports: [AsyncPipe, NgxSkeletonLoaderComponent, MatIconButton, RegistryClientTable],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./registry-clients.component.scss']
 })
 export class RegistryClients implements OnInit, OnDestroy {

@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, Input } from '@angular/core';
+import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 import { RegistryClientEntity } from '../../../../state/shared';
 
 export interface VersionControlInformation {
@@ -42,6 +42,7 @@ export interface VersionControlTipInput {
 @Component({
     selector: 'version-control-tip',
     templateUrl: './version-control-tip.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./version-control-tip.component.scss']
 })
 export class VersionControlTip {

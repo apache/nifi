@@ -15,11 +15,12 @@
  * limitations under the License.
  */
 
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 
 @Component({
     selector: 'root-group-redirector',
     standalone: true,
+    changeDetection: ChangeDetectionStrategy.Eager,
     template: ''
 })
 export class RootGroupRedirector {}

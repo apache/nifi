@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, Input, OnInit, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Input, OnInit, Output, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { Droplet } from '../../../../../state/droplets';
 import { MatSortModule, Sort } from '@angular/material/sort';
@@ -35,6 +35,7 @@ import {
     selector: 'droplet-table',
     imports: [MatTableModule, MatSortModule, MatMenuModule, MatButtonModule],
     templateUrl: './droplet-table.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './droplet-table.component.scss'
 })
 export class DropletTableComponent implements OnInit {

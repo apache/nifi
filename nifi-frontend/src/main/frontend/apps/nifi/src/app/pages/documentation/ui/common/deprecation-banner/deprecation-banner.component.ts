@@ -15,12 +15,13 @@
  * limitations under the License.
  */
 
-import { Component, Input } from '@angular/core';
+import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 import { SeeAlsoComponent } from '../see-also/see-also.component';
 
 @Component({
     selector: 'deprecation-banner',
     imports: [SeeAlsoComponent],
+    changeDetection: ChangeDetectionStrategy.Eager,
     templateUrl: './deprecation-banner.component.html'
 })
 export class DeprecationBannerComponent {

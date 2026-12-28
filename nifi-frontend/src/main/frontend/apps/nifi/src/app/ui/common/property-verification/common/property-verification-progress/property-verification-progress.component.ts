@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatButton } from '@angular/material/button';
 import { MatDialogActions, MatDialogClose, MatDialogContent, MatDialogTitle } from '@angular/material/dialog';
@@ -35,6 +35,7 @@ import { Observable, of } from 'rxjs';
         MatProgressBar
     ],
     templateUrl: './property-verification-progress.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './property-verification-progress.component.scss'
 })
 export class PropertyVerificationProgress {

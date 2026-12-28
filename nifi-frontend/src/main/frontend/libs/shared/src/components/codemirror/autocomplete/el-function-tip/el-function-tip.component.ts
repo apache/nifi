@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, Input, inject } from '@angular/core';
+import { Component, Input, inject, ChangeDetectionStrategy } from '@angular/core';
 import { NiFiCommon } from '../../../../services/nifi-common.service';
 import { ElFunction, ElFunctionTipInput } from '../../../../types';
 
@@ -23,6 +23,7 @@ import { ElFunction, ElFunctionTipInput } from '../../../../types';
     selector: 'el-function-tip',
     standalone: true,
     templateUrl: './el-function-tip.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./el-function-tip.component.scss']
 })
 export class ElFunctionTip {

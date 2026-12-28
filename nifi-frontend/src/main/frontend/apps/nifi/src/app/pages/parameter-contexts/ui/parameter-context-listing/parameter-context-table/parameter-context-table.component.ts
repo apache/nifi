@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Input, Output, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { MatSortModule, Sort } from '@angular/material/sort';
 import { NiFiCommon, NifiTooltipDirective } from '@nifi/shared';
@@ -32,6 +32,7 @@ import { ProcessGroupTip } from '../../../../../ui/common/tooltips/process-group
     selector: 'parameter-context-table',
     templateUrl: './parameter-context-table.component.html',
     styleUrls: ['./parameter-context-table.component.scss'],
+    changeDetection: ChangeDetectionStrategy.Eager,
     imports: [
         MatTableModule,
         MatSortModule,

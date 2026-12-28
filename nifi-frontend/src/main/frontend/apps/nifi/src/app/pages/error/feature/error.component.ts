@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, OnDestroy, inject } from '@angular/core';
+import { Component, OnDestroy, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { selectFullScreenError } from '../../../state/error/error.selectors';
 import { NiFiState } from '../../../state';
@@ -27,6 +27,7 @@ import { PageContent } from '../../../ui/common/page-content/page-content.compon
     selector: 'error',
     templateUrl: './error.component.html',
     imports: [AsyncPipe, PageContent],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./error.component.scss']
 })
 export class Error implements OnDestroy {

@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, DestroyRef, ElementRef, OnInit, viewChild, inject } from '@angular/core';
+import { Component, DestroyRef, ElementRef, OnInit, viewChild, inject, ChangeDetectionStrategy } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { NiFiState } from '../../../../state';
@@ -88,6 +88,7 @@ function connectorWizardConfigFactory(): ConnectorWizardConfig {
         { provide: ConnectorWizardStore, useExisting: StandardConnectorWizardStore },
         { provide: CONNECTOR_WIZARD_CONFIG, useFactory: connectorWizardConfigFactory }
     ],
+    changeDetection: ChangeDetectionStrategy.Eager,
     host: {
         class: 'block h-full'
     }

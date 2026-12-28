@@ -14,16 +14,16 @@
     },
     "private": true,
     "dependencies": {
-        "@angular/animations": "21.2.25",
-        "@angular/cdk": "21.2.14",
-        "@angular/common": "21.2.25",
-        "@angular/compiler": "21.2.25",
-        "@angular/core": "21.2.25",
-        "@angular/forms": "21.2.25",
-        "@angular/material": "21.2.14",
-        "@angular/platform-browser": "21.2.25",
-        "@angular/platform-browser-dynamic": "21.2.25",
-        "@angular/router": "21.2.25",
+        "@angular/animations": "22.3.4",
+        "@angular/cdk": "22.3.4",
+        "@angular/common": "22.3.4",
+        "@angular/compiler": "22.3.4",
+        "@angular/core": "22.3.4",
+        "@angular/forms": "22.3.4",
+        "@angular/material": "22.3.4",
+        "@angular/platform-browser": "22.3.4",
+        "@angular/platform-browser-dynamic": "22.3.4",
+        "@angular/router": "22.3.4",
         "@codemirror/autocomplete": "^6.11.1",
         "@codemirror/commands": "^6.8.0",
         "@codemirror/lang-json": "^6.0.1",
@@ -38,12 +38,12 @@
         "@lezer/generator": "^1.7.0",
         "@lezer/highlight": "^1.2.0",
         "@lezer/lr": "^1.4.0",
-        "@ngrx/effects": "21.0.1",
-        "@ngrx/operators": "21.0.1",
-        "@ngrx/router-store": "21.0.1",
-        "@ngrx/signals": "21.0.1",
-        "@ngrx/store": "21.0.1",
-        "@ngrx/store-devtools": "21.0.1",
+        "@ngrx/effects": "22.0.1",
+        "@ngrx/operators": "22.0.1",
+        "@ngrx/router-store": "22.0.1",
+        "@ngrx/signals": "22.0.1",
+        "@ngrx/store": "22.0.1",
+        "@ngrx/store-devtools": "22.0.1",
         "@types/js-beautify": "^1.14.3",
         "clipboard": "^2.0.11",
         "d3": "^7.8.5",
@@ -52,33 +52,33 @@
         "immer": "10.0.3",
         "js-beautify": "^1.15.1",
         "marked": "^17.0.0",
-        "ngx-markdown": "^21.1.0",
+        "ngx-markdown": "^22.1.1",
         "ngx-skeleton-loader": "^12.0.0",
         "prismjs": "^1.30.0",
         "rxjs": "~7.8.2",
         "tslib": "^2.6.2",
         "uuid": "^14.0.0",
-        "zone.js": "0.16.1"
+        "zone.js": "0.16.4"
     },
     "devDependencies": {
         "@analogjs/vite-plugin-angular": "^2.8.1",
         "@analogjs/vitest-angular": "^2.8.1",
-        "@angular-devkit/build-angular": "21.2.29",
-        "@angular-devkit/core": "21.2.29",
-        "@angular-devkit/schematics": "21.2.29",
-        "@angular-eslint/eslint-plugin": "21.3.0",
-        "@angular-eslint/eslint-plugin-template": "21.3.0",
-        "@angular-eslint/template-parser": "21.3.0",
-        "@angular/build": "21.2.29",
-        "@angular/cli": "21.2.29",
-        "@angular/compiler-cli": "21.2.25",
+        "@angular-devkit/build-angular": "22.3.2",
+        "@angular-devkit/core": "22.3.2",
+        "@angular-devkit/schematics": "22.3.2",
+        "@angular-eslint/eslint-plugin": "22.8.0",
+        "@angular-eslint/eslint-plugin-template": "22.8.0",
+        "@angular-eslint/template-parser": "22.8.0",
+        "@angular/build": "22.3.2",
+        "@angular/cli": "22.3.2",
+        "@angular/compiler-cli": "22.3.4",
         "@eslint/eslintrc": "^3.3.7",
         "@eslint/js": "^10.0.1",
-        "@nx/angular": "22.7.12",
-        "@nx/eslint": "22.7.12",
-        "@nx/eslint-plugin": "22.7.12",
-        "@nx/workspace": "22.7.12",
-        "@schematics/angular": "21.2.29",
+        "@nx/angular": "23.3.3",
+        "@nx/eslint": "23.3.3",
+        "@nx/eslint-plugin": "23.3.3",
+        "@nx/workspace": "23.3.3",
+        "@schematics/angular": "22.3.2",
         "@tailwindcss/postcss": "^4.2.2",
         "@types/d3": "^7.4.3",
         "@types/humanize-duration": "^3.27.3",
@@ -87,6 +87,7 @@
         "@typescript-eslint/parser": "8.72.1",
         "@typescript-eslint/utils": "8.72.1",
         "@vitest/coverage-v8": "^4.1.12",
+        "angular-eslint": "22.8.0",
         "body-parser": "^2.4.0",
         "env-cmd": "^10.1.0",
         "eslint": "^10.0.3",
@@ -95,13 +96,13 @@
         "globals": "^17.4.0",
         "happy-dom": "^21.0.4",
         "ng-mocks": "^14.12.2",
-        "ng-packagr": "21.2.7",
-        "nx": "22.7.12",
+        "ng-packagr": "22.3.0",
+        "nx": "23.3.3",
         "postcss": "^8.5.25",
         "prettier": "~3.8.3",
         "tailwindcss": "^4.2.2",
         "ts-node": "^10.9.2",
-        "typescript": "5.9.3",
+        "typescript": "6.0.3",
         "typescript-eslint": "^8.72.1",
         "vite-tsconfig-paths": "^6.1.1",
         "vitest": "^4.1.12"
@@ -110,14 +111,12 @@
         "node": "^24.22.1"
     },
     "overrides": {
-        "@angular/build": {
-            "undici": "^8.12.3"
-        },
-        "@module-federation/dts-plugin": {
-            "undici": "^8.12.3"
-        },
         "nx": {
-            "brace-expansion": "^2.1.4"
+            "minimatch": "10.2.6",
+            "undici": "^8.12.3"
+        },
+        "@nx/devkit": {
+            "minimatch": "10.2.6"
         },
         "sockjs": {
             "uuid": "^11.1.1"
@@ -138,18 +137,6 @@
         "tar": "8.0.2",
         "@angular-devkit/build-angular": {
             "http-proxy-middleware": "^3.0.11"
-        },
-        "@nx/module-federation": {
-            "http-proxy-middleware": "^3.0.11",
-            "@rspack/dev-server": {
-                "http-proxy-middleware": "^2.0.12"
-            }
-        },
-        "@nx/rspack": {
-            "http-proxy-middleware": "^3.0.11",
-            "@rspack/dev-server": {
-                "http-proxy-middleware": "^2.0.12"
-            }
         }
     },
     "browser": {

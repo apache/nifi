@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { ContentViewerService } from '../../service/content-viewer.service';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ErrorHelper } from '../../../../service/error-helper.service';
@@ -29,6 +29,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
     selector: 'hex-viewer',
     templateUrl: './hex-viewer.component.html',
     imports: [],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./hex-viewer.component.scss']
 })
 export class HexViewer {

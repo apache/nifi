@@ -15,7 +15,16 @@
  * limitations under the License.
  */
 
-import { AfterViewInit, Component, DestroyRef, EventEmitter, inject, Input, Output } from '@angular/core';
+import {
+    AfterViewInit,
+    Component,
+    DestroyRef,
+    EventEmitter,
+    inject,
+    Input,
+    Output,
+    ChangeDetectionStrategy
+} from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { debounceTime } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -47,6 +56,7 @@ export interface SummaryTableFilterContext extends SummaryTableFilterArgs {
     selector: 'summary-table-filter',
     templateUrl: './summary-table-filter.component.html',
     imports: [ReactiveFormsModule, MatLabel, MatFormField, MatInput, MatSelect, MatOption, MatCheckbox],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./summary-table-filter.component.scss']
 })
 export class SummaryTableFilter implements AfterViewInit {

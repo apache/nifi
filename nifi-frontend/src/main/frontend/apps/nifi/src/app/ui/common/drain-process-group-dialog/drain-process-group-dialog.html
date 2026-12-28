@@ -17,7 +17,7 @@
 
 <h2 mat-dialog-title>Drain Process Group</h2>
 @if (drainState$ | async; as drainState) {
-    @if (getFailureMessages(drainState.drainRequest?.failureReason); as failureMessages) {
+    @if (getFailureMessages($safeNavigationMigration(drainState.drainRequest?.failureReason)); as failureMessages) {
         @if (failureMessages.length > 0) {
             <error-banner [messages]="failureMessages" [showErrorIcon]="true" [allowDismiss]="false"></error-banner>
         }

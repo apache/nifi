@@ -40,7 +40,7 @@
                             <div class="h-full flex flex-col">
                                 <component-context
                                     [type]="'Processor'"
-                                    [name]="processorDetails?.name"></component-context>
+                                    [name]="$safeNavigationMigration(processorDetails?.name)"></component-context>
                                 <div class="mt-2">
                                     <mat-form-field>
                                         <mat-label>
@@ -117,14 +117,18 @@
                                             ><mat-hint>The specification is valid.</mat-hint>
                                         } @else if (
                                             joltState.validate().validationResponse?.valid === false &&
-                                            joltState.validate().validationResponse?.message !== null
+                                            $safeNavigationMigration(
+                                                joltState.validate().validationResponse?.message
+                                            ) !== null
                                         ) {
                                             <i
                                                 class="fa fa-warning caution-color mr-2"
                                                 nifiTooltip
                                                 [tooltipComponentType]="TextTip"
                                                 [tooltipInputData]="
-                                                    joltState.validate().validationResponse?.message
+                                                    $safeNavigationMigration(
+                                                        joltState.validate().validationResponse?.message
+                                                    )
                                                 "></i
                                             ><mat-hint>{{ joltState.validate().validationResponse?.message }}</mat-hint>
                                         } @else if (joltState.validate().validationFailureResponse) {
@@ -133,7 +137,9 @@
                                                 nifiTooltip
                                                 [tooltipComponentType]="TextTip"
                                                 [tooltipInputData]="
-                                                    joltState.validate().validationFailureResponse?.message
+                                                    $safeNavigationMigration(
+                                                        joltState.validate().validationFailureResponse?.message
+                                                    )
                                                 "></i
                                             ><mat-hint>{{
                                                 joltState.validate().validationFailureResponse?.message
@@ -161,7 +167,9 @@
                                                 nifiTooltip
                                                 [tooltipComponentType]="TextTip"
                                                 [tooltipInputData]="
-                                                    joltState.properties().savePropertiesFailureResponse?.message
+                                                    $safeNavigationMigration(
+                                                        joltState.properties().savePropertiesFailureResponse?.message
+                                                    )
                                                 "></i
                                             ><mat-hint>{{
                                                 joltState.properties().savePropertiesFailureResponse?.message
@@ -318,7 +326,9 @@
                                                     nifiTooltip
                                                     [tooltipComponentType]="TextTip"
                                                     [tooltipInputData]="
-                                                        joltState.transform().transformationFailureResponse?.message
+                                                        $safeNavigationMigration(
+                                                            joltState.transform().transformationFailureResponse?.message
+                                                        )
                                                     "></i
                                                 ><mat-hint>{{
                                                     joltState.transform().transformationFailureResponse?.message

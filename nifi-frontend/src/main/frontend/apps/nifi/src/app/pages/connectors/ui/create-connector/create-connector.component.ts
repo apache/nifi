@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Output, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { AsyncPipe } from '@angular/common';
 import { CloseOnEscapeDialog } from '@nifi/shared';
@@ -31,6 +31,7 @@ import {
     selector: 'create-connector',
     imports: [ExtensionCreation, AsyncPipe],
     templateUrl: './create-connector.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./create-connector.component.scss']
 })
 export class CreateConnector extends CloseOnEscapeDialog {

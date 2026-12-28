@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, Input, inject } from '@angular/core';
+import { Component, Input, inject, ChangeDetectionStrategy } from '@angular/core';
 import { NiFiCommon } from '../../../../services/nifi-common.service';
 import { Parameter, ParameterTipInput } from '../../../../types';
 
@@ -23,6 +23,7 @@ import { Parameter, ParameterTipInput } from '../../../../types';
     selector: 'parameter-tip',
     standalone: true,
     templateUrl: './parameter-tip.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./parameter-tip.component.scss']
 })
 export class ParameterTip {

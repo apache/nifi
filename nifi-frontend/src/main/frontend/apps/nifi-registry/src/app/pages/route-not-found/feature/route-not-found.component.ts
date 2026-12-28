@@ -15,13 +15,14 @@
  * limitations under the License.
  */
 
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { PageContent } from '../../../ui/common/page-content/page-content.component';
 
 @Component({
     selector: 'app-route-not-found',
     templateUrl: './route-not-found.component.html',
     styleUrl: './route-not-found.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
     imports: [PageContent]
 })
 export class RouteNotFound {}

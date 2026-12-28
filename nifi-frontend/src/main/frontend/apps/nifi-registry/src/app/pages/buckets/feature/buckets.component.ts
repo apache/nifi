@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { selectBucketIdFromRoute, selectBuckets, selectBucketsState } from '../../../state/buckets/buckets.selectors';
 import { loadBuckets, openCreateBucketDialog } from '../../../state/buckets/buckets.actions';
 import { Bucket } from '../../../state/buckets';
@@ -35,6 +35,7 @@ import { Router } from '@angular/router';
     selector: 'buckets',
     templateUrl: './buckets.component.html',
     styleUrl: './buckets.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class BucketsComponent implements OnInit, OnDestroy {

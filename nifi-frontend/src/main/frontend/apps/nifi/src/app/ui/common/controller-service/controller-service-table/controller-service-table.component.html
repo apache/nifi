@@ -37,7 +37,7 @@
                                     nifiTooltip
                                     [delayClose]="true"
                                     [tooltipComponentType]="TextTip"
-                                    [tooltipInputData]="item.component?.comments"></div>
+                                    [tooltipInputData]="$safeNavigationMigration(item.component?.comments)"></div>
                             }
                             @if (hasErrors(item)) {
                                 <div

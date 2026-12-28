@@ -15,13 +15,14 @@
  * limitations under the License.
  */
 
-import { Component, Input } from '@angular/core';
+import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 import { SearchMatchTipInput } from '../../../../state/shared';
 
 @Component({
     selector: 'search-match-tip',
     templateUrl: './search-match-tip.component.html',
     imports: [],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./search-match-tip.component.scss']
 })
 export class SearchMatchTip {

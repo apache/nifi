@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from '@angular/core';
 import { MatIconButton } from '@angular/material/button';
 import { ConfigVerificationResult, Outcome } from '../../../state/property-verification';
 
@@ -23,6 +23,7 @@ import { ConfigVerificationResult, Outcome } from '../../../state/property-verif
     selector: 'property-verification',
     imports: [MatIconButton],
     templateUrl: './property-verification.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './property-verification.component.scss'
 })
 export class PropertyVerification {

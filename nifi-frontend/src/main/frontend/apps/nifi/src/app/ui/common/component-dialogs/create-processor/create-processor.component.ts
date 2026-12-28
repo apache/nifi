@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Input, Output, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { CreateProcessorDialogRequest, CreateProcessorRequest } from '../../../../state/flow-shared';
 import { ExtensionCreation } from '../../extension-creation/extension-creation.component';
@@ -28,6 +28,7 @@ import { ExtensionTypesLoadingStatus } from '../../../../state/extension-types';
     selector: 'create-processor',
     imports: [ExtensionCreation, AsyncPipe],
     templateUrl: './create-processor.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./create-processor.component.scss']
 })
 export class CreateProcessor {

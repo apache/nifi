@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, OnDestroy, ViewChild, inject } from '@angular/core';
+import { Component, OnDestroy, ViewChild, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { NiFiState } from '../../../../state';
 import { NgxSkeletonLoaderModule } from 'ngx-skeleton-loader';
@@ -56,6 +56,7 @@ import { DeprecationBannerComponent } from '../common/deprecation-banner/depreca
         DeprecationBannerComponent
     ],
     templateUrl: './connector-definition.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './connector-definition.component.scss'
 })
 export class ConnectorDefinitionComponent implements OnDestroy {

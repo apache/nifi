@@ -16,7 +16,7 @@
  */
 
 import { js_beautify } from 'js-beautify';
-import { Component, OnDestroy, inject } from '@angular/core';
+import { Component, OnDestroy, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { NiFiJoltTransformJsonUiState } from '../../../state';
 import {
@@ -96,6 +96,7 @@ const JS_BEAUTIFY_OPTIONS = {
     selector: 'jolt-transform-json-ui',
     templateUrl: './jolt-transform-json-ui.component.html',
     styleUrls: ['./jolt-transform-json-ui.component.scss'],
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class JoltTransformJsonUi implements OnDestroy {

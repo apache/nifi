@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Input, Output, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { EditTenantRequest, EditTenantResponse, UserEntity, UserGroupEntity } from '../../../state/shared';
 import { MatButtonModule } from '@angular/material/button';
@@ -59,6 +59,7 @@ import { ContextErrorBanner } from '../context-error-banner/context-error-banner
         ContextErrorBanner
     ],
     templateUrl: './edit-tenant-dialog.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./edit-tenant-dialog.component.scss']
 })
 export class EditTenantDialog extends CloseOnEscapeDialog {

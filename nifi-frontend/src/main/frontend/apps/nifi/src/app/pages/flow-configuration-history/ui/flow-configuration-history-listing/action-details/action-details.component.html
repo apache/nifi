@@ -35,7 +35,11 @@
                                 <ng-container
                                     *ngTemplateOutlet="
                                         formatValue;
-                                        context: { $implicit: getRemoteProcessGroupDetails(action)?.uri }
+                                        context: {
+                                            $implicit: $safeNavigationMigration(
+                                                getRemoteProcessGroupDetails(action)?.uri
+                                            )
+                                        }
                                     "></ng-container>
                             </div>
                         } @else {
@@ -44,7 +48,9 @@
                                 <ng-container
                                     *ngTemplateOutlet="
                                         formatValue;
-                                        context: { $implicit: getExtensionDetails(action)?.type }
+                                        context: {
+                                            $implicit: $safeNavigationMigration(getExtensionDetails(action)?.type)
+                                        }
                                     "></ng-container>
                             </div>
                         }

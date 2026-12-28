@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, OnDestroy, computed, inject } from '@angular/core';
+import { Component, OnDestroy, computed, inject, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Store } from '@ngrx/store';
 import { combineLatest, distinctUntilChanged, filter, switchMap, take } from 'rxjs';
@@ -53,6 +53,7 @@ import {
 @Component({
     selector: 'connector-remote-ports',
     templateUrl: './connector-remote-ports.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class ConnectorRemotePortsComponent implements OnDestroy {

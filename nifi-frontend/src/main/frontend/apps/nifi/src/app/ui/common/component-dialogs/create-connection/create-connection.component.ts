@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Input, Output, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import {
     ConnectionCreateBody,
@@ -93,6 +93,7 @@ import { getConnectableTypeForDestination, getConnectableTypeForSource } from '.
         ContextErrorBanner
     ],
     templateUrl: './create-connection.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./create-connection.component.scss']
 })
 export class CreateConnection extends CloseOnEscapeDialog {

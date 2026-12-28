@@ -19,6 +19,8 @@ import { FlatCompat } from '@eslint/eslintrc';
 import { dirname } from 'path';
 import { fileURLToPath } from 'url';
 import js from '@eslint/js';
+import angular from 'angular-eslint';
+import nxEslintPlugin from '@nx/eslint-plugin';
 import baseConfig from '../../eslint.config.mjs';
 
 const compat = new FlatCompat({
@@ -38,16 +40,10 @@ export default [
             }
         }
     },
+    ...nxEslintPlugin.configs['flat/angular'],
     ...compat
         .config({
-            extends: [
-                'plugin:@nx/angular',
-                'eslint:recommended',
-                'plugin:@typescript-eslint/recommended',
-                'plugin:@angular-eslint/recommended',
-                'plugin:@angular-eslint/template/process-inline-templates',
-                'plugin:prettier/recommended'
-            ]
+            extends: ['eslint:recommended', 'plugin:@typescript-eslint/recommended', 'plugin:prettier/recommended']
         })
         .map((config) => ({
             ...config,
@@ -71,6 +67,7 @@ export default [
                     }
                 ],
                 '@angular-eslint/component-class-suffix': 'off',
+                '@angular-eslint/prefer-on-push-component-change-detection': 'off',
                 '@typescript-eslint/no-explicit-any': 'off',
                 '@typescript-eslint/ban-ts-comment': 'off',
                 '@typescript-eslint/no-non-null-assertion': 'off',
@@ -86,15 +83,11 @@ export default [
                 '@angular-eslint/prefer-standalone': 'off'
             }
         })),
-    ...compat
-        .config({
-            extends: ['plugin:@nx/angular-template']
-        })
-        .map((config) => ({
-            ...config,
-            files: ['**/*.html'],
-            rules: {
-                ...config.rules
-            }
-        }))
+    ...angular.configs.templateRecommended.map((config) => ({
+        ...config,
+        files: ['**/*.html'],
+        rules: {
+            ...config.rules
+        }
+    }))
 ];

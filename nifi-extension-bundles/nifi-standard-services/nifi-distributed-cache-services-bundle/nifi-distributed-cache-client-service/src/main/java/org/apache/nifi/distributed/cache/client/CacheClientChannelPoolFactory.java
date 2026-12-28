@@ -70,7 +70,14 @@ class CacheClientChannelPoolFactory {
                                          final EventLoopGroup eventLoopGroup) {
         final SSLContext sslContext = (sslContextProvider == null) ? null : sslContextProvider.createContext();
         final Bootstrap bootstrap = new Bootstrap();
-        final CacheClientChannelInitializer initializer = new CacheClientChannelInitializer(sslContext, factory, Duration.ofMillis(timeoutMillis), Duration.ofMillis(timeoutMillis));
+        final CacheClientChannelInitializer initializer = new CacheClientChannelInitializer(
+                hostname,
+                port,
+                sslContext,
+                factory,
+                Duration.ofMillis(timeoutMillis),
+                Duration.ofMillis(timeoutMillis)
+        );
         bootstrap.group(eventLoopGroup)
                 .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, timeoutMillis)
                 .remoteAddress(hostname, port)

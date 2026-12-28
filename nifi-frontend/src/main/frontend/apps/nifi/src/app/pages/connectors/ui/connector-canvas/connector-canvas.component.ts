@@ -24,7 +24,8 @@ import {
     inject,
     HostListener,
     signal,
-    viewChild
+    viewChild,
+    ChangeDetectionStrategy
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { CdkDragEnd } from '@angular/cdk/drag-drop';
@@ -123,6 +124,7 @@ import { NewCanvasItem } from '../../../../ui/common/canvas/new-canvas-item/new-
     ],
     templateUrl: './connector-canvas.component.html',
     styleUrl: './connector-canvas.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
     providers: [ConnectorCanvasCommands, ConnectorCanvasContextMenu]
 })
 export class ConnectorCanvasComponent implements OnInit, OnDestroy {

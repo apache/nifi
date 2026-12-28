@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, Input, inject } from '@angular/core';
+import { Component, Input, inject, ChangeDetectionStrategy } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { selectLogoutSupported } from '../../../state/current-user/current-user.selectors';
 import { Store } from '@ngrx/store';
@@ -27,6 +27,7 @@ import { logout } from '../../../state/current-user/current-user.actions';
     selector: 'page-content',
     templateUrl: './page-content.component.html',
     imports: [RouterLink],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./page-content.component.scss']
 })
 export class PageContent {

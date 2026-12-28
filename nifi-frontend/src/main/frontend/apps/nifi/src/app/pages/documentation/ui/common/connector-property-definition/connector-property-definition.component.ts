@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, Input, inject } from '@angular/core';
+import { Component, Input, inject, ChangeDetectionStrategy } from '@angular/core';
 import { NiFiCommon, NifiTooltipDirective, TextTip } from '@nifi/shared';
 import { ConnectorPropertyDescriptor, ConnectorPropertyDependency } from '../../../state/connector-definition';
 import { PropertyAllowableValue } from '../../../state';
@@ -24,6 +24,7 @@ import { PropertyAllowableValue } from '../../../state';
     selector: 'connector-property-definition',
     imports: [NifiTooltipDirective],
     templateUrl: './connector-property-definition.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './connector-property-definition.component.scss'
 })
 export class ConnectorPropertyDefinitionComponent {

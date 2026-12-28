@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Input, Output, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { BulletinsTip } from '../../../../../ui/common/tooltips/bulletins-tip/bulletins-tip.component';
 import { ValidationErrorsTip } from '../../../../../ui/common/tooltips/validation-errors-tip/validation-errors-tip.component';
@@ -34,6 +34,7 @@ import { ContextErrorBanner } from '../../../../../ui/common/context-error-banne
     selector: 'flowfile-table',
     templateUrl: './flowfile-table.component.html',
     imports: [MatTableModule, RouterLink, MatIconButton, MatMenu, MatMenuItem, MatMenuTrigger, ContextErrorBanner],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./flowfile-table.component.scss']
 })
 export class FlowFileTable {

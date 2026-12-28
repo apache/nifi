@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, Input, OnDestroy, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Input, OnDestroy, Output, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FieldDescriptor } from '../../../../state/status-history';
 import * as d3 from 'd3';
 import { NiFiCommon } from '@nifi/shared';
@@ -27,6 +27,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
     selector: 'status-history-chart',
     imports: [],
     templateUrl: './status-history-chart.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./status-history-chart.component.scss']
 })
 export class StatusHistoryChart implements OnDestroy {

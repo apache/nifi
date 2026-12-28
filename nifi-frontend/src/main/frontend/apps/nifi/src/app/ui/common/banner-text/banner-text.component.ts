@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { loadBannerText } from '../../../state/banner-text/banner-text.actions';
 import { Store } from '@ngrx/store';
 import { NiFiState } from '../../../state';
@@ -25,6 +25,7 @@ import { selectBannerText } from '../../../state/banner-text/banner-text.selecto
     selector: 'banner-text',
     standalone: true,
     templateUrl: './banner-text.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./banner-text.component.scss']
 })
 export class BannerText implements OnInit {

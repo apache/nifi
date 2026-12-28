@@ -30,6 +30,7 @@ import java.time.Duration;
 import java.util.concurrent.TimeUnit;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLEngine;
+import javax.net.ssl.SSLParameters;
 
 /**
  * Bootstrap a new netty connection.  This performs the socket handshake used by the nifi distributed set /
@@ -37,27 +38,35 @@ import javax.net.ssl.SSLEngine;
  */
 public class CacheClientChannelInitializer extends ChannelInitializer<Channel> {
 
-    /**
-     * The (optional) secure context associated with the channel.  If null, channel is not SSL protected.
-     */
+    private static final String TLS_ENDPOINT_IDENTIFICATION_ALGORITHM = "HTTPS";
+
+    private final String host;
+    private final int port;
     private final SSLContext sslContext;
-
-    /**
-     * The factory used to create the {@link VersionNegotiator}
-     * upon initialization of the channel.
-     */
     private final VersionNegotiatorFactory versionNegotiatorFactory;
-
     private final Duration idleTimeout;
     private final Duration writeTimeout;
 
     /**
-     * Constructor.
+     * Cache Client Channel Initialize with optional properties for TLS
      *
-     * @param sslContext the secure context (if any) to be associated with the channel
+     * @param host Hostname for remote connection
+     * @param port Port for remote connection
+     * @param sslContext SSLContext or null when TLS not configured
      * @param factory    creator of object used to broker the version of the distributed cache protocol with the service
+     * @param idleTimeout Timeout for idle connections
+     * @param writeTimeout Timeout for writing to channels
      */
-    public CacheClientChannelInitializer(final SSLContext sslContext, final VersionNegotiatorFactory factory, final Duration idleTimeout, final Duration writeTimeout) {
+    public CacheClientChannelInitializer(
+            final String host,
+            final int port,
+            final SSLContext sslContext,
+            final VersionNegotiatorFactory factory,
+            final Duration idleTimeout,
+            final Duration writeTimeout
+    ) {
+        this.host = host;
+        this.port = port;
         this.sslContext = sslContext;
         this.versionNegotiatorFactory = factory;
         this.idleTimeout = idleTimeout;
@@ -69,8 +78,14 @@ public class CacheClientChannelInitializer extends ChannelInitializer<Channel> {
         final ChannelPipeline channelPipeline = channel.pipeline();
 
         if (sslContext != null) {
-            final SSLEngine sslEngine = sslContext.createSSLEngine();
+            // Endpoint Identification requires creating the SSLEngine with host and port properties
+            final SSLEngine sslEngine = sslContext.createSSLEngine(host, port);
             sslEngine.setUseClientMode(true);
+
+            final SSLParameters sslParameters = sslContext.getDefaultSSLParameters();
+            sslParameters.setEndpointIdentificationAlgorithm(TLS_ENDPOINT_IDENTIFICATION_ALGORITHM);
+            sslEngine.setSSLParameters(sslParameters);
+
             final SslHandler sslHandler = new SslHandler(sslEngine);
             channelPipeline.addLast(sslHandler);
         }

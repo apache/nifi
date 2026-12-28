@@ -15,7 +15,15 @@
  * limitations under the License.
  */
 
-import { AfterViewInit, Component, DestroyRef, inject, OnDestroy, ViewChild } from '@angular/core';
+import {
+    AfterViewInit,
+    Component,
+    DestroyRef,
+    inject,
+    OnDestroy,
+    ViewChild,
+    ChangeDetectionStrategy
+} from '@angular/core';
 import { Store } from '@ngrx/store';
 import {
     selectProcessorIdFromRoute,
@@ -51,6 +59,7 @@ import { NgxSkeletonLoaderComponent } from 'ngx-skeleton-loader';
     selector: 'processor-status-listing',
     templateUrl: './processor-status-listing.component.html',
     imports: [AsyncPipe, NgxSkeletonLoaderComponent, ProcessorStatusTable],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./processor-status-listing.component.scss']
 })
 export class ProcessorStatusListing implements AfterViewInit, OnDestroy {

@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, forwardRef, inject } from '@angular/core';
+import { Component, forwardRef, inject, ChangeDetectionStrategy } from '@angular/core';
 import { ControlValueAccessor, FormsModule, NG_VALUE_ACCESSOR, ReactiveFormsModule } from '@angular/forms';
 import { MatSliderModule } from '@angular/material/slider';
 
@@ -49,6 +49,7 @@ export interface RelationshipConfiguration {
         MatIconModule
     ],
     styleUrls: ['./relationship-settings.component.scss'],
+    changeDetection: ChangeDetectionStrategy.Eager,
     providers: [
         {
             provide: NG_VALUE_ACCESSOR,

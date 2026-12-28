@@ -28,7 +28,8 @@ import {
     TemplateRef,
     viewChild,
     ChangeDetectorRef,
-    inject
+    inject,
+    ChangeDetectionStrategy
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet } from '@angular/common';
@@ -61,6 +62,7 @@ import { SharedConnectorConfigurationStep } from './connector-configuration-step
     providers: [ActiveStepService],
     templateUrl: './connector-wizard.component.html',
     styleUrl: './connector-wizard.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
     host: {
         class: 'w-full h-full'
     }

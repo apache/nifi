@@ -16,7 +16,7 @@
  */
 
 import { NgClass } from '@angular/common';
-import { Component, inject, input, output } from '@angular/core';
+import { Component, inject, input, output, ChangeDetectionStrategy } from '@angular/core';
 import { EMPTY, Observable } from 'rxjs';
 import { ComponentSearchResult, SearchResultsEntity } from '../../../../../state/shared';
 import { ComponentType } from '@nifi/shared';
@@ -28,6 +28,7 @@ import { CanvasHeaderSearchComponent } from '../../../../../ui/common/canvas-hea
     standalone: true,
     imports: [NgClass, CanvasHeaderSearchComponent],
     templateUrl: './connector-canvas-header-bar.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./connector-canvas-header-bar.component.scss']
 })
 export class ConnectorCanvasHeaderBarComponent {

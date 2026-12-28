@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, Input, inject } from '@angular/core';
+import { Component, Input, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { CanvasState } from '../../../../state';
 import { zoomActual, zoomFit, zoomIn, zoomOut } from '../../../../state/transform/transform.actions';
@@ -32,6 +32,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
     selector: 'navigation-control',
     templateUrl: './navigation-control.component.html',
     imports: [Birdseye, MatButtonModule, MatTooltipModule],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./navigation-control.component.scss']
 })
 export class NavigationControl {

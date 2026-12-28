@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, computed, effect, input, output, inject } from '@angular/core';
+import { Component, computed, effect, input, output, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MarkdownComponent } from 'ngx-markdown';
 import { MatIconButton } from '@angular/material/button';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
@@ -30,6 +30,7 @@ import { ConnectorWizardStore } from '../connector-wizard.store';
     standalone: true,
     imports: [MarkdownComponent, MatIconButton, MatProgressSpinner],
     templateUrl: './wizard-step-documentation-panel.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './wizard-step-documentation-panel.component.scss'
 })
 export class WizardStepDocumentationPanel {

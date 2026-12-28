@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatSortModule, Sort } from '@angular/material/sort';
 import { ComponentType, NiFiCommon } from '@nifi/shared';
@@ -56,6 +56,7 @@ export type SupportedColumns =
         MatMenuTrigger
     ],
     templateUrl: './connection-status-table.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./connection-status-table.component.scss']
 })
 export class ConnectionStatusTable extends ComponentStatusTable<ConnectionStatusSnapshotEntity> {

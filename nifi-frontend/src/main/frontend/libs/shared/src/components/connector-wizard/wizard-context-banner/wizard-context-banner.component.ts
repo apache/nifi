@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, computed, input, OnDestroy, inject } from '@angular/core';
+import { Component, computed, input, OnDestroy, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Banner } from '../../banner/banner.component';
 import { StatusVariant } from '../../../types';
 import { ConnectorWizardStore } from '../connector-wizard.store';
@@ -28,6 +28,7 @@ import { ConnectorWizardStore } from '../connector-wizard.store';
     standalone: true,
     imports: [Banner],
     templateUrl: './wizard-context-banner.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './wizard-context-banner.component.scss'
 })
 export class WizardContextBanner implements OnDestroy {

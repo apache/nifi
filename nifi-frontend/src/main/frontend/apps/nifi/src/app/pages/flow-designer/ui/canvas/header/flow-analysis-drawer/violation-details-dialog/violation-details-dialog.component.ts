@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { FlowAnalysisRule, FlowAnalysisRuleViolation } from '../../../../../state/flow-analysis';
@@ -34,6 +34,7 @@ interface Data {
     selector: 'app-violation-details-dialog',
     imports: [CommonModule, MatDialogModule, MatButton],
     templateUrl: './violation-details-dialog.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './violation-details-dialog.component.scss'
 })
 export class ViolationDetailsDialogComponent {

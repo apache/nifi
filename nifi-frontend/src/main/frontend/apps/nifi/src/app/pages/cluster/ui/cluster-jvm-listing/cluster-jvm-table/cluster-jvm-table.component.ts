@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { ClusterTable } from '../../common/cluster-table/cluster-table.component';
 import { NodeSnapshot } from '../../../../../state/system-diagnostics';
 import {
@@ -33,6 +33,7 @@ import { ConnectedPosition } from '@angular/cdk/overlay';
     selector: 'cluster-jvm-table',
     imports: [ClusterTableFilter, MatTableModule, MatSortModule, NifiTooltipDirective],
     templateUrl: './cluster-jvm-table.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './cluster-jvm-table.component.scss'
 })
 export class ClusterJvmTable extends ClusterTable<NodeSnapshot> {

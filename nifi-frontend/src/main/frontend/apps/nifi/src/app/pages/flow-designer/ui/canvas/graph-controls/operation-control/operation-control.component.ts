@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, Input, inject } from '@angular/core';
+import { Component, Input, inject, ChangeDetectionStrategy } from '@angular/core';
 import { setOperationCollapsed } from '../../../../state/flow/flow.actions';
 import { Store } from '@ngrx/store';
 import { CanvasState } from '../../../../state';
@@ -47,6 +47,7 @@ import { CanvasActionsService } from '../../../../service/canvas-actions.service
     selector: 'operation-control',
     templateUrl: './operation-control.component.html',
     imports: [MatButtonModule, MatTooltipModule, ComponentContext, StatusBadge],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./operation-control.component.scss']
 })
 export class OperationControl {

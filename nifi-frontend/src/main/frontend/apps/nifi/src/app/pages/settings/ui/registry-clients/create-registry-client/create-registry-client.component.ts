@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Input, Output, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MatDialogModule } from '@angular/material/dialog';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatInputModule } from '@angular/material/input';
@@ -45,6 +45,7 @@ import { ExtensionTypesLoadingStatus } from '../../../../../state/extension-type
         MatSelectModule,
         ExtensionCreation
     ],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./create-registry-client.component.scss']
 })
 export class CreateRegistryClient {

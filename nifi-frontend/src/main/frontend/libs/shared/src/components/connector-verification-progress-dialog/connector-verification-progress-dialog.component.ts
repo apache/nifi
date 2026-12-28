@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Input, Output, inject, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatDialogContent, MatDialogRef, MatDialogTitle } from '@angular/material/dialog';
 import { MatProgressBar } from '@angular/material/progress-bar';
@@ -28,6 +28,7 @@ import { ConnectorConfigStepVerificationRequest } from '../../types';
     standalone: true,
     imports: [CommonModule, MatDialogContent, MatDialogTitle, MatProgressBar, MatLabel],
     templateUrl: './connector-verification-progress-dialog.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './connector-verification-progress-dialog.component.scss'
 })
 export class ConnectorVerificationProgressDialog {

@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { ExtensionCreation } from '../../../../../ui/common/extension-creation/extension-creation.component';
 import { FlowAnalysisRulesState } from '../../../state/flow-analysis-rules';
@@ -34,6 +34,7 @@ import {
     selector: 'create-flow-analysis-rule',
     imports: [ExtensionCreation, AsyncPipe],
     templateUrl: './create-flow-analysis-rule.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./create-flow-analysis-rule.component.scss']
 })
 export class CreateFlowAnalysisRule extends CloseOnEscapeDialog {

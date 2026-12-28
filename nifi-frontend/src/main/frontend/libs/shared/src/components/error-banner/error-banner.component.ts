@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from '@angular/core';
 import { NgClass } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
 
@@ -24,6 +24,7 @@ import { MatButtonModule } from '@angular/material/button';
     imports: [MatButtonModule, NgClass],
     templateUrl: './error-banner.component.html',
     styleUrls: ['./error-banner.component.scss'],
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: true
 })
 export class ErrorBanner {

@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Store } from '@ngrx/store';
 import { filter, switchMap, take } from 'rxjs';
@@ -54,6 +54,7 @@ import { FlowAnalysisRuleTable } from './flow-analysis-rule-table/flow-analysis-
     selector: 'flow-analysis-rules',
     templateUrl: './flow-analysis-rules.component.html',
     imports: [AsyncPipe, NgxSkeletonLoaderComponent, MatIconButton, FlowAnalysisRuleTable],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./flow-analysis-rules.component.scss']
 })
 export class FlowAnalysisRules implements OnInit, OnDestroy {

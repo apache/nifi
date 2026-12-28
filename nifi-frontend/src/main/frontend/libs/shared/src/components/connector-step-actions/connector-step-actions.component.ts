@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, effect, input, output, signal } from '@angular/core';
+import { Component, effect, input, output, signal, ChangeDetectionStrategy } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { NifiSpinnerDirective } from '../../directives/spinner/nifi-spinner.directive';
 
@@ -26,6 +26,7 @@ export type StepActionTrigger = 'next' | 'back' | 'saveAndClose';
     standalone: true,
     imports: [MatButton, NifiSpinnerDirective],
     templateUrl: './connector-step-actions.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './connector-step-actions.component.scss'
 })
 export class ConnectorStepActions {

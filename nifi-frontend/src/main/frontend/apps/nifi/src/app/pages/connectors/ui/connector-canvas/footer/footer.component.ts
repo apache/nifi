@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, inject, input, ChangeDetectionStrategy } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { AsyncPipe } from '@angular/common';
 import { Breadcrumbs, BreadcrumbRouteGenerator } from '../../../../../ui/common/breadcrumbs/breadcrumbs.component';
@@ -25,6 +25,7 @@ import { selectBreadcrumbs, selectProcessGroupId } from '../../../state/connecto
     selector: 'connector-canvas-footer',
     templateUrl: './footer.component.html',
     imports: [Breadcrumbs, AsyncPipe],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./footer.component.scss']
 })
 export class ConnectorCanvasFooterComponent {

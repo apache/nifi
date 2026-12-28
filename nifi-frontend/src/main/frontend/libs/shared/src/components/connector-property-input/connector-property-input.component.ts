@@ -26,7 +26,8 @@ import {
     input,
     OnInit,
     output,
-    runInInjectionContext
+    runInInjectionContext,
+    ChangeDetectionStrategy
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ControlValueAccessor, FormControl, NgControl, ReactiveFormsModule } from '@angular/forms';
@@ -80,6 +81,7 @@ import { StringListOrphansStrippedEvent } from './connector-property-input.types
         SearchableSelect,
         AssetUpload
     ],
+    changeDetection: ChangeDetectionStrategy.Eager,
     templateUrl: './connector-property-input.component.html'
 })
 export class ConnectorPropertyInput implements ControlValueAccessor, DoCheck, OnInit {

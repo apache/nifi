@@ -17,6 +17,7 @@
 
 package org.apache.nifi.avro;
 
+import org.apache.avro.Conversion;
 import org.apache.avro.Conversions;
 import org.apache.avro.JsonProperties;
 import org.apache.avro.LogicalType;
@@ -24,6 +25,7 @@ import org.apache.avro.LogicalTypes;
 import org.apache.avro.Schema;
 import org.apache.avro.Schema.Field;
 import org.apache.avro.Schema.Type;
+import org.apache.avro.data.TimeConversions;
 import org.apache.avro.generic.GenericArray;
 import org.apache.avro.generic.GenericData;
 import org.apache.avro.generic.GenericData.Array;
@@ -69,6 +71,7 @@ import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
@@ -94,8 +97,20 @@ public class AvroTypeUtil {
     private static final String LOGICAL_TYPE_TIME_MICROS = "time-micros";
     private static final String LOGICAL_TYPE_TIMESTAMP_MILLIS = "timestamp-millis";
     private static final String LOGICAL_TYPE_TIMESTAMP_MICROS = "timestamp-micros";
+    private static final String LOGICAL_TYPE_TIMESTAMP_NANOS = "timestamp-nanos";
+    private static final String LOGICAL_TYPE_LOCAL_TIMESTAMP_MILLIS = "local-timestamp-millis";
+    private static final String LOGICAL_TYPE_LOCAL_TIMESTAMP_MICROS = "local-timestamp-micros";
+    private static final String LOGICAL_TYPE_LOCAL_TIMESTAMP_NANOS = "local-timestamp-nanos";
     private static final String LOGICAL_TYPE_DECIMAL = "decimal";
     private static final String LOGICAL_TYPE_UUID = "uuid";
+
+    private static final Map<String, Conversion<LocalDateTime>> LOCAL_TIMESTAMP_CONVERSIONS = Map.of(
+            LOGICAL_TYPE_LOCAL_TIMESTAMP_MILLIS, new TimeConversions.LocalTimestampMillisConversion(),
+            LOGICAL_TYPE_LOCAL_TIMESTAMP_MICROS, new TimeConversions.LocalTimestampMicrosConversion(),
+            LOGICAL_TYPE_LOCAL_TIMESTAMP_NANOS, new TimeConversions.LocalTimestampNanosConversion()
+    );
+
+    private static final Conversion<Instant> TIMESTAMP_NANOS_CONVERSION = new TimeConversions.TimestampNanosConversion();
 
     private static final long ONE_THOUSAND_MILLISECONDS = 1000;
 
@@ -368,6 +383,10 @@ public class AvroTypeUtil {
                     return RecordFieldType.TIME.getDataType();
                 case LOGICAL_TYPE_TIMESTAMP_MILLIS:
                 case LOGICAL_TYPE_TIMESTAMP_MICROS:
+                case LOGICAL_TYPE_TIMESTAMP_NANOS:
+                case LOGICAL_TYPE_LOCAL_TIMESTAMP_MILLIS:
+                case LOGICAL_TYPE_LOCAL_TIMESTAMP_MICROS:
+                case LOGICAL_TYPE_LOCAL_TIMESTAMP_NANOS:
                     return RecordFieldType.TIMESTAMP.getDataType();
                 case LOGICAL_TYPE_DECIMAL:
                     final LogicalTypes.Decimal decimal = (LogicalTypes.Decimal) logicalType;
@@ -704,10 +723,13 @@ public class AvroTypeUtil {
     }
 
     private static Long getLongFromTimestamp(final Object rawValue, final Schema fieldSchema, final String fieldName) {
+        return getTimestamp(rawValue, fieldSchema, fieldName).getTime();
+    }
+
+    private static Timestamp getTimestamp(final Object rawValue, final Schema fieldSchema, final String fieldName) {
         final String format = determineDataType(fieldSchema).getFormat();
         final FieldConverter<Object, Timestamp> converter = StandardFieldConverterRegistry.getRegistry().getFieldConverter(Timestamp.class);
-        final Timestamp timestamp = converter.convertField(rawValue, Optional.ofNullable(format), fieldName);
-        return timestamp.getTime();
+        return converter.convertField(rawValue, Optional.ofNullable(format), fieldName);
     }
 
     @SuppressWarnings("unchecked")
@@ -751,6 +773,24 @@ public class AvroTypeUtil {
                     return getLongFromTimestamp(rawValue, fieldSchema, fieldName);
                 } else if (LOGICAL_TYPE_TIMESTAMP_MICROS.equals(logicalType.getName())) {
                     return getLongFromTimestamp(rawValue, fieldSchema, fieldName) * ONE_THOUSAND_MILLISECONDS;
+                }
+
+                // Numeric values, including Avro defaults, are already in the units declared by the Logical Type
+                if (rawValue instanceof Number) {
+                    return DataTypeUtils.toLong(rawValue, fieldName);
+                }
+
+                if (LOGICAL_TYPE_TIMESTAMP_NANOS.equals(logicalType.getName())) {
+                    final Instant instant = getTimestamp(rawValue, fieldSchema, fieldName).toInstant();
+                    return TIMESTAMP_NANOS_CONVERSION.toLong(instant, fieldSchema, logicalType);
+                }
+
+                final Conversion<LocalDateTime> localTimestampConversion = LOCAL_TIMESTAMP_CONVERSIONS.get(logicalType.getName());
+                if (localTimestampConversion != null) {
+                    final String format = determineDataType(fieldSchema).getFormat();
+                    final FieldConverter<Object, LocalDateTime> fieldConverter = StandardFieldConverterRegistry.getRegistry().getFieldConverter(LocalDateTime.class);
+                    final LocalDateTime localDateTime = fieldConverter.convertField(rawValue, Optional.ofNullable(format), fieldName);
+                    return localTimestampConversion.toLong(localDateTime, fieldSchema, logicalType);
                 }
 
                 return DataTypeUtils.toLong(rawValue, fieldName);
@@ -1208,7 +1248,31 @@ public class AvroTypeUtil {
                         return Timestamp.from(instant);
                     }
                     return new Timestamp(TimeUnit.MICROSECONDS.toMillis((long) value));
+                } else if (LOGICAL_TYPE_TIMESTAMP_NANOS.equals(logicalName)) {
+                    // Handle both Long (legacy) and Instant (newer Avro libraries)
+                    if (value instanceof final Instant instant) {
+                        return Timestamp.from(instant);
+                    }
+                    return Timestamp.from(TIMESTAMP_NANOS_CONVERSION.fromLong((long) value, avroSchema, logicalType));
                 }
+
+                final Conversion<LocalDateTime> localTimestampConversion = LOCAL_TIMESTAMP_CONVERSIONS.get(logicalName);
+                if (localTimestampConversion != null) {
+                    final LocalDateTime localDateTime;
+                    // Handle LocalDateTime from newer avro libraries
+                    if (value instanceof final LocalDateTime dateTime) {
+                        localDateTime = dateTime;
+                    } else {
+                        final long inputTime = (long) value;
+                        localDateTime = localTimestampConversion.fromLong(inputTime, avroSchema, logicalType);
+                    }
+
+                    // Convert LocalDateTime using system default Time Zone to follow local conventions
+                    final ZonedDateTime zonedDateTime = localDateTime.atZone(ZoneId.systemDefault());
+                    final Instant instant = zonedDateTime.toInstant();
+                    return Timestamp.from(instant);
+                }
+
                 break;
             }
             case UNION:

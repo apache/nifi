@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, OnDestroy, OnInit, TemplateRef, ViewChild, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, TemplateRef, ViewChild, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { selectCurrentUser } from '../../../../state/current-user/current-user.selectors';
 import {
@@ -52,6 +52,7 @@ import { ErrorContextKey } from '../../../../state/error';
     selector: 'component-access-policies',
     templateUrl: './component-access-policies.component.html',
     styleUrls: ['./component-access-policies.component.scss'],
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class ComponentAccessPolicies implements OnInit, OnDestroy {

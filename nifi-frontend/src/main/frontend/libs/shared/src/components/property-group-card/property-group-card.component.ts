@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, input, ChangeDetectionStrategy } from '@angular/core';
 import { MatCard, MatCardHeader, MatCardTitle, MatCardContent } from '@angular/material/card';
 import { MatLabel, MatError } from '@angular/material/form-field';
 import { EllipsisTooltipDirective } from '../../directives/ellipsis-tooltip/ellipsis-tooltip.directive';
@@ -34,6 +34,7 @@ import { hasPropertyValue } from '../../utils/connector-validation.utils';
 @Component({
     selector: 'property-group-card',
     imports: [MatCard, MatCardHeader, MatCardTitle, MatCardContent, MatLabel, MatError, EllipsisTooltipDirective],
+    changeDetection: ChangeDetectionStrategy.Eager,
     templateUrl: './property-group-card.component.html'
 })
 export class PropertyGroupCard {

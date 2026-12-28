@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { NgxSkeletonLoaderModule } from 'ngx-skeleton-loader';
 import { initialClusterState } from '../../state/cluster-listing/cluster-listing.reducer';
 import {
@@ -43,6 +43,7 @@ import { selectCurrentUser } from '../../../../state/current-user/current-user.s
     selector: 'cluster-node-listing',
     imports: [NgxSkeletonLoaderModule, ClusterNodeTable],
     templateUrl: './cluster-node-listing.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './cluster-node-listing.component.scss'
 })
 export class ClusterNodeListing {

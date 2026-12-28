@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, OnDestroy, inject, signal, computed } from '@angular/core';
+import { Component, OnDestroy, inject, signal, computed, ChangeDetectionStrategy } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { filter, Observable, switchMap, take, tap } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -59,6 +59,7 @@ import { DocumentationRequest } from '../../../../state/documentation';
     selector: 'controller-services',
     templateUrl: './controller-services.component.html',
     styleUrls: ['./controller-services.component.scss'],
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class ControllerServices implements OnDestroy {

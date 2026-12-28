@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, Input, OnChanges, SimpleChanges } from '@angular/core';
+import { Component, Input, OnChanges, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
 import { MultiSort } from '../../index';
 import { MatSortModule, Sort, SortDirection } from '@angular/material/sort';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
@@ -23,6 +23,7 @@ import { NodeStatusSnapshot } from '../../../../state';
 
 @Component({
     imports: [MatTableModule, MatSortModule],
+    changeDetection: ChangeDetectionStrategy.Eager,
     template: ''
 })
 export abstract class ComponentClusterTable<T extends NodeStatusSnapshot> implements OnChanges {

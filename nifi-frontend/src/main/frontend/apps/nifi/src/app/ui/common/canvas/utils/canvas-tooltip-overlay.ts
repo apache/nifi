@@ -134,7 +134,7 @@ export function bindCanvasTooltip<C, E extends d3.BaseType, D, P extends d3.Base
     });
 
     selection
-        .on('mouseenter', (event: MouseEvent) => {
+        .on('mouseenter', (event: Event) => {
             const element = event.currentTarget as Element;
             const session = sessions.get(element);
             if (!session) {
@@ -149,7 +149,7 @@ export function bindCanvasTooltip<C, E extends d3.BaseType, D, P extends d3.Base
                 openTooltip(overlay, element, session);
             }, NiFiCommon.TOOLTIP_DELAY_OPEN_MILLIS);
         })
-        .on('mouseleave', (event: MouseEvent) => {
+        .on('mouseleave', (event: Event) => {
             const session = sessions.get(event.currentTarget as Element);
             if (!session) {
                 return;

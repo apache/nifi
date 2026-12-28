@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Output, inject, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatDialogModule } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
@@ -44,6 +44,7 @@ import { MatRadioButton, MatRadioGroup } from '@angular/material/radio';
         MatRadioGroup
     ],
     templateUrl: './purge-history.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./purge-history.component.scss']
 })
 export class PurgeHistory extends CloseOnEscapeDialog {

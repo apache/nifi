@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Input, Output, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatInputModule } from '@angular/material/input';
@@ -47,6 +47,7 @@ import { ContextErrorBanner } from '../../context-error-banner/context-error-ban
         MatSelect,
         ContextErrorBanner
     ],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./edit-label.component.scss']
 })
 export class EditLabel extends CloseOnEscapeDialog {

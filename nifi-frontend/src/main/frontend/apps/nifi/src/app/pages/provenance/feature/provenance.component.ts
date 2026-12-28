@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { NiFiState } from '../../../state';
 import { loadProvenanceOptions } from '../state/provenance-event-listing/provenance-event-listing.actions';
@@ -24,6 +24,7 @@ import { loadProvenanceOptions } from '../state/provenance-event-listing/provena
     selector: 'provenance',
     templateUrl: './provenance.component.html',
     styleUrls: ['./provenance.component.scss'],
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class Provenance implements OnInit {

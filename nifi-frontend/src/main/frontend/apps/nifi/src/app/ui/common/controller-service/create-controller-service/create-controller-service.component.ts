@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from '@angular/core';
 import { DocumentedType } from '../../../../state/shared';
 import { ExtensionCreation } from '../../extension-creation/extension-creation.component';
 import { Observable } from 'rxjs';
@@ -27,6 +27,7 @@ import { ExtensionTypesLoadingStatus } from '../../../../state/extension-types';
     selector: 'create-controller-service',
     imports: [ExtensionCreation, AsyncPipe],
     templateUrl: './create-controller-service.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./create-controller-service.component.scss']
 })
 export class CreateControllerService extends CloseOnEscapeDialog {

@@ -20,6 +20,7 @@
                 "polyfills": ["zone.js"],
                 "tsConfig": "apps/nifi-jolt-transform-ui/tsconfig.app.json",
                 "inlineStyleLanguage": "scss",
+                "externalDependencies": ["marked-katex-extension"],
                 "assets": [
                     {
                         "glob": "**/*.svg",
@@ -77,11 +78,14 @@
             "defaultConfiguration": "production"
         },
         "serve": {
-            "executor": "@nx/angular:dev-server",
+            "executor": "@angular/build:dev-server",
             "options": {
                 "port": 4201,
                 "proxyConfig": "apps/nifi-jolt-transform-ui/proxy.config.mjs",
-                "buildTarget": "nifi-jolt-transform-ui:build"
+                "buildTarget": "nifi-jolt-transform-ui:build",
+                "prebundle": {
+                    "exclude": ["ngx-markdown"]
+                }
             },
             "configurations": {
                 "production": {

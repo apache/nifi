@@ -52,21 +52,33 @@ public class ClusterDecommissionTask implements DecommissionTask {
     }
 
     @Override
-    public synchronized void decommission() throws InterruptedException {
+    public void verifyCanDecommission() {
         if (clusterCoordinator == null) {
             throw new IllegalStateException("Cannot decommission Node because it is not part of a cluster");
         }
 
-        logger.info("Decommissioning Node...");
-        localNodeIdentifier = clusterCoordinator.getLocalNodeIdentifier();
-        if (localNodeIdentifier == null) {
+        final NodeIdentifier nodeIdentifier = clusterCoordinator.getLocalNodeIdentifier();
+        if (nodeIdentifier == null) {
             throw new IllegalStateException("Node has not yet connected to the cluster");
         }
 
+        final NodeConnectionStatus connectionStatus = clusterCoordinator.getConnectionStatus(nodeIdentifier);
+        if (connectionStatus != null && connectionStatus.getState() == NodeConnectionState.DISCONNECTED && connectionStatus.getDisconnectCode() == DisconnectionCode.NOT_YET_CONNECTED) {
+            throw new IllegalStateException("Cannot decommission Node because it has not yet connected to the cluster since it was started");
+        }
+
         final Set<NodeIdentifier> connectedNodeIds = clusterCoordinator.getNodeIdentifiers(NodeConnectionState.CONNECTED);
-        if (connectedNodeIds.size() == 1 && connectedNodeIds.contains(localNodeIdentifier)) {
+        if (connectedNodeIds.size() == 1 && connectedNodeIds.contains(nodeIdentifier)) {
             throw new IllegalStateException("Cannot decommission Node because it is the only Node currently connected to the cluster");
         }
+    }
+
+    @Override
+    public synchronized void decommission() throws InterruptedException {
+        verifyCanDecommission();
+
+        logger.info("Decommissioning Node...");
+        localNodeIdentifier = clusterCoordinator.getLocalNodeIdentifier();
 
         final boolean wasCoordinator = clusterCoordinator.isActiveClusterCoordinator();
         final NodeIdentifier coordinatorId = clusterCoordinator.getElectedActiveCoordinatorNode();

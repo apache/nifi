@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
@@ -40,6 +40,7 @@ import { ComponentType, SelectOption, CloseOnEscapeDialog, NiFiCommon } from '@n
         MatMenuItem,
         MatMenuTrigger
     ],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./user-access-policies.component.scss']
 })
 export class UserAccessPolicies extends CloseOnEscapeDialog {

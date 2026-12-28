@@ -65,11 +65,30 @@ class ClusterDecommissionTaskTest {
     void testDecommissionOnlyConnectedNode() {
         when(clusterCoordinator.getNodeIdentifiers(NodeConnectionState.CONNECTED)).thenReturn(Set.of(LOCAL_NODE_ID));
 
+        assertThrows(IllegalStateException.class, decommissionTask::verifyCanDecommission);
         assertThrows(IllegalStateException.class, decommissionTask::decommission);
 
         verify(flowController, never()).stopHeartbeating();
         verify(flowController, never()).setClustered(anyBoolean(), any());
         verify(clusterCoordinator, never()).requestNodeDisconnect(any(), any(), any());
+    }
+
+    @Test
+    void testVerifyCanDecommission() {
+        when(clusterCoordinator.getNodeIdentifiers(NodeConnectionState.CONNECTED)).thenReturn(Set.of(OTHER_NODE_ID));
+
+        // A restarted Node recovers its Node Identifier from local state but has not yet joined the cluster
+        when(clusterCoordinator.getConnectionStatus(LOCAL_NODE_ID)).thenReturn(new NodeConnectionStatus(LOCAL_NODE_ID, DisconnectionCode.NOT_YET_CONNECTED));
+        assertThrows(IllegalStateException.class, decommissionTask::verifyCanDecommission);
+
+        when(clusterCoordinator.getConnectionStatus(LOCAL_NODE_ID)).thenReturn(new NodeConnectionStatus(LOCAL_NODE_ID, DisconnectionCode.USER_DISCONNECTED));
+        decommissionTask.verifyCanDecommission();
+
+        when(clusterCoordinator.getLocalNodeIdentifier()).thenReturn(null);
+        assertThrows(IllegalStateException.class, decommissionTask::verifyCanDecommission);
+
+        final ClusterDecommissionTask notClusteredTask = new ClusterDecommissionTask(null, flowController);
+        assertThrows(IllegalStateException.class, notClusteredTask::verifyCanDecommission);
     }
 
     @Test
@@ -92,9 +111,10 @@ class ClusterDecommissionTaskTest {
         when(clusterCoordinator.requestNodeDisconnect(LOCAL_NODE_ID, DisconnectionCode.USER_DISCONNECTED, "Node is being decommissioned")).thenReturn(CompletableFuture.completedFuture(null));
         when(clusterCoordinator.requestNodeOffload(LOCAL_NODE_ID, OffloadCode.OFFLOADED, "Node is being decommissioned")).thenReturn(CompletableFuture.completedFuture(null));
 
+        final NodeConnectionStatus connectedStatus = new NodeConnectionStatus(LOCAL_NODE_ID, NodeConnectionState.CONNECTED);
         final NodeConnectionStatus disconnectedStatus = new NodeConnectionStatus(LOCAL_NODE_ID, NodeConnectionState.DISCONNECTED);
         final NodeConnectionStatus offloadedStatus = new NodeConnectionStatus(LOCAL_NODE_ID, NodeConnectionState.OFFLOADED);
-        when(clusterCoordinator.getConnectionStatus(LOCAL_NODE_ID)).thenReturn(disconnectedStatus, offloadedStatus, offloadedStatus, null);
+        when(clusterCoordinator.getConnectionStatus(LOCAL_NODE_ID)).thenReturn(connectedStatus, disconnectedStatus, offloadedStatus, offloadedStatus, null);
 
         decommissionTask.decommission();
 

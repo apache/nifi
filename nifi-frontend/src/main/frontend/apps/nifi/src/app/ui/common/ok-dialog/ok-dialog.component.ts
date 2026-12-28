@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, EventEmitter, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Output, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { OkDialogRequest } from '../../../state/shared';
 import { MatButtonModule } from '@angular/material/button';
@@ -25,6 +25,7 @@ import { CloseOnEscapeDialog } from '@nifi/shared';
     selector: 'ok-dialog',
     imports: [MatDialogModule, MatButtonModule],
     templateUrl: './ok-dialog.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./ok-dialog.component.scss']
 })
 export class OkDialog extends CloseOnEscapeDialog {

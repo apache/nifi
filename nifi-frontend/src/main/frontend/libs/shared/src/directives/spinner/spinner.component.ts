@@ -15,11 +15,12 @@
  * limitations under the License.
  */
 
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 
 @Component({
     selector: 'spinner',
     standalone: true,
+    changeDetection: ChangeDetectionStrategy.Eager,
     template: '<i class="fa fa-circle-o-notch fa-spin primary-color"></i>'
 })
 export class Spinner {}

@@ -15,7 +15,16 @@
  * limitations under the License.
  */
 
-import { Component, ElementRef, EventEmitter, Input, Output, ViewChild, inject } from '@angular/core';
+import {
+    Component,
+    ElementRef,
+    EventEmitter,
+    Input,
+    Output,
+    ViewChild,
+    inject,
+    ChangeDetectionStrategy
+} from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import {
     CreateProcessGroupDialogRequest,
@@ -63,6 +72,7 @@ import { ParameterContextEntity } from '../../../../state/shared';
         SortObjectByPropertyPipe
     ],
     templateUrl: './create-process-group.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./create-process-group.component.scss']
 })
 export class CreateProcessGroup extends CloseOnEscapeDialog {

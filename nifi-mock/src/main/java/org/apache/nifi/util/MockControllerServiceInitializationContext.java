@@ -63,6 +63,14 @@ public class MockControllerServiceInitializationContext extends MockControllerSe
         return identifier;
     }
 
+    /**
+     * Returns {@code null} for every identifier, because Controller Services added to a {@link TestRunner} do not have a configured name.
+     * The framework returns the configured name of a Controller Service, so returning another value, such as the identifier,
+     * would not match the behavior of the framework.
+     *
+     * @param serviceIdentifier the identifier of the Controller Service
+     * @return {@code null}
+     */
     @Override
     public String getControllerServiceName(final String serviceIdentifier) {
         return null;

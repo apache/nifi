@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { NoRegistryClientsDialogRequest } from '../../../../../state/flow-shared';
@@ -26,6 +26,7 @@ import { RouterLink } from '@angular/router';
     selector: 'no-registry-clients-dialog',
     imports: [MatDialogModule, MatButtonModule, RouterLink],
     templateUrl: './no-registry-clients-dialog.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./no-registry-clients-dialog.component.scss']
 })
 export class NoRegistryClientsDialog {
