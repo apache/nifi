@@ -79,7 +79,7 @@ import static org.apache.nifi.smb.common.SmbProperties.OLD_USE_ENCRYPTION_PROPER
 @CapabilityDescription("Writes the contents of a FlowFile to an SMB network location (e.g. Samba or Windows Server). " +
     "Use this processor instead of a cifs mounts if share access control is important." +
     "Configure the Hostname, Share and Directory accordingly: \\\\[Hostname]\\[Share]\\[path\\to\\Directory]")
-@SeeAlso({GetSmbFile.class, ListSmb.class, FetchSmb.class})
+@SeeAlso({GetSmbFile.class, ListSmb.class, FetchSmb.class, DeleteSmb.class})
 @ReadsAttributes({@ReadsAttribute(attribute = "filename", description = "The filename to use when writing the FlowFile to the network folder.")})
 public class PutSmbFile extends AbstractProcessor {
 
