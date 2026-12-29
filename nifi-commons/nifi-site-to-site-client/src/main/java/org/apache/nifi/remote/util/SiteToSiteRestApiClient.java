@@ -161,7 +161,8 @@ public class SiteToSiteRestApiClient implements Closeable {
     @Override
     public void close() throws IOException {
         stopExtendingTransaction();
-        httpClient.shutdown();
+        // Cancel active requests to avoid waiting for responses from unresponsive peers
+        httpClient.shutdownNow();
         httpClient.close();
     }
 

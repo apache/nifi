@@ -49,9 +49,11 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.Proxy;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import static java.net.HttpURLConnection.HTTP_ACCEPTED;
 import static java.net.HttpURLConnection.HTTP_CREATED;
@@ -60,9 +62,11 @@ import static java.net.HttpURLConnection.HTTP_OK;
 import static java.net.HttpURLConnection.HTTP_PROXY_AUTH;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 
@@ -104,6 +108,8 @@ class SiteToSiteRestApiClientTest {
     private static final String PORT_ID = "port-identifier";
     private static final int TRANSACTION_TTL = 5000;
     private static final int READ_TIMEOUT = 5000;
+    private static final int UNRESPONSIVE_READ_TIMEOUT = 250;
+    private static final Duration CLOSE_TIMEOUT = Duration.ofSeconds(2);
 
     private static final String PROXY_USER = "user";
     private static final String PROXY_PASS = "granted";
@@ -407,10 +413,46 @@ class SiteToSiteRestApiClientTest {
     }
 
     @Test
+    void testCloseAfterFinishTransferFlowFilesTimeout() throws IOException, InterruptedException {
+        final HttpCommunicationsSession session = openUnresponsiveConnectionForSend();
+
+        final IOException exception = assertThrows(IOException.class, () -> apiClient.finishTransferFlowFiles(session));
+        assertInstanceOf(TimeoutException.class, exception.getCause());
+
+        // Close should not wait for a response from the server
+        assertTimeoutPreemptively(CLOSE_TIMEOUT, () -> apiClient.close());
+    }
+
+    @Test
+    void testCloseBeforeFinishTransferFlowFiles() throws IOException, InterruptedException {
+        openUnresponsiveConnectionForSend();
+
+        // Close should not wait for completion of the request body
+        assertTimeoutPreemptively(CLOSE_TIMEOUT, () -> apiClient.close());
+    }
+
+    @Test
     void testFinishTransferFlowFilesNotStarted() throws IOException {
         try (CommunicationsSession session = mock(CommunicationsSession.class)) {
             assertThrows(IllegalStateException.class, () -> apiClient.finishTransferFlowFiles(session));
         }
+    }
+
+    private HttpCommunicationsSession openUnresponsiveConnectionForSend() throws IOException, InterruptedException {
+        final String serverUrl = getServerUrl();
+        apiClient.setBaseUrl(serverUrl);
+
+        final String sendTransactionUri = SEND_TRANSACTION_FORMAT.formatted(serverUrl);
+        final String transactionUri = initiateTransaction(sendTransactionUri, TransferDirection.SEND);
+        apiClient.setReadTimeoutMillis(UNRESPONSIVE_READ_TIMEOUT);
+
+        final PeerDescription peerDescription = new PeerDescription(server.getHostName(), server.getPort(), false);
+        final HttpCommunicationsSession session = new HttpCommunicationsSession();
+        final Peer peer = new Peer(peerDescription, session, serverUrl, serverUrl);
+
+        // Server does not have a response enqueued for sending FlowFiles
+        apiClient.openConnectionForSend(transactionUri, peer);
+        return session;
     }
 
     private String initiateTransaction(final String serverUrl, final TransferDirection transferDirection) throws IOException, InterruptedException {
