@@ -36,4 +36,20 @@ describe('ConnectionStatusTable', () => {
     it('should create', () => {
         expect(component).toBeTruthy();
     });
+
+    it('should format threshold percentages and use fallback when unset', () => {
+        const makeEntity = (percentUseCount?: number, percentUseBytes?: number): any => ({
+            id: 'conn-1',
+            connectionStatusSnapshot: {
+                percentUseCount,
+                percentUseBytes
+            }
+        });
+
+        expect(component.formatThreshold(makeEntity(25, 50))).toBe('25% | 50%');
+        expect(component.formatThreshold(makeEntity(0, 0))).toBe('0% | 0%');
+        expect(component.formatThreshold(makeEntity(undefined, 40))).toBe('- | 40%');
+        expect(component.formatThreshold(makeEntity(15, undefined))).toBe('15% | -');
+        expect(component.formatThreshold(makeEntity(undefined, undefined))).toBe('- | -');
+    });
 });

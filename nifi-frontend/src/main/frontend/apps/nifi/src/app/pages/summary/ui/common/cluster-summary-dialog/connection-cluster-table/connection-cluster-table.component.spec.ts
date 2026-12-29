@@ -37,4 +37,22 @@ describe('ConnectionClusterTable', () => {
     it('should create', () => {
         expect(component).toBeTruthy();
     });
+
+    it('should format threshold percentages and use fallback when unset', () => {
+        const makeSnapshot = (percentUseCount?: number, percentUseBytes?: number): any => ({
+            nodeId: 'node-1',
+            address: 'localhost',
+            apiPort: 8443,
+            statusSnapshot: {
+                percentUseCount,
+                percentUseBytes
+            }
+        });
+
+        expect(component.formatThreshold(makeSnapshot(25, 50))).toBe('25% | 50%');
+        expect(component.formatThreshold(makeSnapshot(0, 0))).toBe('0% | 0%');
+        expect(component.formatThreshold(makeSnapshot(undefined, 40))).toBe('- | 40%');
+        expect(component.formatThreshold(makeSnapshot(15, undefined))).toBe('15% | -');
+        expect(component.formatThreshold(makeSnapshot(undefined, undefined))).toBe('- | -');
+    });
 });

@@ -59,8 +59,8 @@ export interface ConnectionStatusSnapshot extends BaseSnapshot {
     flowFileAvailability: string;
     flowFilesQueued: number;
     groupId: string;
-    percentUseCount: number;
-    percentUseBytes: number;
+    percentUseCount?: number;
+    percentUseBytes?: number;
     queued: string;
     queuedCount: string;
     queuedSize: string;
