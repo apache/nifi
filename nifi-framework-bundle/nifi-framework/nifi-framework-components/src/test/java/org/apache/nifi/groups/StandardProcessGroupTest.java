@@ -62,6 +62,11 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -73,6 +78,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -192,6 +198,66 @@ class StandardProcessGroupTest {
         assertNull(stopFuture.get());
         verify(processScheduler, never()).startStatelessGroup(any());
         verify(processScheduler, never()).stopStatelessGroup(any());
+    }
+
+    @Test
+    void testGetFlowFileConcurrencyDoesNotWaitForProcessGroupWriteLock() throws Exception {
+        // Port triggers read FlowFile Concurrency while holding the Port's lock. addConnection holds the Process Group's write lock
+        // while it waits for the Port's lock, so reading FlowFile Concurrency must never wait on the Process Group's lock.
+        processGroup.setFlowFileConcurrency(FlowFileConcurrency.SINGLE_BATCH_PER_NODE);
+
+        final CountDownLatch writerHoldsLock = new CountDownLatch(1);
+        final CountDownLatch releaseWriter = new CountDownLatch(1);
+
+        final Connectable source = mock(Connectable.class);
+        when(source.getProcessGroup()).thenReturn(processGroup);
+        final Connectable destination = mock(Connectable.class);
+        when(destination.getProcessGroup()).thenReturn(processGroup);
+
+        final Connection connection = mock(Connection.class);
+        when(connection.getIdentifier()).thenReturn("connection-1");
+        when(connection.getSource()).thenReturn(source);
+        when(connection.getDestination()).thenReturn(destination);
+        doAnswer(invocation -> {
+            // Invoked by addConnection while it holds the Process Group write lock
+            writerHoldsLock.countDown();
+            releaseWriter.await(15, TimeUnit.SECONDS);
+            return null;
+        }).when(connection).setProcessGroup(any());
+
+        final ExecutorService executor = Executors.newCachedThreadPool(runnable -> {
+            final Thread thread = new Thread(runnable);
+            thread.setDaemon(true);
+            return thread;
+        });
+
+        try {
+            final Future<?> writer = executor.submit(() -> processGroup.addConnection(connection));
+            assertTrue(writerHoldsLock.await(15, TimeUnit.SECONDS));
+
+            try {
+                final Future<FlowFileConcurrency> reader = executor.submit(processGroup::getFlowFileConcurrency);
+                assertEquals(FlowFileConcurrency.SINGLE_BATCH_PER_NODE, reader.get(5, TimeUnit.SECONDS));
+            } finally {
+                releaseWriter.countDown();
+            }
+
+            writer.get(15, TimeUnit.SECONDS);
+        } finally {
+            releaseWriter.countDown();
+            executor.shutdownNow();
+        }
+    }
+
+    @Test
+    void testSetFlowFileConcurrencyIsVisibleToGetter() {
+        assertEquals(FlowFileConcurrency.UNBOUNDED, processGroup.getFlowFileConcurrency());
+
+        processGroup.setFlowFileConcurrency(FlowFileConcurrency.SINGLE_FLOWFILE_PER_NODE);
+        assertEquals(FlowFileConcurrency.SINGLE_FLOWFILE_PER_NODE, processGroup.getFlowFileConcurrency());
+
+        processGroup.setFlowFileConcurrency(FlowFileConcurrency.SINGLE_BATCH_PER_NODE);
+        assertEquals(FlowFileConcurrency.SINGLE_BATCH_PER_NODE, processGroup.getFlowFileConcurrency());
     }
 
     @Test

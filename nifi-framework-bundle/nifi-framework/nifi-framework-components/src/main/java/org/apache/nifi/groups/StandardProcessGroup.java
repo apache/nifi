@@ -227,7 +227,7 @@ public final class StandardProcessGroup implements ProcessGroup {
     private volatile Authorizable explicitParentAuthorizable;
     private final FlowFileActivity flowFileActivity = new ProcessGroupFlowFileActivity(this);
 
-    private FlowFileConcurrency flowFileConcurrency = FlowFileConcurrency.UNBOUNDED;
+    private volatile FlowFileConcurrency flowFileConcurrency = FlowFileConcurrency.UNBOUNDED;
     private volatile FlowFileGate flowFileGate = new UnboundedFlowFileGate();
     private volatile FlowFileOutboundPolicy flowFileOutboundPolicy = FlowFileOutboundPolicy.STREAM_WHEN_AVAILABLE;
     private volatile BatchCounts batchCounts = new NoOpBatchCounts();
@@ -4454,12 +4454,9 @@ public final class StandardProcessGroup implements ProcessGroup {
 
     @Override
     public FlowFileConcurrency getFlowFileConcurrency() {
-        readLock.lock();
-        try {
-            return flowFileConcurrency;
-        } finally {
-            readLock.unlock();
-        }
+        // Intentionally does not acquire the Process Group's lock: this is called from Port triggers and from the Data Valve / FlowFile Gate, which
+        // must not create a lock-order dependency on the Process Group lock. The field is volatile so that the latest value is always visible.
+        return flowFileConcurrency;
     }
 
     @Override

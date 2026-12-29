@@ -400,6 +400,11 @@ public abstract class AbstractFlowManager implements FlowManager {
     }
 
     @Override
+    public Set<Port> findAllInputPorts() {
+        return new HashSet<>(allInputPorts.values());
+    }
+
+    @Override
     public void onOutputPortAdded(final Port outputPort) {
         allOutputPorts.put(outputPort.getIdentifier(), outputPort);
     }
@@ -416,6 +421,11 @@ public abstract class AbstractFlowManager implements FlowManager {
     @Override
     public Port getOutputPort(final String id) {
         return allOutputPorts.get(id);
+    }
+
+    @Override
+    public Set<Port> findAllOutputPorts() {
+        return new HashSet<>(allOutputPorts.values());
     }
 
     @Override

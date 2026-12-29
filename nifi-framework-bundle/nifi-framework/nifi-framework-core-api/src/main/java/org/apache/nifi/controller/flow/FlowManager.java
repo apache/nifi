@@ -292,11 +292,29 @@ public interface FlowManager extends ParameterProviderLookup {
 
     Port getInputPort(String id);
 
+    /**
+     * Returns every Input Port that is registered with this FlowManager, regardless of the Process Group that the Port belongs to.
+     * Implementations must not acquire any Process Group lock, so that callers may invoke this method while holding locks that
+     * other threads may be waiting on while holding a Process Group lock.
+     *
+     * @return a snapshot of all registered Input Ports
+     */
+    Set<Port> findAllInputPorts();
+
     void onOutputPortAdded(Port outputPort);
 
     void onOutputPortRemoved(Port outputPort);
 
     Port getOutputPort(String id);
+
+    /**
+     * Returns every Output Port that is registered with this FlowManager, regardless of the Process Group that the Port belongs to.
+     * Implementations must not acquire any Process Group lock, so that callers may invoke this method while holding locks that
+     * other threads may be waiting on while holding a Process Group lock.
+     *
+     * @return a snapshot of all registered Output Ports
+     */
+    Set<Port> findAllOutputPorts();
 
     void onFunnelAdded(Funnel funnel);
 

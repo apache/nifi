@@ -137,17 +137,23 @@ public class LocalPort extends AbstractPort {
         return validationErrors;
     }
 
+    /**
+     * Triggers the Port.
+     *
+     * <p>
+     * Lock ordering: <code>StandardProcessGroup.addConnection</code> holds the Process Group's write lock while it calls
+     * {@link #addConnection(Connection)}, which needs this Port's write lock. Therefore this Port's lock must never be held while
+     * calling back into the Process Group in a way that acquires the Process Group's lock (for example, FlowFile Concurrency, the Data Valve, the FlowFile Gate,
+     * or checking whether data is queued). Otherwise the two threads deadlock. For that reason, all Process Group coordination happens
+     * before this Port's read lock is obtained, and the read lock is held only while FlowFiles are transferred.
+     * </p>
+     */
     @Override
     public void onTrigger(final ProcessContext context, final ProcessSession session) {
-        readLock.lock();
-        try {
-            if (getConnectableType() == ConnectableType.OUTPUT_PORT) {
-                triggerOutputPort(context, session);
-            } else {
-                triggerInputPort(context, session);
-            }
-        } finally {
-            readLock.unlock();
+        if (getConnectableType() == ConnectableType.OUTPUT_PORT) {
+            triggerOutputPort(context, session);
+        } else {
+            triggerInputPort(context, session);
         }
     }
 
@@ -163,7 +169,12 @@ public class LocalPort extends AbstractPort {
             }
 
             try {
-                transferUnboundedConcurrency(context, session);
+                readLock.lock();
+                try {
+                    transferUnboundedConcurrency(context, session);
+                } finally {
+                    readLock.unlock();
+                }
             } finally {
                 dataValve.closeFlowOutOfGroup(getProcessGroup());
             }
@@ -185,10 +196,15 @@ public class LocalPort extends AbstractPort {
             logger.trace("{} obtained claim for FlowFileGate", this);
 
             final FlowFileConcurrency flowFileConcurrency = getProcessGroup().getFlowFileConcurrency();
-            switch (flowFileConcurrency) {
-                case UNBOUNDED -> transferUnboundedConcurrency(context, session);
-                case SINGLE_FLOWFILE_PER_NODE -> transferSingleFlowFile(session);
-                case SINGLE_BATCH_PER_NODE -> transferInputBatch(session);
+            readLock.lock();
+            try {
+                switch (flowFileConcurrency) {
+                    case UNBOUNDED -> transferUnboundedConcurrency(context, session);
+                    case SINGLE_FLOWFILE_PER_NODE -> transferSingleFlowFile(session);
+                    case SINGLE_BATCH_PER_NODE -> transferInputBatch(session);
+                }
+            } finally {
+                readLock.unlock();
             }
         } finally {
             flowFileGate.releaseClaim(this);
