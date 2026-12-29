@@ -65,6 +65,7 @@ import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -792,11 +793,13 @@ public class TestListenHTTP {
         mff.assertAttributeExists("http.headers.multipart.Content-Disposition");
 
         final Path tempDirectoryPath = Paths.get(System.getProperty("java.io.tmpdir"));
-        final long multiPartTempFiles = Files.find(tempDirectoryPath, 1,
-                        (filePath, fileAttributes) -> filePath.getFileName().toString().startsWith("MultiPart")
-                ).count();
+        // Match on names only, because other tests running in parallel create and delete unrelated entries in the shared temporary directory
+        final List<Path> multiPartTempFiles = new ArrayList<>();
+        try (DirectoryStream<Path> multiPartPaths = Files.newDirectoryStream(tempDirectoryPath, "MultiPart*")) {
+            multiPartPaths.forEach(multiPartTempFiles::add);
+        }
         final String multiPartMessage = String.format("MultiPart files found in temporary directory [%s]", tempDirectoryPath);
-        assertEquals(0, multiPartTempFiles, multiPartMessage);
+        assertEquals(List.of(), multiPartTempFiles, multiPartMessage);
     }
 
     @Test

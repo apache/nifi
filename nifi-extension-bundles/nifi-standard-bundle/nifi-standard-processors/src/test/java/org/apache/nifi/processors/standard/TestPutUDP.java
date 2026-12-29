@@ -35,6 +35,7 @@ import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -53,6 +54,7 @@ public class TestPutUDP {
     private static final int OVERSIZE_UDP_PAYLOAD = PutUDP.MAX_IPV4_UDP_PAYLOAD_LENGTH + 1;
     private static final char CONTENT_CHAR = 'x';
     private static final int DATA_WAIT_PERIOD = 50;
+    private static final int RECEIVE_TIMEOUT_SECONDS = 5;
     private static final String[] EMPTY_FILE = {""};
     private static final String[] VALID_FILES = {"FIRST", "SECOND", "12345678", "343424222", "!@£$%^&*()_+:|{}[];\\"};
 
@@ -77,8 +79,7 @@ public class TestPutUDP {
     @Test
     public void testSend() throws Exception {
         configureProperties();
-        sendMessages(VALID_FILES);
-        assertMessagesReceived(VALID_FILES);
+        sendMessagesAndAssertReceived(VALID_FILES);
         runner.assertQueueEmpty();
     }
 
@@ -95,8 +96,7 @@ public class TestPutUDP {
     public void testSendLargeFile() throws Exception {
         configureProperties();
         final String[] testData = createContent(VALID_LARGE_FILE_SIZE);
-        sendMessages(testData);
-        assertMessagesReceived(testData);
+        sendMessagesAndAssertReceived(testData);
         runner.assertQueueEmpty();
     }
 
@@ -137,15 +137,18 @@ public class TestPutUDP {
         assertNull(messages.poll(), "Unexpected extra messages found");
     }
 
-    private void assertMessagesReceived(final String[] sentMessages) throws Exception {
-        // check each sent FlowFile was successfully sent and received.
-        for (String item : sentMessages) {
-            ByteArrayMessage packet = messages.take();
-            assertNotNull(packet);
+    private void sendMessagesAndAssertReceived(final String[] testData) throws Exception {
+        // UDP does not guarantee delivery, so each message is received before the next is sent to avoid losing packets in a burst
+        for (final String item : testData) {
+            runner.enqueue(item.getBytes());
+            runner.run();
+
+            final ByteArrayMessage packet = messages.poll(RECEIVE_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            assertNotNull(packet, String.format("Message not received within %d seconds: [%s]", RECEIVE_TIMEOUT_SECONDS, item));
             assertArrayEquals(item.getBytes(), packet.getMessage());
         }
 
-        runner.assertTransferCount(PutUDP.REL_SUCCESS, sentMessages.length);
+        runner.assertTransferCount(PutUDP.REL_SUCCESS, testData.length);
 
         assertNull(messages.poll(), "Unexpected extra messages found");
     }
