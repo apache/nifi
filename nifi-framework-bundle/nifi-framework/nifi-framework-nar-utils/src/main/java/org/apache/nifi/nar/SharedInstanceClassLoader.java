@@ -49,4 +49,8 @@ public class SharedInstanceClassLoader extends InstanceClassLoader {
         referenceCount++;
         return true;
     }
+
+    synchronized boolean hasSingleReference() {
+        return referenceCount == 1;
+    }
 }

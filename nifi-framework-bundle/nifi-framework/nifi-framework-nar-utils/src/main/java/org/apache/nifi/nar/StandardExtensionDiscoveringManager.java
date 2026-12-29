@@ -583,10 +583,13 @@ public class StandardExtensionDiscoveringManager implements ExtensionDiscovering
                     // Check to see if there's already a shared ClassLoader that can be used as the parent/base classloader
                     if (baseClassLoaderKey != null) {
                         final SharedInstanceClassLoader sharedBaseClassloader = sharedBaseClassloaders.get(baseClassLoaderKey);
-                        if (sharedBaseClassloader != null && sharedBaseClassloader.incrementReferenceCount()) {
+                        final boolean replacingOnlyUser = register && isOnlyUser(instanceIdentifier, sharedBaseClassloader);
+                        if (sharedBaseClassloader != null && !replacingOnlyUser && sharedBaseClassloader.incrementReferenceCount()) {
                             resolvedSharedClassLoader = true;
                             ancestorClassLoader = sharedBaseClassloader;
                             logger.debug("Creating InstanceClassLoader for type {} using shared Base ClassLoader {} for component {}", type, sharedBaseClassloader, instanceIdentifier);
+                        } else {
+                            sharedBaseClassloaders.remove(baseClassLoaderKey);
                         }
                     }
 
@@ -652,6 +655,12 @@ public class StandardExtensionDiscoveringManager implements ExtensionDiscovering
         }
 
         return instanceClassLoader;
+    }
+
+    private boolean isOnlyUser(final String instanceIdentifier, final SharedInstanceClassLoader sharedClassLoader) {
+        final InstanceClassLoader existingClassLoader = instanceClassloaderLookup.get(instanceIdentifier);
+        return existingClassLoader != null && sharedClassLoader != null
+            && existingClassLoader.getParent() == sharedClassLoader && sharedClassLoader.hasSingleReference();
     }
 
     /**
