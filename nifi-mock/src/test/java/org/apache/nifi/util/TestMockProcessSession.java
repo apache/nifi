@@ -22,6 +22,7 @@ import org.apache.nifi.components.state.StateMap;
 import org.apache.nifi.flowfile.FlowFile;
 import org.apache.nifi.flowfile.attributes.CoreAttributes;
 import org.apache.nifi.processor.AbstractProcessor;
+import org.apache.nifi.processor.FlowFileFilter;
 import org.apache.nifi.processor.ProcessContext;
 import org.apache.nifi.processor.ProcessSession;
 import org.apache.nifi.processor.Processor;
@@ -388,6 +389,28 @@ public class TestMockProcessSession {
             session.transfer(flowFile, TestProcessor.REL_KNOWN);
             session.commitAsync();
             assertEquals(expectedUuid, getSingleFlowFileInRelationship().getAttribute(UUID_ATTRIBUTE_NAME));
+        }
+    }
+
+    @Nested
+    class RegardingFlowFileFilter {
+
+        @Test
+        void queueOrderIsPreservedForUnselectedFlowFiles() {
+            for (int i = 0; i < 5; i++) {
+                MockFlowFile flowFile = new MockFlowFile(sharedState.nextFlowFileId());
+                flowFile.putAttributes(Map.of("index", String.valueOf(i)));
+                sharedState.getFlowFileQueue().offer(flowFile);
+            }
+
+            final List<FlowFile> accepted = session.get(flowFile -> "3".equals(flowFile.getAttribute("index"))
+                    ? FlowFileFilter.FlowFileFilterResult.ACCEPT_AND_TERMINATE
+                    : FlowFileFilter.FlowFileFilterResult.REJECT_AND_CONTINUE);
+            assertEquals(1, accepted.size());
+
+            for (final String expected : List.of("0", "1", "2", "4")) {
+                assertEquals(expected, session.get().getAttribute("index"));
+            }
         }
     }
 

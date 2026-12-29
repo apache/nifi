@@ -522,7 +522,7 @@ public class MockProcessSession implements ProcessSession {
             }
         }
 
-        processorQueue.addAll(unselected);
+        processorQueue.addAllFirst(unselected);
         return flowFiles;
     }
 
