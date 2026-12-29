@@ -640,12 +640,12 @@ public class TestWait {
         final TestIteration testIteration = new TestIteration();
 
         // Enqueue multiple wait FlowFiles.
-        runner.enqueue("1".getBytes(), waitAttributesB); // Should be picked at 1st and 2nd itr
-        runner.enqueue("2".getBytes(), waitAttributesA); // Should be picked at 3rd itr
+        runner.enqueue("1".getBytes(), waitAttributesB); // Should be picked at 1st and 3rd itr
+        runner.enqueue("2".getBytes(), waitAttributesA); // Should be picked at 2nd itr
         runner.enqueue("3".getBytes(), waitAttributesBInvalid);
-        runner.enqueue("4".getBytes(), waitAttributesA); // Should be picked at 3rd itr
+        runner.enqueue("4".getBytes(), waitAttributesA); // Should be picked at 2nd itr
         runner.enqueue("5".getBytes(), waitAttributesB); // Should be picked at 1st
-        runner.enqueue("6".getBytes(), waitAttributesB); // Should be picked at 2nd itr
+        runner.enqueue("6".getBytes(), waitAttributesB); // Should be picked at 3rd itr
 
         /*
          * 1st run:
@@ -654,6 +654,7 @@ public class TestWait {
          * skip 3 cause invalid
          * skip 4 cause key-A
          * pick 5 key-B
+         * Queue order is preserved: 2, 4, 6, then waiting 1, 5 are put back by the test.
          */
         testIteration.expectedWaiting.addAll(Arrays.asList("1", "5")); // Picked, but not enough counter.
         testIteration.expectedFailed.add("3"); // invalid.
@@ -661,16 +662,26 @@ public class TestWait {
 
         /*
          * 2nd run:
+         * pick 2 key-A
+         * pick 4 key-A
+         */
+        protocol.notify("key-A", "counter", 1, cachedAttributes);
+        testIteration.expectedReleased.add("2");
+        testIteration.expectedWaiting.add("4"); // Picked but only one FlowFile can be released.
+        // enqueue waiting, simulating wait relationship back to self
+        testIteration.waiting.forEach(f -> runner.enqueue(f));
+        testIteration.run();
+
+        /*
+         * 3rd run:
          * pick 6 key-B
          * pick 1 key-B
          */
         protocol.notify("key-B", "counter", 3, cachedAttributes);
         testIteration.expectedReleased.add("6");
         testIteration.expectedWaiting.add("1"); // Picked but only one FlowFile can be released.
-        // enqueue waiting, simulating wait relationship back to self
         testIteration.waiting.forEach(f -> runner.enqueue(f));
         testIteration.run();
-
     }
 
     @Test

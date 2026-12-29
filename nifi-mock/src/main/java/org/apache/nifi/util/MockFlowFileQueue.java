@@ -19,22 +19,23 @@ package org.apache.nifi.util;
 import org.apache.nifi.controller.queue.QueueSize;
 
 import java.util.Collection;
-import java.util.concurrent.BlockingQueue;
-import java.util.concurrent.LinkedBlockingQueue;
+import java.util.List;
+import java.util.concurrent.BlockingDeque;
+import java.util.concurrent.LinkedBlockingDeque;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReadWriteLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 
 public class MockFlowFileQueue {
 
-    private final BlockingQueue<MockFlowFile> queue;
+    private final BlockingDeque<MockFlowFile> queue;
 
     private final ReadWriteLock rwLock = new ReentrantReadWriteLock();
     private final Lock readLock = rwLock.readLock();
     private final Lock writeLock = rwLock.writeLock();
 
     public MockFlowFileQueue() {
-        queue = new LinkedBlockingQueue<>();
+        queue = new LinkedBlockingDeque<>();
     }
 
     public void offer(final MockFlowFile flowFile) {
@@ -59,6 +60,17 @@ public class MockFlowFileQueue {
         writeLock.lock();
         try {
             queue.addAll(flowFiles);
+        } finally {
+            writeLock.unlock();
+        }
+    }
+
+    public void addAllFirst(final List<MockFlowFile> flowFiles) {
+        writeLock.lock();
+        try {
+            for (int i = flowFiles.size() - 1; i >= 0; i--) {
+                queue.offerFirst(flowFiles.get(i));
+            }
         } finally {
             writeLock.unlock();
         }
