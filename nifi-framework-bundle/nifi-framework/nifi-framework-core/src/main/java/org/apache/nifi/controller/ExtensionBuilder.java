@@ -119,6 +119,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import javax.net.ssl.SSLContext;
 
@@ -827,9 +829,16 @@ public class ExtensionBuilder {
             final ComponentLog serviceLogger = new StandardComponentLog(identifier, serviceImpl, loggingContext);
             final TerminationAwareLogger terminationAwareLogger = new TerminationAwareLogger(serviceLogger);
 
+            // The Service Node is created after initialization, so the Process Group is resolved through the node when requested
+            final AtomicReference<ControllerServiceNode> serviceNodeReference = new AtomicReference<>();
+            final Supplier<ProcessGroup> processGroupSupplier = () -> {
+                final ControllerServiceNode node = serviceNodeReference.get();
+                return node == null ? null : node.getProcessGroup();
+            };
+
             final StateManager stateManager = stateManagerProvider.getStateManager(identifier, serviceImpl.getClass());
             final ControllerServiceInitializationContext initContext = new StandardControllerServiceInitializationContext(identifier, terminationAwareLogger,
-                    serviceProvider, stateManager, kerberosConfig, nodeTypeProvider);
+                    serviceProvider, stateManager, kerberosConfig, nodeTypeProvider, processGroupSupplier);
             serviceImpl.initialize(initContext);
 
             verifyControllerServiceReferences(serviceImpl, bundle.getClassLoader());
@@ -843,6 +852,7 @@ public class ExtensionBuilder {
             serviceNode.setName(rawClass.getSimpleName());
             // Set Controller Service Node in Logging Context to populate Process Group information
             loggingContext.setComponent(serviceNode);
+            serviceNodeReference.set(serviceNode);
 
             invocationHandler.setServiceNode(serviceNode);
             return serviceNode;

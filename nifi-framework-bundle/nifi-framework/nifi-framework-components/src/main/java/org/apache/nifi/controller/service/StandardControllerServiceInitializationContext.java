@@ -17,15 +17,21 @@
 package org.apache.nifi.controller.service;
 
 import org.apache.nifi.components.state.StateManager;
+import org.apache.nifi.controller.ConnectorInfo;
 import org.apache.nifi.controller.ControllerService;
 import org.apache.nifi.controller.ControllerServiceInitializationContext;
 import org.apache.nifi.controller.ControllerServiceLookup;
 import org.apache.nifi.controller.NodeTypeProvider;
+import org.apache.nifi.controller.ProcessGroupSummary;
 import org.apache.nifi.controller.kerberos.KerberosConfig;
+import org.apache.nifi.groups.ProcessGroup;
 import org.apache.nifi.logging.ComponentLog;
+import org.apache.nifi.registry.flow.VersionControlInformation;
 
 import java.io.File;
+import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 
 public class StandardControllerServiceInitializationContext implements ControllerServiceInitializationContext, ControllerServiceLookup {
 
@@ -35,17 +41,29 @@ public class StandardControllerServiceInitializationContext implements Controlle
     private final StateManager stateManager;
     private final KerberosConfig kerberosConfig;
     private final NodeTypeProvider nodeTypeProvider;
+    private final Supplier<ProcessGroup> processGroupSupplier;
 
     public StandardControllerServiceInitializationContext(
             final String identifier, final ComponentLog logger,
             final ControllerServiceProvider serviceProvider, final StateManager stateManager,
             final KerberosConfig kerberosConfig, final NodeTypeProvider nodeTypeProvider) {
+        this(identifier, logger, serviceProvider, stateManager, kerberosConfig, nodeTypeProvider, () -> null);
+    }
+
+    /**
+     * @param processGroupSupplier supplies the Process Group that currently contains the Controller Service, or null if there is none
+     */
+    public StandardControllerServiceInitializationContext(
+            final String identifier, final ComponentLog logger,
+            final ControllerServiceProvider serviceProvider, final StateManager stateManager,
+            final KerberosConfig kerberosConfig, final NodeTypeProvider nodeTypeProvider, final Supplier<ProcessGroup> processGroupSupplier) {
         this.id = identifier;
         this.logger = logger;
         this.serviceProvider = serviceProvider;
         this.stateManager = stateManager;
         this.kerberosConfig = kerberosConfig;
         this.nodeTypeProvider = nodeTypeProvider;
+        this.processGroupSupplier = processGroupSupplier;
     }
 
     @Override
@@ -116,5 +134,44 @@ public class StandardControllerServiceInitializationContext implements Controlle
     @Override
     public File getKerberosConfigurationFile() {
         return kerberosConfig.getConfigFile();
+    }
+
+    @Override
+    public Optional<ConnectorInfo> getConnectorInfo() {
+        final ProcessGroup processGroup = processGroupSupplier.get();
+        if (processGroup == null) {
+            return Optional.empty();
+        }
+
+        return processGroup.findOwningConnector().map(connectorNode -> {
+            final String name = connectorNode.getName();
+            return new StandardConnectorInfo(connectorNode.getIdentifier(), name == null ? "" : name, connectorNode.getCanonicalClassName());
+        });
+    }
+
+    @Override
+    public Optional<ProcessGroupSummary> getProcessGroupSummary() {
+        final ProcessGroup processGroup = processGroupSupplier.get();
+        // The managed root group of a Connector has no parent, so groups in a Connector's managed flow have no ancestor that is a direct child of the root group
+        if (processGroup == null || processGroup.findOwningConnectorIdentifier().isPresent()) {
+            return Optional.empty();
+        }
+
+        ProcessGroup parentGroup = processGroup.getParent();
+        if (parentGroup == null) {
+            return Optional.empty();
+        }
+
+        ProcessGroup rootChildGroup = processGroup;
+        while (parentGroup.getParent() != null) {
+            rootChildGroup = parentGroup;
+            parentGroup = parentGroup.getParent();
+        }
+
+        final VersionControlInformation versionControlInformation = rootChildGroup.getVersionControlInformation();
+        final StandardRegisteredFlowInfo registeredFlow = versionControlInformation == null || versionControlInformation.getFlowIdentifier() == null ? null
+            : new StandardRegisteredFlowInfo(versionControlInformation.getFlowIdentifier(), versionControlInformation.getFlowName(), versionControlInformation.getVersion());
+
+        return Optional.of(new StandardProcessGroupSummary(rootChildGroup.getIdentifier(), rootChildGroup.getName(), registeredFlow));
     }
 }

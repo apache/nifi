@@ -18,6 +18,7 @@ org.apache.nifi.controller.service.mock.ServiceA
 org.apache.nifi.controller.service.mock.ServiceB
 org.apache.nifi.controller.service.mock.ServiceC
 org.apache.nifi.controller.service.mock.ServiceD
+org.apache.nifi.controller.service.mock.OwnerInfoRecordingService
 
 org.apache.nifi.components.connector.services.impl.StandardCounterService
 org.apache.nifi.components.connector.services.impl.BlockingEnablingCounterService
