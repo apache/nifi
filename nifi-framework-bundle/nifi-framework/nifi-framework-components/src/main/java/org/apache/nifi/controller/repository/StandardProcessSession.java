@@ -682,9 +682,6 @@ public class StandardProcessSession implements ProcessSession, ProvenanceEventEn
                 entry.getKey().putAll(entry.getValue());
             }
 
-            // Record ConnectionStatusEvents after FlowFiles are enqueued so that queue metadata is updated
-            recordConnectionStatusEvents(checkpoint);
-
             final long enqueueFlowFileFinishNanos = System.nanoTime();
             final long enqueueFlowFileNanos = enqueueFlowFileFinishNanos - updateEventRepositoryFinishNanos;
 
@@ -738,6 +735,9 @@ public class StandardProcessSession implements ProcessSession, ProvenanceEventEn
 
             // Acknowledge records in order to update counts for incoming connections' queues
             acknowledgeRecords();
+
+            // Snapshot queue size after enqueue and acknowledge so in-flight FlowFiles are not counted
+            recordConnectionStatusEvents(checkpoint);
 
             // Reset the internal state, now that the session has been committed
             resetState();
