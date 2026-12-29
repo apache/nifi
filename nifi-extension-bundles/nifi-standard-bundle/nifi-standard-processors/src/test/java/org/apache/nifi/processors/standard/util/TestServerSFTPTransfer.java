@@ -25,9 +25,13 @@ import org.apache.nifi.processor.util.file.transfer.FileInfo;
 import org.apache.nifi.util.MockPropertyContext;
 import org.apache.sshd.common.CommonModuleProperties;
 import org.apache.sshd.common.file.virtualfs.VirtualFileSystemFactory;
+import org.apache.sshd.common.util.io.IoUtils;
 import org.apache.sshd.server.SshServer;
 import org.apache.sshd.server.keyprovider.SimpleGeneratorHostKeyProvider;
+import org.apache.sshd.server.session.ServerSession;
 import org.apache.sshd.sftp.SftpModuleProperties;
+import org.apache.sshd.sftp.client.SftpClient;
+import org.apache.sshd.sftp.server.SftpEventListener;
 import org.apache.sshd.sftp.server.SftpSubsystemFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -50,6 +54,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -85,10 +90,19 @@ public class TestServerSFTPTransfer {
 
     private static final boolean FILTERING_ENABLED = true;
 
+    private static final int ORIGINAL_USER_ID = 1000;
+    private static final int ORIGINAL_GROUP_ID = 2000;
+    private static final String ORIGINAL_OWNER = "original-user";
+    private static final String ORIGINAL_GROUP = "original-group";
+    private static final String EXPECTED_OWNER = "nifi-user";
+    private static final String EXPECTED_GROUP = "nifi-group";
+
     @TempDir
     File serverDirectory;
 
     private SshServer sshServer;
+
+    private final AtomicReference<Map<String, ?>> modifiedAttributes = new AtomicReference<>();
 
     @BeforeEach
     public void setupFiles() throws IOException {
@@ -630,6 +644,180 @@ public class TestServerSFTPTransfer {
     }
 
     @Test
+    public void testPutWithRemoteOwnerAndGroup() throws IOException {
+        final int expectedOwner = 12345;
+        final int expectedGroup = 23456;
+
+        final Map<PropertyDescriptor, String> properties = createBaseProperties();
+        properties.put(SFTPTransfer.REMOTE_OWNER, Integer.toString(expectedOwner));
+        properties.put(SFTPTransfer.REMOTE_GROUP, Integer.toString(expectedGroup));
+
+        final String filename = "test-put-owner-group.txt";
+        final String fileContent = "this is a test";
+
+        modifiedAttributes.set(null);
+        try (final SFTPTransfer transfer = createSFTPTransfer(properties);
+             final InputStream in = new ByteArrayInputStream(fileContent.getBytes(StandardCharsets.UTF_8))) {
+
+            final String fullPath = transfer.put(null, EMPTY_DIRECTORY, filename, in);
+            assertNotNull(fullPath);
+
+            final Map<String, ?> attributes = modifiedAttributes.get();
+            assertNotNull(attributes, "Expected the SFTP server to receive a SETSTAT request");
+
+            assertEquals(expectedOwner, ((Number) attributes.get(IoUtils.USERID_VIEW_ATTR)).intValue());
+            assertEquals(expectedGroup, ((Number) attributes.get(IoUtils.GROUPID_VIEW_ATTR)).intValue());
+        }
+    }
+
+    @Test
+    public void testSetAttributesWithRemoteOwnerOnly() {
+        final SftpClient.Attributes attributes = new SftpClient.Attributes()
+                .owner(ORIGINAL_USER_ID, ORIGINAL_GROUP_ID);
+
+        final SFTPTransfer.AttributesRequested requested = new SFTPTransfer.AttributesRequested();
+        requested.setOwner("12345");
+
+        requested.setAttributes(attributes);
+
+        // SFTP v3 requires both owner and group to be configured.
+        assertEquals(ORIGINAL_USER_ID, attributes.getUserId());
+        assertEquals(ORIGINAL_GROUP_ID, attributes.getGroupId());
+    }
+
+    @Test
+    public void testSetAttributesWithRemoteGroupOnly() {
+        final SftpClient.Attributes attributes = new SftpClient.Attributes()
+                .owner(ORIGINAL_USER_ID, ORIGINAL_GROUP_ID);
+
+        final SFTPTransfer.AttributesRequested requested = new SFTPTransfer.AttributesRequested();
+        requested.setGroup("23456");
+
+        requested.setAttributes(attributes);
+
+        // SFTP v3 requires both owner and group to be configured.
+        assertEquals(ORIGINAL_USER_ID, attributes.getUserId());
+        assertEquals(ORIGINAL_GROUP_ID, attributes.getGroupId());
+    }
+
+    @Test
+    public void testSetAttributesWithInvalidRemoteOwner() {
+
+        final SftpClient.Attributes attributes = new SftpClient.Attributes()
+                .owner(ORIGINAL_USER_ID, ORIGINAL_GROUP_ID);
+
+        final SFTPTransfer.AttributesRequested requested = new SFTPTransfer.AttributesRequested();
+        requested.setOwner("abc");
+        requested.setGroup(Integer.toString(ORIGINAL_GROUP_ID));
+
+        final List<String> invalidProperties = requested.setAttributes(attributes);
+
+        assertEquals(ORIGINAL_USER_ID, attributes.getUserId());
+        assertEquals(ORIGINAL_GROUP_ID, attributes.getGroupId());
+        assertEquals(List.of("Remote Owner"), invalidProperties);
+    }
+
+    @Test
+    public void testSetAttributesWithInvalidRemoteGroup() {
+
+        final SftpClient.Attributes attributes = new SftpClient.Attributes()
+                .owner(ORIGINAL_USER_ID, ORIGINAL_GROUP_ID);
+
+        final SFTPTransfer.AttributesRequested requested = new SFTPTransfer.AttributesRequested();
+        requested.setOwner(Integer.toString(ORIGINAL_USER_ID));
+        requested.setGroup("xyz");
+
+        final List<String> invalidProperties = requested.setAttributes(attributes);
+
+        assertEquals(ORIGINAL_USER_ID, attributes.getUserId());
+        assertEquals(ORIGINAL_GROUP_ID, attributes.getGroupId());
+        assertEquals(List.of("Remote Group"), invalidProperties);
+    }
+
+    @Test
+    public void testSetAttributesWithInvalidRemoteOwnerAndGroup() {
+
+        final SftpClient.Attributes attributes = new SftpClient.Attributes()
+                .owner(ORIGINAL_USER_ID, ORIGINAL_GROUP_ID);
+
+        final SFTPTransfer.AttributesRequested requested = new SFTPTransfer.AttributesRequested();
+        requested.setOwner("abc");
+        requested.setGroup("xyz");
+
+        final List<String> invalidProperties = requested.setAttributes(attributes);
+
+        assertEquals(ORIGINAL_USER_ID, attributes.getUserId());
+        assertEquals(ORIGINAL_GROUP_ID, attributes.getGroupId());
+        assertEquals(List.of("Remote Owner", "Remote Group"), invalidProperties);
+    }
+
+    @Test
+    public void testSetAttributesWithRemoteOwnerExceedingIntegerRange() {
+
+        final SftpClient.Attributes attributes = new SftpClient.Attributes()
+                .owner(ORIGINAL_USER_ID, ORIGINAL_GROUP_ID);
+
+        final SFTPTransfer.AttributesRequested requested = new SFTPTransfer.AttributesRequested();
+        requested.setOwner("999999999999");
+        requested.setGroup(Integer.toString(ORIGINAL_GROUP_ID));
+
+        final List<String> invalidProperties = requested.setAttributes(attributes);
+
+        assertEquals(ORIGINAL_USER_ID, attributes.getUserId());
+        assertEquals(ORIGINAL_GROUP_ID, attributes.getGroupId());
+        assertEquals(List.of("Remote Owner"), invalidProperties);
+    }
+
+    @Test
+    public void testSetAttributesWithRemoteOwnerAndGroupForSftpV4() {
+
+        final SftpClient.Attributes attributes = new SftpClient.Attributes();
+        attributes.setOwner(ORIGINAL_OWNER);
+        attributes.setGroup(ORIGINAL_GROUP);
+
+        final SFTPTransfer.AttributesRequested requested = new SFTPTransfer.AttributesRequested();
+        requested.setOwner(EXPECTED_OWNER);
+        requested.setGroup(EXPECTED_GROUP);
+
+        requested.setAttributes(attributes);
+
+        assertEquals(EXPECTED_OWNER, attributes.getOwner());
+        assertEquals(EXPECTED_GROUP, attributes.getGroup());
+    }
+
+    @Test
+    public void testSetAttributesWithRemoteOwnerOnlyForSftpV4() {
+
+        final SftpClient.Attributes attributes = new SftpClient.Attributes();
+        attributes.setOwner(ORIGINAL_OWNER);
+        attributes.setGroup(ORIGINAL_GROUP);
+
+        final SFTPTransfer.AttributesRequested requested = new SFTPTransfer.AttributesRequested();
+        requested.setOwner(EXPECTED_OWNER);
+
+        requested.setAttributes(attributes);
+
+        assertEquals(EXPECTED_OWNER, attributes.getOwner());
+        assertEquals(ORIGINAL_GROUP, attributes.getGroup());
+    }
+
+    @Test
+    public void testSetAttributesWithRemoteGroupOnlyForSftpV4() {
+
+        final SftpClient.Attributes attributes = new SftpClient.Attributes();
+        attributes.setOwner(ORIGINAL_OWNER);
+        attributes.setGroup(ORIGINAL_GROUP);
+
+        final SFTPTransfer.AttributesRequested requested = new SFTPTransfer.AttributesRequested();
+        requested.setGroup(EXPECTED_GROUP);
+
+        requested.setAttributes(attributes);
+
+        assertEquals(ORIGINAL_OWNER, attributes.getOwner());
+        assertEquals(EXPECTED_GROUP, attributes.getGroup());
+    }
+
+    @Test
     public void testPutWithTempFilename() throws IOException {
         final String permissions = "rw-rw-rw-";
 
@@ -728,7 +916,14 @@ public class TestServerSFTPTransfer {
         sshServer.setPasswordAuthenticator((username, password, serverSession) -> USERNAME.equals(username) && PASSWORD.equals(password));
         sshServer.setKeyPairProvider(new SimpleGeneratorHostKeyProvider());
         sshServer.setFileSystemFactory(new VirtualFileSystemFactory(serverDirectory.toPath()));
-        sshServer.setSubsystemFactories(Collections.singletonList(new SftpSubsystemFactory()));
+        final SftpSubsystemFactory sftpSubsystemFactory = new SftpSubsystemFactory();
+        sftpSubsystemFactory.addSftpEventListener(new SftpEventListener() {
+            @Override
+            public void modifyingAttributes(final ServerSession session, final Path path, final Map<String, ?> attributes) {
+                modifiedAttributes.set(new HashMap<>(attributes));
+            }
+        });
+        sshServer.setSubsystemFactories(Collections.singletonList(sftpSubsystemFactory));
         sshServer.start();
     }
 

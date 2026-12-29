@@ -16,6 +16,7 @@
  */
 package org.apache.nifi.processors.standard.util;
 
+import org.apache.commons.lang3.math.NumberUtils;
 import org.apache.nifi.components.DescribedValue;
 import org.apache.nifi.components.PropertyDescriptor;
 import org.apache.nifi.components.PropertyValue;
@@ -78,6 +79,9 @@ public class SFTPTransfer implements FileTransfer {
     private static final String DOT_PREFIX = ".";
     private static final String RELATIVE_CURRENT_DIRECTORY = DOT_PREFIX;
     private static final String RELATIVE_PARENT_DIRECTORY = "..";
+    private static final int MINIMUM_UID = 0;
+    private static final int MINIMUM_GID = 0;
+
 
     private static final Set<String> DEFAULT_KEY_ALGORITHM_NAMES = BuiltinSignatures.VALUES.stream()
             .map(BuiltinSignatures::getName)
@@ -809,7 +813,11 @@ public class SFTPTransfer implements FileTransfer {
         if (attributesRequested.isConfigured()) {
             try {
                 final SftpClient.Attributes attributes = sftpClient.stat(remotePath);
-                attributesRequested.setAttributes(attributes);
+                final List<String> invalidProperties = attributesRequested.setAttributes(attributes);
+                if (!invalidProperties.isEmpty()) {
+                    logger.warn("File Attributes {} must be positive integers for SFTP Version 3", String.join(",", invalidProperties));
+                }
+
                 sftpClient.setStat(remotePath, attributes);
             } catch (final IOException e) {
                 logger.warn("Failed to set attributes on Remote File [{}] for {}", remotePath, flowFile, e);
@@ -877,7 +885,7 @@ public class SFTPTransfer implements FileTransfer {
         return number;
     }
 
-    private static class AttributesRequested {
+    static class AttributesRequested {
         private boolean configured;
 
         private Integer permissions;
@@ -912,19 +920,49 @@ public class SFTPTransfer implements FileTransfer {
             return configured;
         }
 
-        void setAttributes(final SftpClient.Attributes attributes) {
+        List<String> setAttributes(final SftpClient.Attributes attributes) {
+            final List<String> invalidProperties = new ArrayList<>();
+
             if (permissions != null) {
                 attributes.setPermissions(permissions);
             }
             if (modifyTime != null) {
                 attributes.setModifyTime(modifyTime);
             }
-            if (StringUtils.isNotBlank(owner)) {
-                attributes.setOwner(owner);
+
+            final boolean ownerNotBlank = StringUtils.isNotBlank(owner);
+            final boolean groupNotBlank = StringUtils.isNotBlank(group);
+
+            // SFTP Version 3 and lower do not set the Owner or Group
+            if (attributes.getOwner() == null && attributes.getGroup() == null) {
+                if (ownerNotBlank && groupNotBlank) {
+                    final int userId = NumberUtils.toInt(owner, Integer.MIN_VALUE);
+                    final int groupId = NumberUtils.toInt(group, Integer.MIN_VALUE);
+                    final boolean validUserId = userId >= MINIMUM_UID;
+                    final boolean validGroupId = groupId >= MINIMUM_GID;
+
+                    if (validUserId && validGroupId) {
+                        attributes.owner(userId, groupId);
+                    } else {
+                        if (!validUserId) {
+                            invalidProperties.add(REMOTE_OWNER.getName());
+                        }
+
+                        if (!validGroupId) {
+                            invalidProperties.add(REMOTE_GROUP.getName());
+                        }
+                    }
+                }
+            } else {
+                if (ownerNotBlank) {
+                    attributes.setOwner(owner);
+                }
+                if (groupNotBlank) {
+                    attributes.setGroup(group);
+                }
             }
-            if (StringUtils.isNotBlank(group)) {
-                attributes.setGroup(group);
-            }
+
+            return invalidProperties;
         }
     }
 }
