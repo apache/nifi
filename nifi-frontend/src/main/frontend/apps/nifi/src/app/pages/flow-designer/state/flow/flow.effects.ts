@@ -4096,6 +4096,7 @@ export class FlowEffects {
                     map((response) =>
                         FlowActions.runOnceSuccess({
                             response: {
+                                type: request.type,
                                 component: response
                             }
                         })

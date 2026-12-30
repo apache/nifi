@@ -511,6 +511,7 @@ export interface Dimensions {
 
 export interface RunOnceRequest {
     id: string;
+    type: ComponentType;
     revision: Revision;
 }
 

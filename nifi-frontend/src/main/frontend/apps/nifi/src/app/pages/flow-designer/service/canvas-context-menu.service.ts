@@ -841,10 +841,17 @@ export class CanvasContextMenu implements ContextMenuDefinitionProvider {
             },
             {
                 condition: (selection: any) => {
-                    if (selection.size() !== 1) {
+                    if (selection.size() !== 1 || !this.canvasUtils.areRunnable(selection)) {
                         return false;
                     }
-                    return this.canvasUtils.areRunnable(selection) && this.canvasUtils.isProcessor(selection);
+                    if (this.canvasUtils.isProcessor(selection)) {
+                        return true;
+                    }
+                    // ports that allow remote access are driven by site-to-site and cannot be run once
+                    if (this.canvasUtils.isInputPort(selection) || this.canvasUtils.isOutputPort(selection)) {
+                        return !selection.datum().allowRemoteAccess;
+                    }
+                    return false;
                 },
                 clazz: 'fa fa-caret-right',
                 text: 'Run Once',
@@ -854,6 +861,7 @@ export class CanvasContextMenu implements ContextMenuDefinitionProvider {
                         runOnce({
                             request: {
                                 id: d.id,
+                                type: d.type,
                                 revision: this.client.getRevision(d)
                             }
                         })

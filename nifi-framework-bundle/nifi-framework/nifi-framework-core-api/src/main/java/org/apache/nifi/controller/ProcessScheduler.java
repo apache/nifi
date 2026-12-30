@@ -159,6 +159,18 @@ public interface ProcessScheduler {
     void startPort(Port port);
 
     /**
+     * Schedules the given Port to run a single time, after which the provided callback
+     * is invoked in order to stop the Port.
+     *
+     * @param port to run once
+     * @param stopCallback the callback that is responsible for stopping the Port after it has run once
+     * @return a Future that is completed once the Port has been scheduled to run
+     *
+     * @throws IllegalStateException if the Port is disabled, invalid, or already running
+     */
+    Future<Void> runPortOnce(Port port, Callable<Future<Void>> stopCallback);
+
+    /**
      * Stops scheduling the given Port to run. This does not interrupt any
      * threads that are currently running within the given port. This does not
      * interrupt any threads that are currently running within the given Port.
