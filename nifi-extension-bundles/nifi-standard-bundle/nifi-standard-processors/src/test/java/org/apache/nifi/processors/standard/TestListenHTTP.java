@@ -28,6 +28,7 @@ import okio.GzipSink;
 import okio.Okio;
 import org.apache.nifi.flowfile.attributes.CoreAttributes;
 import org.apache.nifi.flowfile.attributes.StandardFlowFileMediaType;
+import org.apache.nifi.processor.ProcessSessionFactory;
 import org.apache.nifi.processors.standard.http.ContentEncodingStrategy;
 import org.apache.nifi.processors.standard.http.HttpProtocolStrategy;
 import org.apache.nifi.processors.standard.servlets.ListenHTTPServlet;
@@ -95,6 +96,7 @@ import javax.security.auth.x500.X500Principal;
 
 import static org.apache.nifi.processors.standard.ListenHTTP.RELATIONSHIP_SUCCESS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
@@ -958,5 +960,45 @@ public class TestListenHTTP {
     protected MockFlowFile findFlowFile(final List<MockFlowFile> flowFiles, final String attributeValue) {
         final Optional<MockFlowFile> foundFlowFile = flowFiles.stream().filter(flowFile -> flowFile.getAttribute(MULTIPART_ATTRIBUTE).equals(attributeValue)).findFirst();
         return foundFlowFile.orElseThrow(() -> new NullPointerException(MULTIPART_ATTRIBUTE));
+    }
+
+    /**
+     * Regression test for NIFI-16684: Verify that the session factory reference is reset
+     * during scheduling, allowing it to be replaced on restart after node offload/reconnect.
+     */
+    @Test
+    public void testSessionFactoryReplacedOnRestart() throws Exception {
+        runner.setProperty(ListenHTTP.BASE_PATH, HTTP_BASE_PATH);
+
+        // Phase 1: Start with first factory and verify requests work
+        final int port1 = startWebServer();
+        assertTrue(proc.getServer().isRunning(), "Server should be running initially");
+
+        final ProcessSessionFactory originalFactory = runner.getProcessSessionFactory();
+
+        final int statusCode1 = sendMessage("initial request", false, port1, HTTP_BASE_PATH, false, HTTP_POST);
+        assertEquals(HttpServletResponse.SC_OK, statusCode1, "Initial request should succeed with first factory");
+        runner.assertTransferCount(RELATIONSHIP_SUCCESS, 1);
+
+        // Phase 2: Stop the server
+        proc.shutdownHttpServer();
+
+        // Phase 3: Replace the factory to simulate restart scenario
+        // setAllowSynchronousSessionCommits creates a new MockSessionFactory
+        runner.setAllowSynchronousSessionCommits(false);
+        final ProcessSessionFactory replacementFactory = runner.getProcessSessionFactory();
+        assertNotSame(originalFactory, replacementFactory, "Factory should be distinct after restart");
+
+        // Phase 4: Restart the server - onScheduled() resets the session factory reference
+        runner.run(1, false);
+
+        assertTrue(proc.getServer().isRunning(), "Server should be running after restart");
+
+        // Phase 5: Verify requests work with the replacement factory (CAS succeeded after scheduling reset)
+        final int port2 = ((NetworkConnector) proc.getServer().getConnectors()[0]).getLocalPort();
+        final int statusCode2 = sendMessage("restarted request", false, port2, HTTP_BASE_PATH, false, HTTP_POST);
+        assertEquals(HttpServletResponse.SC_OK, statusCode2, "Request should succeed with replacement factory");
+
+        runner.assertTransferCount(RELATIONSHIP_SUCCESS, 1);
     }
 }

@@ -678,6 +678,11 @@ public class ListenHTTP extends AbstractSessionFactoryProcessor implements Liste
     }
 
     @OnScheduled
+    public void onScheduled() {
+        clearInit();
+        sessionFactoryReference.set(null);
+    }
+
     public void clearInit() {
         initialized.set(false);
     }
