@@ -2115,3 +2115,78 @@ describe('ConnectionRenderer', () => {
         });
     });
 });
+    describe('back pressure tooltips', () => {
+        it('should report estimated time to back pressure as now when only count threshold is configured at >= 100%', async () => {
+            const connection = createMockConnection({
+                entity: {
+                    component: {
+                        backPressureObjectThreshold: 10
+                    },
+                    status: {
+                        aggregateSnapshot: {
+                            queued: '11 (0 bytes)',
+                            percentUseCount: 110,
+                            predictions: {
+                                predictedPercentCount: 100,
+                                predictedMillisUntilCountBackpressure: 60000,
+                                predictionIntervalSeconds: 180
+                            }
+                        }
+                    }
+                }
+            });
+            const { context, cleanup } = await setup({
+                connections: [connection],
+                sourceComponent: { id: 'source-1', position: { x: 0, y: 0 }, dimensions: { width: 184, height: 52 } },
+                destComponent: { id: 'dest-1', position: { x: 300, y: 0 }, dimensions: { width: 184, height: 52 } }
+            });
+
+            const canvasTooltip = context.componentUtils.canvasTooltip as ReturnType<typeof vi.fn>;
+            expect(canvasTooltip).toHaveBeenCalledWith(
+                expect.anything(),
+                expect.anything(),
+                expect.objectContaining({
+                    items: expect.arrayContaining(['Estimated time to back pressure: now'])
+                })
+            );
+
+            cleanup();
+        });
+
+        it('should report estimated time to back pressure as now when only bytes threshold is configured at >= 100%', async () => {
+            const connection = createMockConnection({
+                entity: {
+                    component: {
+                        backPressureDataSizeThreshold: '10 MB'
+                    },
+                    status: {
+                        aggregateSnapshot: {
+                            queued: '5 (11 MB)',
+                            percentUseBytes: 110,
+                            predictions: {
+                                predictedPercentBytes: 100,
+                                predictedMillisUntilBytesBackpressure: 60000,
+                                predictionIntervalSeconds: 180
+                            }
+                        }
+                    }
+                }
+            });
+            const { context, cleanup } = await setup({
+                connections: [connection],
+                sourceComponent: { id: 'source-1', position: { x: 0, y: 0 }, dimensions: { width: 184, height: 52 } },
+                destComponent: { id: 'dest-1', position: { x: 300, y: 0 }, dimensions: { width: 184, height: 52 } }
+            });
+
+            const canvasTooltip = context.componentUtils.canvasTooltip as ReturnType<typeof vi.fn>;
+            expect(canvasTooltip).toHaveBeenCalledWith(
+                expect.anything(),
+                expect.anything(),
+                expect.objectContaining({
+                    items: expect.arrayContaining(['Estimated time to back pressure: now'])
+                })
+            );
+
+            cleanup();
+        });
+    });

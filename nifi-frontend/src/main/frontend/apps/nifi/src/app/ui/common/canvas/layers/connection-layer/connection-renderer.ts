@@ -1514,7 +1514,7 @@ export class ConnectionRenderer {
      *
      */
     private static isFullCount(d: CanvasConnection): boolean {
-        return d.entity.status?.aggregateSnapshot?.percentUseCount === 100;
+        return (d.entity.status?.aggregateSnapshot?.percentUseCount ?? 0) >= 100;
     }
 
     /**
@@ -1522,7 +1522,7 @@ export class ConnectionRenderer {
      *
      */
     private static isFullBytes(d: CanvasConnection): boolean {
-        return d.entity.status?.aggregateSnapshot?.percentUseBytes === 100;
+        return (d.entity.status?.aggregateSnapshot?.percentUseBytes ?? 0) >= 100;
     }
 
     /**

@@ -745,9 +745,8 @@ export class ConnectionManager implements OnDestroy {
     }
 
     private isAtBackPressure(d: any): boolean {
-        // TODO - optional chaining default ?? 0
-        const percentUseCount: number = d.status.aggregateSnapshot.percentUseCount;
-        const percentUseBytes: number = d.status.aggregateSnapshot.percentUseBytes;
+        const percentUseCount: number = d.status?.aggregateSnapshot?.percentUseCount ?? 0;
+        const percentUseBytes: number = d.status?.aggregateSnapshot?.percentUseBytes ?? 0;
         return Math.max(percentUseCount, percentUseBytes) >= 100;
     }
 

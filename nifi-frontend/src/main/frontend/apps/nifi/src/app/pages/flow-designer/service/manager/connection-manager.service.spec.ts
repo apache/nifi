@@ -225,4 +225,132 @@ describe('ConnectionManager', () => {
             expect(result).toBe(false);
         });
     });
+    describe('isAtBackPressure', () => {
+        it('should return true when only count threshold is configured and reaches 100%', () => {
+            const connection = {
+                status: {
+                    aggregateSnapshot: {
+                        percentUseCount: 100
+                    }
+                }
+            };
+
+            const result = (service as any).isAtBackPressure(connection);
+
+            expect(result).toBe(true);
+        });
+
+        it('should return true when only bytes threshold is configured and reaches 100%', () => {
+            const connection = {
+                status: {
+                    aggregateSnapshot: {
+                        percentUseBytes: 100
+                    }
+                }
+            };
+
+            const result = (service as any).isAtBackPressure(connection);
+
+            expect(result).toBe(true);
+        });
+
+        it('should return false when only count threshold is configured and is below 100%', () => {
+            const connection = {
+                status: {
+                    aggregateSnapshot: {
+                        percentUseCount: 50
+                    }
+                }
+            };
+
+            const result = (service as any).isAtBackPressure(connection);
+
+            expect(result).toBe(false);
+        });
+
+        it('should return false when only bytes threshold is configured and is below 100%', () => {
+            const connection = {
+                status: {
+                    aggregateSnapshot: {
+                        percentUseBytes: 50
+                    }
+                }
+            };
+
+            const result = (service as any).isAtBackPressure(connection);
+
+            expect(result).toBe(false);
+        });
+
+        it('should return false when neither threshold is configured', () => {
+            const connection = {
+                status: {
+                    aggregateSnapshot: {}
+                }
+            };
+
+            const result = (service as any).isAtBackPressure(connection);
+
+            expect(result).toBe(false);
+        });
+
+        it('should return true when both thresholds are configured and either reaches >= 100%', () => {
+            const connection = {
+                status: {
+                    aggregateSnapshot: {
+                        percentUseCount: 25,
+                        percentUseBytes: 105
+                    }
+                }
+            };
+
+            const result = (service as any).isAtBackPressure(connection);
+
+            expect(result).toBe(true);
+        });
+    });
+
+    describe('back pressure tooltips', () => {
+        it('should report estimated time to back pressure as now when only count threshold is configured at 100%', () => {
+            const connection = {
+                permissions: { canRead: true },
+                component: { backPressureObjectThreshold: 10 },
+                status: {
+                    aggregateSnapshot: {
+                        percentUseCount: 100,
+                        predictions: {
+                            predictedPercentCount: 100,
+                            predictedMillisUntilCountBackpressure: 0,
+                            predictionIntervalSeconds: 300
+                        }
+                    }
+                }
+            };
+
+            const lines: string[] = (service as any).getBackPressureCountTip(connection);
+
+            expect(lines).toContain('Estimated time to back pressure: now');
+        });
+
+        it('should report estimated time to back pressure as now when only bytes threshold is configured at 100%', () => {
+            const connection = {
+                permissions: { canRead: true },
+                component: { backPressureDataSizeThreshold: '1 GB' },
+                status: {
+                    aggregateSnapshot: {
+                        percentUseBytes: 100,
+                        predictions: {
+                            predictedPercentBytes: 100,
+                            predictedMillisUntilBytesBackpressure: 0,
+                            predictionIntervalSeconds: 300
+                        }
+                    }
+                }
+            };
+
+            const lines: string[] = (service as any).getBackPressureSizeTip(connection);
+
+            expect(lines).toContain('Estimated time to back pressure: now');
+        });
+    });
 });
