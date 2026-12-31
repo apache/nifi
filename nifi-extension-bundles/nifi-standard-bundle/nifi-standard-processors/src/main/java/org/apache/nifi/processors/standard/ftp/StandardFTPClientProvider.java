@@ -17,6 +17,7 @@
 package org.apache.nifi.processors.standard.ftp;
 
 import org.apache.commons.net.ftp.FTPClient;
+import org.apache.commons.net.ftp.FTPSClient;
 import org.apache.nifi.components.PropertyValue;
 import org.apache.nifi.context.PropertyContext;
 import org.apache.nifi.processor.DataUnit;
@@ -26,27 +27,33 @@ import org.apache.nifi.processors.standard.socket.ClientConnectException;
 import org.apache.nifi.processors.standard.socket.SocketFactoryProvider;
 import org.apache.nifi.processors.standard.socket.StandardSocketFactoryProvider;
 import org.apache.nifi.proxy.ProxyConfiguration;
+import org.apache.nifi.ssl.SSLContextProvider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.net.Proxy;
 import java.nio.charset.StandardCharsets;
+import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 import javax.net.SocketFactory;
+import javax.net.ssl.SSLContext;
 
 import static org.apache.nifi.processors.standard.util.FTPTransfer.BUFFER_SIZE;
 import static org.apache.nifi.processors.standard.util.FTPTransfer.CONNECTION_MODE;
 import static org.apache.nifi.processors.standard.util.FTPTransfer.CONNECTION_MODE_ACTIVE;
 import static org.apache.nifi.processors.standard.util.FTPTransfer.CONNECTION_TIMEOUT;
 import static org.apache.nifi.processors.standard.util.FTPTransfer.DATA_TIMEOUT;
+import static org.apache.nifi.processors.standard.util.FTPTransfer.FTPS_MODE;
+import static org.apache.nifi.processors.standard.util.FTPTransfer.FTPS_MODE_DISABLED;
+import static org.apache.nifi.processors.standard.util.FTPTransfer.FTPS_MODE_IMPLICIT;
 import static org.apache.nifi.processors.standard.util.FTPTransfer.HOSTNAME;
 import static org.apache.nifi.processors.standard.util.FTPTransfer.PASSWORD;
 import static org.apache.nifi.processors.standard.util.FTPTransfer.PORT;
+import static org.apache.nifi.processors.standard.util.FTPTransfer.SSL_CONTEXT_SERVICE;
 import static org.apache.nifi.processors.standard.util.FTPTransfer.TRANSFER_MODE;
 import static org.apache.nifi.processors.standard.util.FTPTransfer.TRANSFER_MODE_ASCII;
 import static org.apache.nifi.processors.standard.util.FTPTransfer.USERNAME;
@@ -59,6 +66,9 @@ public class StandardFTPClientProvider implements FTPClientProvider {
     private static final SocketFactoryProvider SOCKET_FACTORY_PROVIDER = new StandardSocketFactoryProvider();
 
     private static final String ADDRESS_FORMAT = "%s:%d";
+
+    private static final long TLS_PROTECTION_BUFFER_SIZE = 0L;
+    private static final String PRIVATE_DATA_CHANNEL_PROTECTION = "P";
 
     private static final Logger logger = LoggerFactory.getLogger(StandardFTPClientProvider.class);
 
@@ -76,7 +86,20 @@ public class StandardFTPClientProvider implements FTPClientProvider {
 
         final FTPClient client = createClient(context);
         setClientProperties(client, context);
+        try {
+            connectAndConfigure(client, context, attributes);
+            return client;
+        } catch (final RuntimeException e) {
+            try {
+                client.disconnect();
+            } catch (final IOException disconnectFailure) {
+                e.addSuppressed(disconnectFailure);
+            }
+            throw e;
+        }
+    }
 
+    private void connectAndConfigure(final FTPClient client, final PropertyContext context, final Map<String, String> attributes) {
         final boolean attributesEmpty = attributes.isEmpty();
 
         // Evaluate Hostname and Port properties based on the presence of attributes because ListFTP does not support FlowFile attributes
@@ -96,7 +119,6 @@ public class StandardFTPClientProvider implements FTPClientProvider {
             final int dataTimeout = context.getProperty(DATA_TIMEOUT).asTimePeriod(TimeUnit.MILLISECONDS).intValue();
             client.setSoTimeout(dataTimeout);
         } catch (final IOException e) {
-            disconnectClient(client);
             throw new ClientConnectException(String.format("FTP Client connection failed [%s]", address), e);
         }
 
@@ -111,12 +133,20 @@ public class StandardFTPClientProvider implements FTPClientProvider {
             if (authenticated) {
                 logger.debug("FTP login completed: [{}]", address);
             } else {
-                disconnectClient(client);
                 throw new ClientAuthenticationException(String.format("FTP Client login denied [%s]", address));
             }
         } catch (final IOException e) {
-            disconnectClient(client);
             throw new ClientAuthenticationException(String.format("FTP Client login failed [%s]", address), e);
+        }
+
+        if (client instanceof final FTPSClient ftpsClient) {
+            try {
+                // RFC 4217 Section 9 requires PBSZ 0 before PROT for TLS. PROT P requests encrypted data connections.
+                ftpsClient.execPBSZ(TLS_PROTECTION_BUFFER_SIZE);
+                ftpsClient.execPROT(PRIVATE_DATA_CHANNEL_PROTECTION);
+            } catch (final IOException e) {
+                throw new ClientConfigurationException(String.format("FTPS Client data channel protection failed [%s]", address), e);
+            }
         }
 
         final String connectionMode = context.getProperty(CONNECTION_MODE).getValue();
@@ -137,8 +167,6 @@ public class StandardFTPClientProvider implements FTPClientProvider {
         } catch (final IOException e) {
             throw new ClientConfigurationException(String.format("FTP Client set transfer mode [%s] failed [%s]", transferMode, address), e);
         }
-
-        return client;
     }
 
     private void setClientProperties(final FTPClient client, final PropertyContext context) {
@@ -149,7 +177,8 @@ public class StandardFTPClientProvider implements FTPClientProvider {
         client.setBufferSize(bufferSize);
         client.setDataTimeout(dataTimeout);
         client.setDefaultTimeout(connectionTimeout);
-        client.setRemoteVerificationEnabled(false);
+        final boolean remoteVerificationEnabled = client instanceof FTPSClient;
+        client.setRemoteVerificationEnabled(remoteVerificationEnabled);
         client.setAutodetectUTF8(true);
 
         final boolean unicodeEnabled = context.getProperty(UTF8_ENCODING).isSet() ? context.getProperty(UTF8_ENCODING).asBoolean() : false;
@@ -159,24 +188,41 @@ public class StandardFTPClientProvider implements FTPClientProvider {
         }
     }
 
-    private void disconnectClient(final FTPClient client) {
-        try {
-            client.disconnect();
-        } catch (final IOException e) {
-            throw new UncheckedIOException("FTP Client disconnect failed", e);
-        }
-    }
-
     private FTPClient createClient(final PropertyContext context) {
         final ProxyConfiguration proxyConfiguration = ProxyConfiguration.getConfiguration(context);
+        final boolean proxied = proxyConfiguration.getProxyType() != Proxy.Type.DIRECT;
+        final String ftpsMode = context.getProperty(FTPS_MODE).getValue();
+        final FTPClient client;
+        if (FTPS_MODE_DISABLED.equals(ftpsMode)) {
+            client = new FTPClient();
+            if (proxied) {
+                client.setSocketFactory(SOCKET_FACTORY_PROVIDER.getSocketFactory(proxyConfiguration));
+            }
+        } else {
+            final PropertyValue sslContextServiceProperty = context.getProperty(SSL_CONTEXT_SERVICE);
+            final SSLContext sslContext;
+            if (sslContextServiceProperty.isSet()) {
+                sslContext = sslContextServiceProperty.asControllerService(SSLContextProvider.class).createContext();
+            } else {
+                try {
+                    sslContext = SSLContext.getDefault();
+                } catch (final NoSuchAlgorithmException e) {
+                    throw new ClientConfigurationException("Failed to get the default SSL Context", e);
+                }
+            }
+            final boolean implicit = FTPS_MODE_IMPLICIT.equals(ftpsMode);
+            final FTPSClient ftpsClient;
+            if (proxied) {
+                final SocketFactory socketFactory = SOCKET_FACTORY_PROVIDER.getSocketFactory(proxyConfiguration);
+                ftpsClient = new ProxiedFTPSClient(implicit, sslContext, socketFactory);
+            } else {
+                ftpsClient = new FTPSClient(implicit, sslContext);
+            }
+            ftpsClient.setEndpointCheckingEnabled(true);
+            client = ftpsClient;
+        }
 
-        final Proxy.Type proxyType = proxyConfiguration.getProxyType();
-
-        final FTPClient client = new FTPClient();
-        if (Proxy.Type.HTTP == proxyType || Proxy.Type.SOCKS == proxyType) {
-            final SocketFactory socketFactory = SOCKET_FACTORY_PROVIDER.getSocketFactory(proxyConfiguration);
-            client.setSocketFactory(socketFactory);
-            // Disable NAT workaround for proxy connections
+        if (proxied) {
             client.setPassiveNatWorkaroundStrategy(null);
         }
 

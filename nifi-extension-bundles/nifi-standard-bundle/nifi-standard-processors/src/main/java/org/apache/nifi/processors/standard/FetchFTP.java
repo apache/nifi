@@ -42,8 +42,8 @@ import java.util.List;
 // Note that we do not use @SupportsBatching annotation. This processor cannot support batching because it must ensure that session commits happen before remote files are deleted.
 
 @InputRequirement(Requirement.INPUT_REQUIRED)
-@Tags({"ftp", "get", "retrieve", "files", "fetch", "remote", "ingest", "source", "input"})
-@CapabilityDescription("Fetches the content of a file from a remote FTP server and overwrites the contents of an incoming FlowFile with the content of the remote file.")
+@Tags({"ftp", "ftps", "get", "retrieve", "files", "fetch", "remote", "ingest", "source", "input"})
+@CapabilityDescription("Fetches the content of a file from a remote FTP or FTPS server and overwrites the contents of an incoming FlowFile with the content of the remote file.")
 @SeeAlso({GetSFTP.class, PutSFTP.class, GetFTP.class, PutFTP.class})
 @WritesAttributes({
     @WritesAttribute(attribute = "ftp.remote.host", description = "The hostname or IP address from which the file was pulled"),
@@ -93,6 +93,8 @@ public class FetchFTP extends FetchFileTransfer {
             PORT,
             USERNAME,
             FTPTransfer.PASSWORD,
+            FTPTransfer.FTPS_MODE,
+            FTPTransfer.SSL_CONTEXT_SERVICE,
             REMOTE_FILENAME,
             COMPLETION_STRATEGY,
             MOVE_DESTINATION_DIR,

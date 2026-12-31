@@ -47,8 +47,8 @@ import java.util.List;
 @PrimaryNodeOnly
 @TriggerSerially
 @InputRequirement(Requirement.INPUT_FORBIDDEN)
-@Tags({"list", "ftp", "remote", "ingest", "source", "input", "files"})
-@CapabilityDescription("Performs a listing of the files residing on an FTP server. For each file that is found on the remote server, a new FlowFile will be created with the filename attribute "
+@Tags({"list", "ftp", "ftps", "remote", "ingest", "source", "input", "files"})
+@CapabilityDescription("Lists files on an FTP or FTPS server. For each file that is found on the remote server, a new FlowFile will be created with the filename attribute "
     + "set to the name of the file on the remote server. This can then be used in conjunction with FetchFTP in order to fetch those files.")
 @SeeAlso({FetchFTP.class, GetFTP.class, PutFTP.class})
 @WritesAttributes({
@@ -80,6 +80,8 @@ public class ListFTP extends ListFileTransfer {
             PORT,
             USERNAME,
             FTPTransfer.PASSWORD,
+            FTPTransfer.FTPS_MODE,
+            FTPTransfer.SSL_CONTEXT_SERVICE,
             REMOTE_PATH,
             RECORD_WRITER,
             FTPTransfer.RECURSIVE_SEARCH,

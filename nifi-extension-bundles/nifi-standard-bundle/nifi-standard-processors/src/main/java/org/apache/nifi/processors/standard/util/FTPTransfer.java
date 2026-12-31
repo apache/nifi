@@ -39,6 +39,7 @@ import org.apache.nifi.processors.standard.ftp.FTPClientProvider;
 import org.apache.nifi.processors.standard.ftp.StandardFTPClientProvider;
 import org.apache.nifi.proxy.ProxyConfiguration;
 import org.apache.nifi.proxy.ProxySpec;
+import org.apache.nifi.ssl.SSLContextProvider;
 
 import java.io.File;
 import java.io.FileNotFoundException;
@@ -59,6 +60,9 @@ import java.util.regex.Pattern;
 
 public class FTPTransfer implements FileTransfer {
 
+    public static final String FTPS_MODE_DISABLED = "Disabled";
+    public static final String FTPS_MODE_EXPLICIT = "Explicit";
+    public static final String FTPS_MODE_IMPLICIT = "Implicit";
     public static final String CONNECTION_MODE_ACTIVE = "Active";
     public static final String CONNECTION_MODE_PASSIVE = "Passive";
     public static final String TRANSFER_MODE_ASCII = "ASCII";
@@ -73,6 +77,23 @@ public class FTPTransfer implements FileTransfer {
     private static final String OBSOLETE_PROXY_USERNAME = "Http Proxy Username";
     private static final String OBSOLETE_PROXY_PASSWORD = "Http Proxy Password";
 
+    public static final PropertyDescriptor FTPS_MODE = new PropertyDescriptor.Builder()
+            .name("FTPS Mode")
+            .description("""
+                    Disabled uses unencrypted FTP. Explicit requests TLS before login using AUTH TLS.
+                    Implicit starts TLS immediately upon connection, typically on port 990. Configure the Port separately.
+                    Both FTPS modes protect control and data connections. HTTP and SOCKS proxies with or without authentication require Passive mode for FTPS.""")
+            .required(true)
+            .allowableValues(FTPS_MODE_DISABLED, FTPS_MODE_EXPLICIT, FTPS_MODE_IMPLICIT)
+            .defaultValue(FTPS_MODE_DISABLED)
+            .build();
+    public static final PropertyDescriptor SSL_CONTEXT_SERVICE = new PropertyDescriptor.Builder()
+            .name("SSL Context Service")
+            .description("Provides the SSL context for FTPS. If unspecified, the default JVM SSL context is used.")
+            .required(false)
+            .identifiesControllerService(SSLContextProvider.class)
+            .dependsOn(FTPS_MODE, FTPS_MODE_EXPLICIT, FTPS_MODE_IMPLICIT)
+            .build();
     public static final PropertyDescriptor CONNECTION_MODE = new PropertyDescriptor.Builder()
         .name("Connection Mode")
         .description("The FTP Connection Mode")
@@ -134,7 +155,12 @@ public class FTPTransfer implements FileTransfer {
     }
 
     public static void validateProxySpec(ValidationContext context, Collection<ValidationResult> results) {
-        ProxyConfiguration.validateProxySpec(context, results, PROXY_SPECS);
+        if (!FTPS_MODE_DISABLED.equals(context.getProperty(FTPS_MODE).getValue()) && CONNECTION_MODE_ACTIVE.equals(context.getProperty(CONNECTION_MODE).getValue())) {
+            // Active FTP requires an inbound data connection from the server.
+            ProxyConfiguration.validateProxySpec(context, results);
+        } else {
+            ProxyConfiguration.validateProxySpec(context, results, PROXY_SPECS);
+        }
     }
 
     public static void migrateProxyProperties(final PropertyConfiguration config) {
