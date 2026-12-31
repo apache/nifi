@@ -34,6 +34,7 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.net.Proxy;
 import java.nio.charset.StandardCharsets;
+import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Objects;
@@ -47,6 +48,7 @@ import static org.apache.nifi.processors.standard.util.FTPTransfer.CONNECTION_MO
 import static org.apache.nifi.processors.standard.util.FTPTransfer.CONNECTION_TIMEOUT;
 import static org.apache.nifi.processors.standard.util.FTPTransfer.DATA_TIMEOUT;
 import static org.apache.nifi.processors.standard.util.FTPTransfer.FTPS_MODE;
+import static org.apache.nifi.processors.standard.util.FTPTransfer.FTPS_MODE_DISABLED;
 import static org.apache.nifi.processors.standard.util.FTPTransfer.FTPS_MODE_IMPLICIT;
 import static org.apache.nifi.processors.standard.util.FTPTransfer.HOSTNAME;
 import static org.apache.nifi.processors.standard.util.FTPTransfer.PASSWORD;
@@ -175,7 +177,8 @@ public class StandardFTPClientProvider implements FTPClientProvider {
         client.setBufferSize(bufferSize);
         client.setDataTimeout(dataTimeout);
         client.setDefaultTimeout(connectionTimeout);
-        client.setRemoteVerificationEnabled(client instanceof FTPSClient);
+        final boolean remoteVerificationEnabled = client instanceof FTPSClient;
+        client.setRemoteVerificationEnabled(remoteVerificationEnabled);
         client.setAutodetectUTF8(true);
 
         final boolean unicodeEnabled = context.getProperty(UTF8_ENCODING).isSet() ? context.getProperty(UTF8_ENCODING).asBoolean() : false;
@@ -187,30 +190,39 @@ public class StandardFTPClientProvider implements FTPClientProvider {
 
     private FTPClient createClient(final PropertyContext context) {
         final ProxyConfiguration proxyConfiguration = ProxyConfiguration.getConfiguration(context);
-
-        final Proxy.Type proxyType = proxyConfiguration.getProxyType();
-
-        final PropertyValue sslContextService = context.getProperty(SSL_CONTEXT_SERVICE);
-        if (sslContextService.isSet()) {
-            if (proxyType != Proxy.Type.DIRECT) {
-                throw new ClientConfigurationException("FTPS requires a direct connection without a proxy");
+        final boolean proxied = proxyConfiguration.getProxyType() != Proxy.Type.DIRECT;
+        final String ftpsMode = context.getProperty(FTPS_MODE).getValue();
+        final FTPClient client;
+        if (FTPS_MODE_DISABLED.equals(ftpsMode)) {
+            client = new FTPClient();
+            if (proxied) {
+                client.setSocketFactory(SOCKET_FACTORY_PROVIDER.getSocketFactory(proxyConfiguration));
             }
-            final SSLContextProvider sslContextProvider = sslContextService.asControllerService(SSLContextProvider.class);
-            final SSLContext sslContext = sslContextProvider.createContext();
-            if (sslContext == null) {
-                throw new ClientConfigurationException("SSL Context Service did not provide an SSL Context");
+        } else {
+            final PropertyValue sslContextServiceProperty = context.getProperty(SSL_CONTEXT_SERVICE);
+            final SSLContext sslContext;
+            if (sslContextServiceProperty.isSet()) {
+                sslContext = sslContextServiceProperty.asControllerService(SSLContextProvider.class).createContext();
+            } else {
+                try {
+                    sslContext = SSLContext.getDefault();
+                } catch (final NoSuchAlgorithmException e) {
+                    throw new ClientConfigurationException("Failed to get the default SSL Context", e);
+                }
             }
-            final boolean implicit = FTPS_MODE_IMPLICIT.equals(context.getProperty(FTPS_MODE).getValue());
-            final FTPSClient client = new FTPSClient(implicit, sslContext);
-            client.setEndpointCheckingEnabled(true);
-            return client;
+            final boolean implicit = FTPS_MODE_IMPLICIT.equals(ftpsMode);
+            final FTPSClient ftpsClient;
+            if (proxied) {
+                final SocketFactory socketFactory = SOCKET_FACTORY_PROVIDER.getSocketFactory(proxyConfiguration);
+                ftpsClient = new ProxiedFTPSClient(implicit, sslContext, socketFactory);
+            } else {
+                ftpsClient = new FTPSClient(implicit, sslContext);
+            }
+            ftpsClient.setEndpointCheckingEnabled(true);
+            client = ftpsClient;
         }
 
-        final FTPClient client = new FTPClient();
-        if (Proxy.Type.HTTP == proxyType || Proxy.Type.SOCKS == proxyType) {
-            final SocketFactory socketFactory = SOCKET_FACTORY_PROVIDER.getSocketFactory(proxyConfiguration);
-            client.setSocketFactory(socketFactory);
-            // Disable NAT workaround for proxy connections
+        if (proxied) {
             client.setPassiveNatWorkaroundStrategy(null);
         }
 
