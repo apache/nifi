@@ -65,6 +65,9 @@ public class StandardFTPClientProvider implements FTPClientProvider {
 
     private static final String ADDRESS_FORMAT = "%s:%d";
 
+    private static final long TLS_PROTECTION_BUFFER_SIZE = 0L;
+    private static final String PRIVATE_DATA_CHANNEL_PROTECTION = "P";
+
     private static final Logger logger = LoggerFactory.getLogger(StandardFTPClientProvider.class);
 
     /**
@@ -136,8 +139,9 @@ public class StandardFTPClientProvider implements FTPClientProvider {
 
         if (client instanceof final FTPSClient ftpsClient) {
             try {
-                ftpsClient.execPBSZ(0);
-                ftpsClient.execPROT("P");
+                // RFC 4217 Section 9 requires PBSZ 0 before PROT for TLS. PROT P requests encrypted data connections.
+                ftpsClient.execPBSZ(TLS_PROTECTION_BUFFER_SIZE);
+                ftpsClient.execPROT(PRIVATE_DATA_CHANNEL_PROTECTION);
             } catch (final IOException e) {
                 throw new ClientConfigurationException(String.format("FTPS Client data channel protection failed [%s]", address), e);
             }
