@@ -48,8 +48,8 @@ import java.util.regex.Pattern;
 
 @SupportsBatching
 @InputRequirement(Requirement.INPUT_REQUIRED)
-@Tags({"remote", "copy", "egress", "put", "ftp", "archive", "files"})
-@CapabilityDescription("Sends FlowFiles to an FTP Server")
+@Tags({"remote", "copy", "egress", "put", "ftp", "ftps", "archive", "files"})
+@CapabilityDescription("Sends FlowFiles to an FTP or FTPS server")
 @SeeAlso(GetFTP.class)
 @DynamicProperties({
     @DynamicProperty(name = "pre.cmd._____", value = "Not used", description = "The command specified in the key will be executed before doing a put.  You may add these optional properties "
@@ -80,6 +80,8 @@ public class PutFTP extends PutFileTransfer<FTPTransfer> {
             FTPTransfer.PORT,
             FTPTransfer.USERNAME,
             FTPTransfer.PASSWORD,
+            FTPTransfer.SSL_CONTEXT_SERVICE,
+            FTPTransfer.FTPS_MODE,
             REMOTE_PATH,
             FTPTransfer.CREATE_DIRECTORY,
             FTPTransfer.BATCH_SIZE,

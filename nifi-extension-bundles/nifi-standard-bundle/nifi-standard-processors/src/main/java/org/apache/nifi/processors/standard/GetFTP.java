@@ -37,8 +37,8 @@ import java.util.Collection;
 import java.util.List;
 
 @InputRequirement(Requirement.INPUT_FORBIDDEN)
-@Tags({"FTP", "get", "retrieve", "files", "fetch", "remote", "ingest", "source", "input"})
-@CapabilityDescription("Fetches files from an FTP Server and creates FlowFiles from them")
+@Tags({"FTP", "FTPS", "get", "retrieve", "files", "fetch", "remote", "ingest", "source", "input"})
+@CapabilityDescription("Fetches files from an FTP or FTPS server and creates FlowFiles from them")
 @WritesAttributes({
     @WritesAttribute(attribute = "filename", description = "The filename is set to the name of the file on the remote server"),
     @WritesAttribute(attribute = "path", description = "The path is set to the path of the file's directory on the remote server. "
@@ -61,6 +61,8 @@ public class GetFTP extends GetFileTransfer {
             FTPTransfer.PORT,
             FTPTransfer.USERNAME,
             FTPTransfer.PASSWORD,
+            FTPTransfer.SSL_CONTEXT_SERVICE,
+            FTPTransfer.FTPS_MODE,
             FTPTransfer.CONNECTION_MODE,
             FTPTransfer.TRANSFER_MODE,
             FTPTransfer.REMOTE_PATH,

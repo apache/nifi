@@ -39,6 +39,7 @@ import org.apache.nifi.processors.standard.ftp.FTPClientProvider;
 import org.apache.nifi.processors.standard.ftp.StandardFTPClientProvider;
 import org.apache.nifi.proxy.ProxyConfiguration;
 import org.apache.nifi.proxy.ProxySpec;
+import org.apache.nifi.ssl.SSLContextProvider;
 
 import java.io.File;
 import java.io.FileNotFoundException;
@@ -59,6 +60,8 @@ import java.util.regex.Pattern;
 
 public class FTPTransfer implements FileTransfer {
 
+    public static final String FTPS_MODE_EXPLICIT = "Explicit";
+    public static final String FTPS_MODE_IMPLICIT = "Implicit";
     public static final String CONNECTION_MODE_ACTIVE = "Active";
     public static final String CONNECTION_MODE_PASSIVE = "Passive";
     public static final String TRANSFER_MODE_ASCII = "ASCII";
@@ -73,6 +76,22 @@ public class FTPTransfer implements FileTransfer {
     private static final String OBSOLETE_PROXY_USERNAME = "Http Proxy Username";
     private static final String OBSOLETE_PROXY_PASSWORD = "Http Proxy Password";
 
+    public static final PropertyDescriptor SSL_CONTEXT_SERVICE = new PropertyDescriptor.Builder()
+            .name("SSL Context Service")
+            .description("Enables FTP over TLS (FTPS) for both control and data connections. FTPS requires a direct connection without a proxy. "
+                    + "If no service is configured, the processor uses unencrypted FTP.")
+            .required(false)
+            .identifiesControllerService(SSLContextProvider.class)
+            .build();
+    public static final PropertyDescriptor FTPS_MODE = new PropertyDescriptor.Builder()
+            .name("FTPS Mode")
+            .description("Explicit mode requests TLS before login using AUTH TLS. Implicit mode starts TLS immediately upon connection. "
+                    + "Configure the Port separately for implicit mode, typically 990.")
+            .required(true)
+            .allowableValues(FTPS_MODE_EXPLICIT, FTPS_MODE_IMPLICIT)
+            .defaultValue(FTPS_MODE_EXPLICIT)
+            .dependsOn(SSL_CONTEXT_SERVICE)
+            .build();
     public static final PropertyDescriptor CONNECTION_MODE = new PropertyDescriptor.Builder()
         .name("Connection Mode")
         .description("The FTP Connection Mode")
@@ -134,7 +153,12 @@ public class FTPTransfer implements FileTransfer {
     }
 
     public static void validateProxySpec(ValidationContext context, Collection<ValidationResult> results) {
-        ProxyConfiguration.validateProxySpec(context, results, PROXY_SPECS);
+        if (context.getProperty(SSL_CONTEXT_SERVICE).isSet()) {
+            // FTPS replaces the proxy socket factory when enabling data channel protection.
+            ProxyConfiguration.validateProxySpec(context, results);
+        } else {
+            ProxyConfiguration.validateProxySpec(context, results, PROXY_SPECS);
+        }
     }
 
     public static void migrateProxyProperties(final PropertyConfiguration config) {
